@@ -91,7 +91,7 @@
         `<div class="input-suffix compact-suffix"><input type="number" name="Rows[INDEX].${name}" id="Rows_INDEX__${name}" min="${min}" max="100" step="0.01" required aria-label="${label}" ><span>%</span></div>`;
 
     function rowMarkup(index) {
-        const frequencies = [["Daily", "Daily"], ["Weekly", "Weekly"], ["Monthly", "Monthly"], ["Quarterly", "Quarterly"]];
+        const frequencies = [["Daily", "Daily"], ["Weekly", "Weekly"], ["Monthly", "Monthly"], ["Quarterly", "Quarterly"], ["Per Season(FS)", "Per Season(FS)"], ["Per Season(SS)", "Per Season(SS)"], ["Semi-Annual", "Semi-Annual"], ["Annually", "Annually"]];
         const yesNo = [["Yes", "Yes"], ["No", "No"]];
         const causes = [
             ["Approval", "Approval"],

@@ -76,7 +76,16 @@ public sealed class ValidationFormViewModel : IValidatableObject
         "What constraints should be considered before changing the process? (e.g., approvals, controls, compliance, customer requirements, data quality, system limitations.)"
     ];
 
-    private static readonly string[] Frequencies = ["Daily", "Weekly", "Monthly", "Quarterly"];
+    private static readonly string[] Frequencies = [
+        "Daily",
+        "Weekly",
+        "Monthly",
+        "Quarterly",
+        "Per Season(FS)",
+        "Per Season(SS)",
+        "Semi-Annual",
+        "Annually"
+    ];
     private static readonly string[] WaitingCauses =
     [
         "Approval",
