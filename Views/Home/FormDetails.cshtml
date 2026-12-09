@@ -182,7 +182,7 @@
                                 @foreach (var row in supervisorRows)
                                 {
                                     <tr>
-                                        <td>@Display(row.Task)</td><td>@row.TaskPercentage.ToString("0.##")%</td><td>@Display(row.Frequency)</td>
+                                        <td>@Display(row.Task == "Other task" ? row.OtherTask : row.Task)</td><td>@row.TaskPercentage.ToString("0.##")%</td><td>@Display(row.Frequency)</td>
                                         <td>@row.VolumePerDay</td><td>@row.AverageMinutes</td>
                                         <td>@(row.StartTime?.ToString("hh:mm tt", CultureInfo.InvariantCulture) ?? "—")</td>
                                         <td>@(row.EndTime?.ToString("hh:mm tt", CultureInfo.InvariantCulture) ?? "—")</td>

@@ -105,7 +105,7 @@
         const bases = [["System Report", "System Report"], ["Observed", "Observed"], ["Estimate", "Estimate"]];
 
         return `<tr class="task-row">
-            <td><select name="Rows[INDEX].Task" id="Rows_INDEX__Task" class="core-task" required aria-label="Task or process"><option value="" disabled selected hidden>Choose a task or process</option></select></td>
+            <td><select name="Rows[INDEX].Task" id="Rows_INDEX__Task" class="core-task" required aria-label="Task or process"><option value="" disabled selected hidden>Choose a task or process</option></select><input name="Rows[INDEX].OtherTask" id="Rows_INDEX__OtherTask" class="other-task" maxlength="1000" aria-label="Specify other task" placeholder="Describe the other task" hidden></td>
             <td>${percentInput("TaskPercentage", "Task percentage", "1")}</td>
             <td>${selectOptions("Frequency", frequencies)}</td>
             <td><input type="number" name="Rows[INDEX].VolumePerDay" id="Rows_INDEX__VolumePerDay" min="1" step="1" placeholder="e.g., 100" required aria-label="Volume" ></td>
@@ -148,17 +148,27 @@
 
     function updateTaskChoices() {
         const catalogEntry = taskCatalog.find(item => item.position === position.value);
-        const tasks = catalogEntry?.tasks || (taskCatalogLoaded ? ["Other task (describe in remarks)"] : []);
+        const tasks = catalogEntry?.tasks || [];
         for (const select of form.querySelectorAll(".core-task")) {
             const oldValue = select.value || select.dataset.savedTask || "";
             select.replaceChildren(placeholderOption("Choose a task or process"));
             const options = [...tasks];
+            if (!options.includes("Other task")) options.push("Other task");
             if (taskCatalogUnavailable && oldValue && !options.includes(oldValue)) options.unshift(oldValue);
             options.forEach(task => select.add(new Option(task, task)));
             if (options.includes(oldValue)) select.value = oldValue;
-            select.disabled = tasks.length === 0;
+            select.disabled = !taskCatalogLoaded || !position.value;
             if (taskCatalogLoaded) select.dataset.savedTask = "";
+            toggleOtherTask(select);
         }
+    }
+
+    function toggleOtherTask(select) {
+        const field = select.closest("tr")?.querySelector(".other-task");
+        if (!field) return;
+        field.hidden = select.value !== "Other task";
+        field.required = !field.hidden;
+        if (field.hidden) field.value = "";
     }
 
     function updateTotals() {
@@ -256,6 +266,7 @@
     });
 
     rows.addEventListener("change", event => {
+        if (event.target.matches(".core-task")) toggleOtherTask(event.target);
         if (event.target.matches(".waiting-cause")) syncOtherCause(event.target.closest(".task-row"));
         if (event.target.closest("[data-time-range]")) syncTimeRange(event.target.closest(".task-row"));
         updateTotals();

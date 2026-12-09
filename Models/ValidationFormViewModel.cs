@@ -162,6 +162,11 @@ public sealed class ValidationFormViewModel : IValidatableObject
             var row = Rows[index];
             var prefix = $"{nameof(Rows)}[{index}].";
 
+            if (row.Task == "Other task" && string.IsNullOrWhiteSpace(row.OtherTask))
+            {
+                yield return new ValidationResult("Specify the other task.", [prefix + nameof(row.OtherTask)]);
+            }
+
             if (!Frequencies.Contains(row.Frequency))
             {
                 yield return new ValidationResult("Select a valid task frequency.", [prefix + nameof(row.Frequency)]);
@@ -205,6 +210,9 @@ public sealed class ValidationTaskRow
     [Required]
     [StringLength(1000)]
     public string Task { get; set; } = string.Empty;
+
+    [StringLength(1000)]
+    public string OtherTask { get; set; } = string.Empty;
 
     [Required]
     [Range(typeof(decimal), "1", "100")]

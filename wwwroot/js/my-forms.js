@@ -164,10 +164,12 @@
         ];
     };
     const managerActivityValues = activity => {
+        const task = get(activity, "Task");
+        const otherTask = get(activity, "OtherTask");
         const cause = get(activity, "WaitingCause");
         const otherCause = get(activity, "OtherCause");
         return [
-            get(activity, "Task"),
+            task === "Other task" ? otherTask : task,
             get(activity, "TaskPercentage"),
             get(activity, "Frequency"),
             get(activity, "VolumePerDay"),

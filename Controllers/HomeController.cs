@@ -709,7 +709,7 @@ public class HomeController : Controller
 
         foreach (var row in model.Rows)
         {
-            html.Append("<tr><td>").Append(E(row.Task)).Append("</td><td>").Append(E(row.TaskPercentage.ToString("0.##"))).Append("%</td><td>")
+            html.Append("<tr><td>").Append(E(row.Task == "Other task" ? row.OtherTask : row.Task)).Append("</td><td>").Append(E(row.TaskPercentage.ToString("0.##"))).Append("%</td><td>")
                 .Append(E(row.Frequency)).Append("</td><td>").Append(E(row.VolumePerDay.ToString())).Append("</td><td>")
                 .Append(E(row.AverageMinutes.ToString(CultureInfo.InvariantCulture))).Append("</td><td>")
                 .Append(E(row.StartTime?.ToString("hh:mm tt", CultureInfo.InvariantCulture))).Append("</td><td>")

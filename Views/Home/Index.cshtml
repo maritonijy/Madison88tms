@@ -215,6 +215,9 @@
                                                     <option value="" disabled selected hidden>Choose a task or process</option>
                                                 </select>
                                                 <span asp-validation-for="Rows[i].Task" class="field-error"></span>
+                                                <input asp-for="Rows[i].OtherTask" class="other-task" maxlength="1000"
+                                                       aria-label="Specify other task" placeholder="Describe the other task" hidden />
+                                                <span asp-validation-for="Rows[i].OtherTask" class="field-error"></span>
                                             </td>
                                             <td>
                                                 <div class="input-suffix compact-suffix">

@@ -8,6 +8,15 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// The Windows Event Log provider can throw when the local developer account cannot
+// write to the .NET Runtime source. Keep startup diagnostics on the console instead
+// of allowing a logging warning to terminate dotnet watch.
+if (OperatingSystem.IsWindows())
+{
+    builder.Logging.AddFilter<Microsoft.Extensions.Logging.EventLog.EventLogLoggerProvider>(_ => false);
+}
+
 builder.Services.Configure<EmailSettings>(
     builder.Configuration.GetSection("EmailSettings"));
 
