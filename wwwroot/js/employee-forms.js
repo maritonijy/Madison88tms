@@ -184,7 +184,7 @@
             }
             const actionCell = tr.insertCell();
             const link = document.createElement("a");
-            link.href = `/madison88-tms-formdetails/${encodeURIComponent(get(row.record, "Id"))}`;
+            link.href = `/formdetails/${encodeURIComponent(get(row.record, "Id"))}`;
             link.textContent = "View / Open Form";
             actionCell.append(link);
         }

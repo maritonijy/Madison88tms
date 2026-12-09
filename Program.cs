@@ -134,8 +134,8 @@ builder.Services.AddHostedService<AdminAccountBootstrapService>();
 builder.Services.AddAuthentication("SupervisorCookie")
     .AddCookie("SupervisorCookie", options =>
     {
-        options.LoginPath = "/madison88-tms-login";
-        options.AccessDeniedPath = "/madison88-tms-access-denied";
+        options.LoginPath = "/login";
+        options.AccessDeniedPath = "/access-denied";
         options.Cookie.Name = "SupervisorValidation.Auth";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;

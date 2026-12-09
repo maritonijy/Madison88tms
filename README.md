@@ -41,7 +41,7 @@ The Supabase project and Resend free tier do not require a paid package in this 
 
 ## Administrator workspace
 
-The administrator area at `/madison88-tms-admin` provides a statistics dashboard, an employee directory, department reports, an audit log, and Excel exports of all or one department's employee data. Access requires a signed-in account whose trusted Supabase `app_metadata.account_type` is `Admin`.
+The administrator area at `/admin` provides a statistics dashboard, an employee directory, department reports, an audit log, and Excel exports of all or one department's employee data. Access requires a signed-in account whose trusted Supabase `app_metadata.account_type` is `Admin`.
 
 On startup the app creates that account, or promotes the existing one, from these settings:
 

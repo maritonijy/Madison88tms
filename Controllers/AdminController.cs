@@ -21,7 +21,7 @@ public sealed class AdminController(
     private const int DashboardAuditPageSize = 5;
     private const string ExcelContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-    [HttpGet("/madison88-tms-admin", Name = "AdminDashboardPage")]
+    [HttpGet("/admin", Name = "AdminDashboardPage")]
     public async Task<IActionResult> Dashboard(
         [FromQuery] int auditPage = 1,
         CancellationToken cancellationToken = default)
@@ -142,7 +142,7 @@ public sealed class AdminController(
         return View(model);
     }
 
-    [HttpGet("/madison88-tms-admin/employees", Name = "AdminEmployeesPage")]
+    [HttpGet("/admin/employees", Name = "AdminEmployeesPage")]
     public async Task<IActionResult> Employees(
         [FromQuery] string? department,
         [FromQuery] string? q,
@@ -199,7 +199,7 @@ public sealed class AdminController(
         return View(model);
     }
 
-    [HttpPost("/madison88-tms-admin/employees/add", Name = "AdminCreateEmployee")]
+    [HttpPost("/admin/employees/add", Name = "AdminCreateEmployee")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> CreateEmployee(
@@ -272,7 +272,7 @@ public sealed class AdminController(
         return RedirectToRoute("AdminEmployeesPage");
     }
 
-    [HttpGet("/madison88-tms-admin/departments", Name = "AdminDepartmentsPage")]
+    [HttpGet("/admin/departments", Name = "AdminDepartmentsPage")]
     public async Task<IActionResult> Departments(CancellationToken cancellationToken)
     {
         var data = await LoadAsync(cancellationToken);
@@ -299,7 +299,7 @@ public sealed class AdminController(
         return View(model);
     }
 
-    [HttpGet("/madison88-tms-admin/audit", Name = "AdminAuditPage")]
+    [HttpGet("/admin/audit", Name = "AdminAuditPage")]
     public async Task<IActionResult> Audit(
         [FromQuery] string? email,
         [FromQuery] string? action,
@@ -341,7 +341,7 @@ public sealed class AdminController(
         return View(model);
     }
 
-    [HttpGet("/madison88-tms-admin/export/employees", Name = "AdminExportEmployees")]
+    [HttpGet("/admin/export/employees", Name = "AdminExportEmployees")]
     public async Task<IActionResult> ExportEmployees(
         [FromQuery] string? department,
         CancellationToken cancellationToken)
@@ -388,11 +388,11 @@ public sealed class AdminController(
         return File(bytes, ExcelContentType, $"Madison88_EmployeeData_{token}_{DateTimeOffset.UtcNow:yyyyMMdd}.xlsx");
     }
 
-    [HttpGet("/madison88-tms-admin/export/department/{department}", Name = "AdminExportDepartment")]
+    [HttpGet("/admin/export/department/{department}", Name = "AdminExportDepartment")]
     public Task<IActionResult> ExportDepartment([FromRoute] string department, CancellationToken cancellationToken) =>
         ExportEmployees(department, cancellationToken);
 
-    [HttpGet("/madison88-tms-admin/export/audit", Name = "AdminExportAudit")]
+    [HttpGet("/admin/export/audit", Name = "AdminExportAudit")]
     public async Task<IActionResult> ExportAudit(
         [FromQuery] string? email,
         [FromQuery] string? action,

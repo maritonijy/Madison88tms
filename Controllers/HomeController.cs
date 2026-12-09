@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.IO.Compression;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
@@ -37,8 +37,8 @@ public class HomeController : Controller
     public IActionResult Root() => RedirectToRoute("LoginPage");
 
     [Authorize(Policy = "SupervisorOnly")]
-    [HttpGet("/madison88-tms-supervisorform", Name = "SupervisorFormPage")]
-    [HttpGet("/madison88-tms-managerform", Name = "ManagerFormPage")]
+    [HttpGet("/supervisorform", Name = "SupervisorFormPage")]
+    [HttpGet("/managerform", Name = "ManagerFormPage")]
     public async Task<IActionResult> Index(CancellationToken cancellationToken, [FromQuery] bool newForm = false)
     {
         var model = new ValidationFormViewModel();
@@ -63,7 +63,7 @@ public class HomeController : Controller
     }
 
     [Authorize(Policy = "EmployeeOnly")]
-    [HttpGet("/madison88-tms-employeeform", Name = "EmployeeFormPage")]
+    [HttpGet("/employeeform", Name = "EmployeeFormPage")]
     public async Task<IActionResult> Employee(CancellationToken cancellationToken, [FromQuery] bool newForm = false)
     {
         ViewData["EmployeeUserId"] = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
@@ -88,7 +88,7 @@ public class HomeController : Controller
     }
 
     [Authorize]
-    [HttpGet("/madison88-tms-myforms", Name = "MyFormsPage")]
+    [HttpGet("/myforms", Name = "MyFormsPage")]
     public async Task<IActionResult> MyForms(CancellationToken cancellationToken)
     {
         if (!GetIdentity(out var userId, out var accessToken)) return Challenge();
@@ -140,7 +140,7 @@ public class HomeController : Controller
     }
 
     [Authorize(Policy = "EmployeeFormsAccess")]
-    [HttpGet("/madison88-tms-employeeforms", Name = "EmployeeFormsPage")]
+    [HttpGet("/employeeforms", Name = "EmployeeFormsPage")]
     public async Task<IActionResult> EmployeeForms(CancellationToken cancellationToken)
     {
         var department = EmployeeFormsAuthorization.GetDepartment(User) ?? string.Empty;
@@ -179,7 +179,7 @@ public class HomeController : Controller
     }
 
     [Authorize(Policy = "EmployeeFormsAccess")]
-    [HttpGet("/madison88-tms-employeeforms-pdf", Name = "EmployeeFormsPdfPage")]
+    [HttpGet("/employeeforms-pdf", Name = "EmployeeFormsPdfPage")]
     public async Task<IActionResult> EmployeeFormsPdf(CancellationToken cancellationToken)
     {
         var department = EmployeeFormsAuthorization.GetDepartment(User) ?? string.Empty;
@@ -202,7 +202,7 @@ public class HomeController : Controller
     }
 
     [Authorize(Policy = "EmployeeFormsAccess")]
-    [HttpGet("/madison88-tms-employeeforms-excel", Name = "EmployeeFormsExcelPage")]
+    [HttpGet("/employeeforms-excel", Name = "EmployeeFormsExcelPage")]
     public async Task<IActionResult> EmployeeFormsExcel(CancellationToken cancellationToken)
     {
         var department = EmployeeFormsAuthorization.GetDepartment(User) ?? string.Empty;
@@ -246,7 +246,7 @@ public class HomeController : Controller
         }
     }
 
-    [HttpPost("/madison88-tms-exportforms-excel", Name = "FormsExcelExport")]
+    [HttpPost("/exportforms-excel", Name = "FormsExcelExport")]
     [Authorize]
     [ValidateAntiForgeryToken]
     [RequestSizeLimit(10_000_000)]
@@ -266,7 +266,7 @@ public class HomeController : Controller
     }
 
     [Authorize]
-    [HttpGet("/madison88-tms-formdetails/{id:guid}", Name = "FormDetailsPage")]
+    [HttpGet("/formdetails/{id:guid}", Name = "FormDetailsPage")]
     public async Task<IActionResult> FormDetails(Guid id, CancellationToken cancellationToken)
     {
         if (!GetIdentity(out var userId, out var accessToken)) return Challenge();
@@ -338,7 +338,7 @@ public class HomeController : Controller
     }
 
     [Authorize]
-    [HttpGet("/madison88-tms-editform/{id:guid}", Name = "EditFormPage")]
+    [HttpGet("/editform/{id:guid}", Name = "EditFormPage")]
     public async Task<IActionResult> EditForm(Guid id, CancellationToken cancellationToken)
     {
         if (!GetIdentity(out var userId, out var accessToken)) return Challenge();
@@ -376,7 +376,7 @@ public class HomeController : Controller
         }
     }
 
-    [HttpPost("/madison88-tms-deleteform/{id:guid}", Name = "DeleteFormPage")]
+    [HttpPost("/deleteform/{id:guid}", Name = "DeleteFormPage")]
     [Authorize]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("form-actions")]
@@ -400,7 +400,7 @@ public class HomeController : Controller
         return RedirectToRoute("MyFormsPage");
     }
 
-    [HttpPost("/madison88-tms-employeeform/draft", Name = "EmployeeDraftSave")]
+    [HttpPost("/employeeform/draft", Name = "EmployeeDraftSave")]
     [Authorize(Policy = "EmployeeOnly")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SaveEmployeeDraft([FromBody] JsonElement formData, CancellationToken cancellationToken)
@@ -432,7 +432,7 @@ public class HomeController : Controller
         }
     }
 
-    [HttpPost("/madison88-tms-employeeform/submit", Name = "EmployeeSubmissionSave")]
+    [HttpPost("/employeeform/submit", Name = "EmployeeSubmissionSave")]
     [Authorize(Policy = "EmployeeOnly")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("form-actions")]
@@ -503,7 +503,7 @@ public class HomeController : Controller
         }
     }
 
-    [HttpPost("/madison88-tms-supervisorform/draft", Name = "SupervisorDraftSave")]
+    [HttpPost("/supervisorform/draft", Name = "SupervisorDraftSave")]
     [Authorize(Policy = "SupervisorOnly")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SaveDraft(ValidationFormViewModel model, CancellationToken cancellationToken)
@@ -533,8 +533,8 @@ public class HomeController : Controller
         }
     }
 
-    [HttpPost("/madison88-tms-supervisorform")]
-    [HttpPost("/madison88-tms-managerform")]
+    [HttpPost("/supervisorform")]
+    [HttpPost("/managerform")]
     [Authorize(Policy = "SupervisorOnly")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("form-actions")]
@@ -642,7 +642,7 @@ public class HomeController : Controller
         return Content(html, "text/html; charset=utf-8");
     }
 
-    [HttpGet("/madison88-tms-privacy", Name = "PrivacyPage")]
+    [HttpGet("/privacy", Name = "PrivacyPage")]
     public IActionResult Privacy()
     {
         return View();
