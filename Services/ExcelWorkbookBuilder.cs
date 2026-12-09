@@ -112,7 +112,8 @@ public static class ExcelWorkbookBuilder
 
     public static string DisplayEmployeeDelayCause(string cause, string otherCause)
     {
-        var display = cause switch
+        var normalizedCause = (cause ?? string.Empty).Trim();
+        var display = normalizedCause.ToUpperInvariant() switch
         {
             "A" => "Approval",
             "B" => "Missing / awaiting information",
@@ -120,7 +121,7 @@ public static class ExcelWorkbookBuilder
             "D" => "External party (customer / vendor)",
             "E" => "Other (specify)",
             "N" => "None",
-            _ => cause
+            _ => normalizedCause
         };
         return string.IsNullOrWhiteSpace(otherCause) ? display : $"{display}: {otherCause}";
     }

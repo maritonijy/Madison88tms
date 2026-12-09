@@ -38,6 +38,8 @@ public sealed class AdminController(
     [HttpGet("/admin", Name = "AdminDashboardPage")]
     public async Task<IActionResult> Dashboard(
         [FromQuery] string? dashboard = "general",
+        [FromQuery] string? departmentSource = "employee",
+        [FromQuery] string? department = null,
         [FromQuery] int auditPage = 1,
         [FromQuery] int dailyOffsetDays = 0,
         CancellationToken cancellationToken = default)
@@ -52,21 +54,58 @@ public sealed class AdminController(
         var dashboardMode = dashboard?.Trim().ToLowerInvariant();
         if (dashboardMode is not ("employee" or "supervisor" or "manager"))
             dashboardMode = "general";
+        var selectedDepartmentSource = dashboardMode == "general"
+            ? departmentSource?.Trim().ToLowerInvariant() is "supervisor" or "manager"
+                ? departmentSource.Trim().ToLowerInvariant()
+                : "employee"
+            : dashboardMode;
 
-        var records = BuildRecords(data.EmployeeSubmissions, data.Accounts).ToArray();
+        var allRecords = BuildRecords(data.EmployeeSubmissions, data.Accounts).ToArray();
+        var departmentOptions = ValidationFormViewModel.DepartmentRoles.Keys
+            .Concat(allRecords.Select(record => record.Department))
+            .Concat(data.SupervisorSubmissions.Select(submission => submission.Department))
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        var selectedDepartment = string.IsNullOrWhiteSpace(department)
+            ? string.Empty
+            : departmentOptions.FirstOrDefault(name => string.Equals(name, department.Trim(), StringComparison.OrdinalIgnoreCase)) ?? string.Empty;
+        bool DepartmentMatches(string? value) => string.IsNullOrWhiteSpace(selectedDepartment)
+            || string.Equals(value, selectedDepartment, StringComparison.OrdinalIgnoreCase);
+
+        var records = allRecords.Where(record => DepartmentMatches(record.Department)).ToArray();
         var forms = records.Select(record => ExcelWorkbookBuilder.DeserializeEmployeeForm(record.FormDataJson)).ToArray();
+        var dashboardSupervisorSubmissions = data.SupervisorSubmissions
+            .Where(submission => DepartmentMatches(submission.Department))
+            .ToArray();
         var managerIds = data.Accounts
-            .Where(account => account.AccountType == "Manager")
+            .Where(account => string.Equals(account.AccountType, "Manager", StringComparison.OrdinalIgnoreCase))
             .Select(account => account.Id)
             .ToHashSet();
-        var validationRecords = data.SupervisorSubmissions
+        var supervisorIds = data.Accounts
+            .Where(account => string.Equals(account.AccountType, "Supervisor", StringComparison.OrdinalIgnoreCase))
+            .Select(account => account.Id)
+            .ToHashSet();
+        var validationRecords = dashboardSupervisorSubmissions
             .Where(submission => dashboardMode == "manager"
                 ? managerIds.Contains(submission.UserId)
-                : dashboardMode == "supervisor" && !managerIds.Contains(submission.UserId))
+                : dashboardMode == "supervisor"
+                    ? supervisorIds.Contains(submission.UserId)
+                    : false)
             .ToArray();
 
-        var departmentNames = ValidationFormViewModel.DepartmentRoles.Keys
-            .Concat(records.Select(record => record.Department))
+        var selectedDepartmentValidationRecords = selectedDepartmentSource switch
+        {
+            "manager" => dashboardSupervisorSubmissions.Where(submission => managerIds.Contains(submission.UserId)).ToArray(),
+            "supervisor" => dashboardSupervisorSubmissions.Where(submission => supervisorIds.Contains(submission.UserId)).ToArray(),
+            _ => []
+        };
+
+        IEnumerable<string> departmentNameSource = string.IsNullOrWhiteSpace(selectedDepartment)
+            ? ValidationFormViewModel.DepartmentRoles.Keys.Concat(records.Select(record => record.Department))
+            : [selectedDepartment];
+        var departmentNames = departmentNameSource
             .Where(name => !string.IsNullOrWhiteSpace(name))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
@@ -75,23 +114,110 @@ public sealed class AdminController(
         var departmentStats = departmentNames
             .Select(name => BuildDepartmentStat(name, records, forms))
             .ToArray();
+        var departmentChartData = dashboardMode is "general" or "employee"
+            ? selectedDepartmentSource == "employee"
+                ? departmentStats.Select(stat => new AdminChartBarViewModel
+                {
+                    Label = stat.Department,
+                    Value = stat.ResponseCount,
+                    ValueText = stat.ResponseCount.ToString(CultureInfo.InvariantCulture),
+                    Percent = records.Length == 0 ? 0 : stat.ResponseCount * 100.0 / records.Length
+                }).ToArray()
+                : (string.IsNullOrWhiteSpace(selectedDepartment)
+                    ? ValidationFormViewModel.DepartmentRoles.Keys.Concat(selectedDepartmentValidationRecords.Select(record => record.Department))
+                    : [selectedDepartment])
+                    .Where(name => !string.IsNullOrWhiteSpace(name))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                    .Select(name =>
+                    {
+                        var count = selectedDepartmentValidationRecords.Count(record => string.Equals(record.Department, name, StringComparison.OrdinalIgnoreCase));
+                        return new AdminChartBarViewModel
+                        {
+                            Label = name,
+                            Value = count,
+                            ValueText = count.ToString(CultureInfo.InvariantCulture),
+                            Percent = selectedDepartmentValidationRecords.Length == 0
+                                ? 0
+                                : count * 100.0 / selectedDepartmentValidationRecords.Length
+                        };
+                    })
+                    .ToArray()
+            : validationRecords
+                .GroupBy(record => record.Department, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(group => new AdminChartBarViewModel
+                {
+                    Label = group.Key,
+                    Value = group.Count(),
+                    ValueText = group.Count().ToString(CultureInfo.InvariantCulture),
+                    Percent = validationRecords.Length == 0 ? 0 : group.Count() * 100.0 / validationRecords.Length
+                })
+                .ToArray();
+
+        IReadOnlyList<SupabaseAccountRecord> dashboardAccounts = string.IsNullOrWhiteSpace(selectedDepartment)
+            ? data.Accounts
+            : data.Accounts.Where(account => DepartmentMatches(account.Department)).ToArray();
+
+        var roleAccountType = dashboardMode switch
+        {
+            "employee" => "Employee",
+            "supervisor" => "Supervisor",
+            "manager" => "Manager",
+            _ => string.Empty
+        };
+        var roleDepartmentData = string.IsNullOrWhiteSpace(roleAccountType)
+            ? []
+            : departmentOptions
+                .Select(departmentName => new AdminChartBarViewModel
+                {
+                    Label = departmentName,
+                    Value = dashboardAccounts.Count(account =>
+                        string.Equals(account.AccountType, roleAccountType, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(account.Department, departmentName, StringComparison.OrdinalIgnoreCase))
+                })
+                .Where(item => item.Value > 0)
+                .ToArray();
+        var dashboardRoleData = dashboardMode == "general"
+            ? new[]
+        {
+                new AdminChartBarViewModel { Label = "Employees", Value = dashboardAccounts.Count(account => string.Equals(account.AccountType, "Employee", StringComparison.OrdinalIgnoreCase)) },
+                new AdminChartBarViewModel { Label = "Supervisors", Value = dashboardAccounts.Count(account => string.Equals(account.AccountType, "Supervisor", StringComparison.OrdinalIgnoreCase)) },
+                new AdminChartBarViewModel { Label = "Managers", Value = dashboardAccounts.Count(account => string.Equals(account.AccountType, "Manager", StringComparison.OrdinalIgnoreCase)) },
+                new AdminChartBarViewModel { Label = "Administrators", Value = dashboardAccounts.Count(account => string.Equals(account.AccountType, "Admin", StringComparison.OrdinalIgnoreCase)) }
+            }
+            : roleDepartmentData;
 
         var allActivities = forms.SelectMany(form => form.Activities).ToArray();
         var delayedActivities = allActivities
-            .Where(activity => !string.IsNullOrWhiteSpace(activity.DelayCause) && activity.DelayCause != "N")
+            .Where(activity => !string.IsNullOrWhiteSpace(activity.DelayCause)
+                && !string.Equals(activity.DelayCause.Trim(), "N", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(activity.DelayCause.Trim(), "None", StringComparison.OrdinalIgnoreCase))
             .ToArray();
-        var delayGroups = delayedActivities
-            .GroupBy(activity => ExcelWorkbookBuilder.DisplayEmployeeDelayCause(activity.DelayCause, activity.OtherDelayCause))
+        var groupedDelayCauses = delayedActivities
+            .GroupBy(activity => string.Equals(activity.DelayCause.Trim(), "E", StringComparison.OrdinalIgnoreCase)
+                ? "Others"
+                : ExcelWorkbookBuilder.DisplayEmployeeDelayCause(activity.DelayCause, activity.OtherDelayCause))
             .OrderByDescending(group => group.Count())
-            .Take(6)
             .ToArray();
+        var delayGroups = groupedDelayCauses
+            .Take(5)
+            .Select(group => (Label: group.Key, Count: group.Count()))
+            .ToList();
+        var otherDelayCount = groupedDelayCauses.Skip(5).Sum(group => group.Count());
+        if (otherDelayCount > 0)
+        {
+            var othersIndex = delayGroups.FindIndex(group => group.Label == "Others");
+            if (othersIndex >= 0)
+                delayGroups[othersIndex] = ("Others", delayGroups[othersIndex].Count + otherDelayCount);
+            else
+                delayGroups.Add(("Others", otherDelayCount));
+        }
         var delayTotal = Math.Max(1, delayedActivities.Length);
 
-        var dashboardDates = dashboardMode == "employee"
-            ? records.Select(record => record.CreatedAt)
-            : dashboardMode is "supervisor" or "manager"
-                ? validationRecords.Select(record => record.CreatedAt)
-                : records.Select(record => record.CreatedAt);
+        var dashboardRows = dashboardMode is "supervisor" or "manager"
+            ? validationRecords.Select(record => (CreatedAt: record.CreatedAt, Department: record.Department)).ToArray()
+            : records.Select(record => (CreatedAt: record.CreatedAt, Department: record.Department)).ToArray();
         var todayUtc = DateTime.UtcNow.Date;
         var dailyWindowOffsetDays = Math.Max(0, dailyOffsetDays);
         dailyWindowOffsetDays -= dailyWindowOffsetDays % 14;
@@ -101,8 +227,21 @@ public sealed class AdminController(
             .Select(offset => dailyWindowStart.AddDays(offset))
             .Select(day =>
             {
-                var count = dashboardDates.Count(createdAt => createdAt.ToUniversalTime().Date == day);
-                return new { Day = day, Count = count };
+                var rowsForDay = dashboardRows
+                    .Where(row => row.CreatedAt.ToUniversalTime().Date == day)
+                    .ToArray();
+                var departmentDetails = rowsForDay
+                    .GroupBy(row => string.IsNullOrWhiteSpace(row.Department) ? "Unassigned department" : row.Department.Trim(), StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
+                    .Select(group =>
+                    {
+                        var responseWord = group.Count() == 1 ? "response" : "responses";
+                        return $"{group.Count()} {responseWord} from {group.Key}";
+                    });
+                var tooltipText = rowsForDay.Length == 0
+                    ? $"{day:dd MMM}: No responses recorded"
+                    : $"{day:dd MMM}: {string.Join("; ", departmentDetails)}";
+                return new { Day = day, Count = rowsForDay.Length, TooltipText = tooltipText };
             })
             .ToArray();
         var dailyPeak = Math.Max(1, dailyVolume.Max(item => item.Count));
@@ -155,16 +294,16 @@ public sealed class AdminController(
             .ToArray();
         var dashboardAccountCount = dashboardMode switch
         {
-            "employee" => data.Accounts.Count(account => account.AccountType == "Employee"),
-            "supervisor" => data.Accounts.Count(account => account.AccountType == "Supervisor"),
-            "manager" => data.Accounts.Count(account => account.AccountType == "Manager"),
-            _ => data.Accounts.Count
+            "employee" => dashboardAccounts.Count(account => string.Equals(account.AccountType, "Employee", StringComparison.OrdinalIgnoreCase)),
+            "supervisor" => dashboardAccounts.Count(account => string.Equals(account.AccountType, "Supervisor", StringComparison.OrdinalIgnoreCase)),
+            "manager" => dashboardAccounts.Count(account => string.Equals(account.AccountType, "Manager", StringComparison.OrdinalIgnoreCase)),
+            _ => dashboardAccounts.Count
         };
         var dashboardSubmissionCount = dashboardMode == "employee"
             ? records.Length
             : dashboardMode is "supervisor" or "manager"
                 ? validationRecords.Length
-                : records.Length + data.SupervisorSubmissions.Count;
+                : records.Length + dashboardSupervisorSubmissions.Length;
         var dashboardCoveredEmployees = dashboardMode == "employee"
             ? records.Select(record => record.UserId).Distinct().Count()
             : dashboardMode is "supervisor" or "manager"
@@ -186,8 +325,15 @@ public sealed class AdminController(
         var recentAuditTotal = 0;
         if (audit.IsConfigured && audit.IsAvailable)
         {
+            var auditAccountType = dashboardMode switch
+            {
+                "employee" => "Employee",
+                "supervisor" => "Supervisor",
+                "manager" => "Manager",
+                _ => string.Empty
+            };
             var auditResult = await audit.SearchAsync(
-                new AuditLogQuery(Page: dashboardAuditPage, PageSize: pageSize),
+                new AuditLogQuery(Page: dashboardAuditPage, PageSize: pageSize, AccountType: auditAccountType, Department: selectedDepartment),
                 cancellationToken);
             recentAudit = auditResult.Entries;
             recentAuditTotal = auditResult.Total;
@@ -196,6 +342,11 @@ public sealed class AdminController(
         var model = new AdminDashboardViewModel
         {
             DashboardMode = dashboardMode,
+            SelectedDepartment = selectedDepartment,
+            DepartmentOptions = departmentOptions,
+            DepartmentChartSource = selectedDepartmentSource,
+            DepartmentChartData = departmentChartData,
+            DashboardRoleData = dashboardRoleData,
             DashboardAccountCount = dashboardAccountCount,
             DashboardSubmissionCount = dashboardSubmissionCount,
             DashboardCoveredEmployees = dashboardCoveredEmployees,
@@ -209,19 +360,21 @@ public sealed class AdminController(
                     Label = item.Day.ToString("dd MMM", CultureInfo.InvariantCulture),
                     Value = item.Count,
                     ValueText = item.Count.ToString(CultureInfo.InvariantCulture),
-                    Percent = item.Count * 100.0 / dailyPeak
+                    Percent = item.Count * 100.0 / dailyPeak,
+                    TooltipText = item.TooltipText
                 })
                 .ToArray(),
             DailyWindowOffsetDays = dailyWindowOffsetDays,
             DailyWindowStart = dailyWindowStart,
             DailyWindowEnd = dailyWindowEnd,
             DashboardRecentSubmissions = dashboardRecentSubmissions,
-            TotalAccounts = data.Accounts.Count,
-            EmployeeAccounts = data.Accounts.Count(account => account.AccountType == "Employee"),
-            SupervisorAccounts = data.Accounts.Count(account => account.AccountType == "Supervisor"),
-            ManagerAccounts = data.Accounts.Count(account => account.AccountType == "Manager"),
+            TotalAccounts = dashboardAccounts.Count,
+            AdminAccounts = dashboardAccounts.Count(account => string.Equals(account.AccountType, "Admin", StringComparison.OrdinalIgnoreCase)),
+            EmployeeAccounts = dashboardAccounts.Count(account => string.Equals(account.AccountType, "Employee", StringComparison.OrdinalIgnoreCase)),
+            SupervisorAccounts = dashboardAccounts.Count(account => string.Equals(account.AccountType, "Supervisor", StringComparison.OrdinalIgnoreCase)),
+            ManagerAccounts = dashboardAccounts.Count(account => string.Equals(account.AccountType, "Manager", StringComparison.OrdinalIgnoreCase)),
             TotalEmployeeSubmissions = records.Length,
-            TotalSupervisorSubmissions = data.SupervisorSubmissions.Count,
+            TotalSupervisorSubmissions = dashboardSupervisorSubmissions.Length,
             DistinctEmployeesWithSubmissions = records.Select(record => record.UserId).Distinct().Count(),
             DepartmentsWithData = records.Select(record => record.Department)
                 .Where(name => !string.IsNullOrWhiteSpace(name))
@@ -237,10 +390,10 @@ public sealed class AdminController(
             DelayCauses = delayGroups
                 .Select(group => new AdminChartBarViewModel
                 {
-                    Label = group.Key,
-                    Value = group.Count(),
-                    ValueText = $"{group.Count()} ({group.Count() * 100.0 / delayTotal:0.#}%)",
-                    Percent = group.Count() * 100.0 / delayTotal
+                    Label = group.Label,
+                    Value = group.Count,
+                    ValueText = $"{group.Count} ({group.Count * 100.0 / delayTotal:0.#}%)",
+                    Percent = group.Count * 100.0 / delayTotal
                 })
                 .ToArray(),
             DailyVolume = dailyVolume
@@ -249,7 +402,8 @@ public sealed class AdminController(
                     Label = item.Day.ToString("dd MMM", CultureInfo.InvariantCulture),
                     Value = item.Count,
                     ValueText = item.Count.ToString(CultureInfo.InvariantCulture),
-                    Percent = item.Count * 100.0 / dailyPeak
+                    Percent = item.Count * 100.0 / dailyPeak,
+                    TooltipText = item.TooltipText
                 })
                 .ToArray(),
             RecentSubmissions = dashboardRecentSubmissions,

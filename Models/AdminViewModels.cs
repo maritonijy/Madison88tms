@@ -59,6 +59,29 @@ public sealed class AdminDashboardViewModel
         "manager" => "Manager validation activity and employees covered by submitted reviews.",
         _ => "Company-wide statistics for employee submissions, departments, and system activity."
     };
+    public string SelectedDepartment { get; init; } = string.Empty;
+    public IReadOnlyList<string> DepartmentOptions { get; init; } = [];
+    public string DepartmentChartSource { get; init; } = "employee";
+    public string DepartmentChartTitle => DashboardMode switch
+    {
+        "supervisor" => "Supervisor submissions by department",
+        "manager" => "Manager submissions by department",
+        _ => DepartmentChartSource switch
+        {
+            "supervisor" => "Supervisor submissions by department",
+            "manager" => "Manager submissions by department",
+            _ => "Employee responses by department"
+        }
+    };
+    public IReadOnlyList<AdminChartBarViewModel> DepartmentChartData { get; init; } = [];
+    public IReadOnlyList<AdminChartBarViewModel> DashboardRoleData { get; init; } = [];
+    public string RoleChartTitle => DashboardMode switch
+    {
+        "employee" => "Employee accounts by department",
+        "supervisor" => "Supervisor accounts by department",
+        "manager" => "Manager accounts by department",
+        _ => "Accounts by role"
+    };
     public int DashboardAccountCount { get; init; }
     public int DashboardSubmissionCount { get; init; }
     public int DashboardCoveredEmployees { get; init; }
@@ -72,6 +95,7 @@ public sealed class AdminDashboardViewModel
     public DateTime DailyWindowEnd { get; init; }
     public IReadOnlyList<AdminActivityItemViewModel> DashboardRecentSubmissions { get; init; } = [];
     public int TotalAccounts { get; init; }
+    public int AdminAccounts { get; init; }
     public int EmployeeAccounts { get; init; }
     public int SupervisorAccounts { get; init; }
     public int ManagerAccounts { get; init; }
@@ -133,6 +157,7 @@ public sealed class AdminChartBarViewModel
     public double Value { get; init; }
     public string ValueText { get; init; } = string.Empty;
     public double Percent { get; init; }
+    public string TooltipText { get; init; } = string.Empty;
 }
 
 public sealed class AdminActivityItemViewModel

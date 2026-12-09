@@ -48,7 +48,11 @@
 
         const destination = new URL(link.href);
         const pagination = link.closest(".admin-pagination") !== null;
-        if (destination.searchParams.has("page") || pagination) {
+        // The dashboard's previous/next 14-day links reload the page so the
+        // server can calculate a new window. Keep the user at the chart area
+        // instead of returning them to the top of the dashboard.
+        const dailyWindowNavigation = destination.searchParams.has("dailyOffsetDays");
+        if (destination.searchParams.has("page") || pagination || dailyWindowNavigation) {
             savePosition();
         }
     }, true);

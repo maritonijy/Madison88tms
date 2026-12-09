@@ -6,6 +6,14 @@
     var selectedDashboard = Model.DashboardMode;
     var dashboardDays = Model.IsGeneralDashboard ? Model.DailyVolume : Model.DashboardDailyVolume;
     var recentItems = Model.IsGeneralDashboard ? Model.RecentSubmissions : Model.DashboardRecentSubmissions;
+    var dashboardAuditUserType = Model.DashboardMode switch
+    {
+        "employee" => "Employee",
+        "supervisor" => "Supervisor",
+        "manager" => "Manager",
+        _ => null
+    };
+    var auditScopeLabel = dashboardAuditUserType is null ? "all user roles" : $"{dashboardAuditUserType} accounts";
     var recentItemsTitle = Model.IsEmployeeDashboard
         ? "Latest employee submissions"
         : Model.IsValidationDashboard
@@ -118,6 +126,38 @@
 
                 @if (Model.IsValidationDashboard)
                 {
+                    <section class="admin-chart-grid" aria-label="Role summary charts">
+                        <article class="records-card admin-chart-card">
+                            <h2 id="validationDepartmentChartTitle">@Model.DepartmentChartTitle</h2>
+                            <div class="admin-chart-holder">
+                                <canvas id="departmentChart" role="img"
+                                        aria-label="Bar chart of role submissions per department"></canvas>
+                            </div>
+                        </article>
+                        <article class="records-card admin-chart-card">
+                            <h2>@Model.RoleChartTitle</h2>
+                            <div class="admin-chart-holder">
+                                <canvas id="roleChart" role="img"
+                                        aria-label="Doughnut chart of role accounts by department"></canvas>
+                            </div>
+                            <div class="admin-chart-key admin-chart-key-compact" aria-label="Account totals by department">
+                                @for (var index = 0; index < Model.DashboardRoleData.Count; index++)
+                                {
+                                    var department = Model.DashboardRoleData[index];
+                                    var colorIndex = Math.Min(index + 1, 6);
+                                    <div class="admin-chart-key-item">
+                                        <span class="admin-chart-key-swatch" style="--chart-key-color:var(--chart-palette-@colorIndex)"></span>
+                                        <span class="admin-chart-key-label">@department.Label</span>
+                                        <strong>@department.Value.ToString("0")</strong>
+                                    </div>
+                                }
+                            </div>
+                        </article>
+                    </section>
+                }
+
+                @if (Model.IsValidationDashboard)
+                {
                     <section class="admin-split" aria-label="Validation activity by department">
                         <div class="records-card">
                             <h2>Validations by department</h2>
@@ -181,21 +221,101 @@
                         </div>
                     </section>
                 }
-                else
+                @if (!Model.IsValidationDashboard)
                 {
                     <section class="admin-chart-grid" aria-label="Department and delay charts">
             <article class="records-card admin-chart-card">
-                                <h2 id="departmentChartTitle">Responses by department · By Employee</h2>
+                <div class="admin-chart-card-heading">
+                    <h2 id="departmentChartTitle">@Model.DepartmentChartTitle</h2>
+                    @if (Model.IsGeneralDashboard)
+                    {
+                        <form class="admin-chart-slicer" data-admin-filter-form asp-route="AdminDashboardPage" method="get">
+                            <input type="hidden" name="dashboard" value="general" />
+                            <input type="hidden" name="dailyOffsetDays" value="@Model.DailyWindowOffsetDays" />
+                            <label for="departmentSource">Form source</label>
+                            <select id="departmentSource" name="departmentSource" aria-label="Choose form source"
+                                    onchange="this.form.submit()">
+                                <option value="employee" selected="@(Model.DepartmentChartSource == "employee" ? "selected" : null)">Employee</option>
+                                <option value="supervisor" selected="@(Model.DepartmentChartSource == "supervisor" ? "selected" : null)">Supervisor</option>
+                                <option value="manager" selected="@(Model.DepartmentChartSource == "manager" ? "selected" : null)">Manager</option>
+                            </select>
+                        </form>
+                    }
+                </div>
                 <div class="admin-chart-holder">
                     <canvas id="departmentChart" role="img"
                             aria-label="Bar chart of responses per department"></canvas>
                 </div>
             </article>
             <article class="records-card admin-chart-card">
-                                <h2>Why work waits · By Employee</h2>
+                <div class="admin-chart-card-heading">
+                    <h2>@Model.RoleChartTitle</h2>
+                    @if (Model.IsGeneralDashboard)
+                    {
+                    <form class="admin-chart-slicer" data-admin-filter-form asp-route="AdminDashboardPage" method="get">
+                        <input type="hidden" name="dashboard" value="@selectedDashboard" />
+                        <input type="hidden" name="departmentSource" value="@Model.DepartmentChartSource" />
+                        <input type="hidden" name="dailyOffsetDays" value="@Model.DailyWindowOffsetDays" />
+                        <label for="roleDepartment">Department</label>
+                        <select id="roleDepartment" name="department" aria-label="Choose department"
+                                onchange="this.form.submit()">
+                            <option value="" selected="@(string.IsNullOrWhiteSpace(Model.SelectedDepartment) ? "selected" : null)">All departments</option>
+                            @foreach (var option in Model.DepartmentOptions)
+                            {
+                                <option value="@option" selected="@(string.Equals(Model.SelectedDepartment, option, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">@option</option>
+                            }
+                        </select>
+                    </form>
+                    }
+                </div>
+                <div class="admin-chart-holder">
+                    <canvas id="roleChart" role="img"
+                            aria-label="@(Model.IsGeneralDashboard ? "Doughnut chart of accounts per role" : "Doughnut chart of accounts by department")"></canvas>
+                </div>
+                <div class="admin-chart-key admin-chart-key-compact" aria-label="Account totals for this dashboard">
+                    @for (var index = 0; index < Model.DashboardRoleData.Count; index++)
+                    {
+                        var role = Model.DashboardRoleData[index];
+                        var colorIndex = Math.Min(index + 1, 6);
+                        <div class="admin-chart-key-item">
+                            <span class="admin-chart-key-swatch" style="--chart-key-color:var(--chart-palette-@colorIndex)"></span>
+                            <span class="admin-chart-key-label">@role.Label</span>
+                            <strong>@role.Value.ToString("0")</strong>
+                        </div>
+                    }
+                </div>
+            </article>
+        </section>
+
+        <section class="admin-chart-grid admin-chart-grid-secondary" aria-label="Submission and account charts">
+            <article class="records-card admin-chart-card">
+                <h2>Average active vs waiting time · By Department</h2>
+                <div class="admin-chart-holder">
+                    <canvas id="departmentTimeChart" role="img"
+                            aria-label="Grouped bar chart comparing average active and waiting time by department"></canvas>
+                </div>
+            </article>
+            <article class="records-card admin-chart-card">
+                <div class="admin-chart-card-heading">
+                    <h2>Why work waits · By Department</h2>
+                    <form class="admin-chart-slicer" data-admin-filter-form asp-route="AdminDashboardPage" method="get">
+                        <input type="hidden" name="dashboard" value="@selectedDashboard" />
+                        <input type="hidden" name="departmentSource" value="@Model.DepartmentChartSource" />
+                        <input type="hidden" name="dailyOffsetDays" value="@Model.DailyWindowOffsetDays" />
+                        <label for="delayDepartment">Department</label>
+                        <select id="delayDepartment" name="department" aria-label="Choose department"
+                                onchange="this.form.submit()">
+                            <option value="" selected="@(string.IsNullOrWhiteSpace(Model.SelectedDepartment) ? "selected" : null)">All departments</option>
+                            @foreach (var option in Model.DepartmentOptions)
+                            {
+                                <option value="@option" selected="@(string.Equals(Model.SelectedDepartment, option, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">@option</option>
+                            }
+                        </select>
+                    </form>
+                </div>
                 <div class="admin-chart-holder">
                     <canvas id="delayChart" role="img"
-                            aria-label="Doughnut chart of waiting causes"></canvas>
+                            aria-label="Doughnut chart of waiting causes by department"></canvas>
                 </div>
                 @if (Model.DelayCauses.Count > 0)
                 {
@@ -212,40 +332,6 @@
                         }
                     </div>
                 }
-            </article>
-        </section>
-
-        <section class="admin-chart-grid admin-chart-grid-secondary" aria-label="Submission and account charts">
-            <article class="records-card admin-chart-card">
-                                <h2>Submissions in the last 14 days · By Employee</h2>
-                <div class="admin-chart-holder">
-                    <canvas id="dailyChart" role="img"
-                            aria-label="Bar chart of submissions per day"></canvas>
-                </div>
-            </article>
-            <article class="records-card admin-chart-card">
-                <h2>Accounts by role</h2>
-                <div class="admin-chart-holder">
-                    <canvas id="roleChart" role="img"
-                            aria-label="Doughnut chart of accounts per role"></canvas>
-                </div>
-                <div class="admin-chart-key admin-chart-key-compact" aria-label="Account totals by role">
-                    <div class="admin-chart-key-item">
-                        <span class="admin-chart-key-swatch" style="--chart-key-color:var(--chart-palette-1)"></span>
-                        <span class="admin-chart-key-label">Employees</span>
-                        <strong>@Model.EmployeeAccounts</strong>
-                    </div>
-                    <div class="admin-chart-key-item">
-                        <span class="admin-chart-key-swatch" style="--chart-key-color:var(--chart-palette-2)"></span>
-                        <span class="admin-chart-key-label">Supervisors</span>
-                        <strong>@Model.SupervisorAccounts</strong>
-                    </div>
-                    <div class="admin-chart-key-item">
-                        <span class="admin-chart-key-swatch" style="--chart-key-color:var(--chart-palette-5)"></span>
-                        <span class="admin-chart-key-label">Managers</span>
-                        <strong>@Model.ManagerAccounts</strong>
-                    </div>
-                </div>
             </article>
         </section>
 
@@ -287,7 +373,23 @@
                         </div>
 
                         <div class="records-card">
-                            <h2>Why work waits (top delay causes)</h2>
+                            <div class="admin-chart-card-heading">
+                                <h2>Why work waits (top delay causes)</h2>
+                                <form class="admin-chart-slicer" data-admin-filter-form asp-route="AdminDashboardPage" method="get">
+                                    <input type="hidden" name="dashboard" value="@selectedDashboard" />
+                                    <input type="hidden" name="departmentSource" value="@Model.DepartmentChartSource" />
+                                    <input type="hidden" name="dailyOffsetDays" value="@Model.DailyWindowOffsetDays" />
+                                    <label for="delayBreakdownDepartment">Department</label>
+                                    <select id="delayBreakdownDepartment" name="department" aria-label="Choose department"
+                                            onchange="this.form.submit()">
+                                        <option value="" selected="@(string.IsNullOrWhiteSpace(Model.SelectedDepartment) ? "selected" : null)">All departments</option>
+                                        @foreach (var option in Model.DepartmentOptions)
+                                        {
+                                            <option value="@option" selected="@(string.Equals(Model.SelectedDepartment, option, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">@option</option>
+                                        }
+                                    </select>
+                                </form>
+                            </div>
                             @if (Model.DelayCauses.Count == 0)
                             {
                                 <p class="records-empty">No employee delays were reported in saved employee responses.</p>
@@ -315,13 +417,29 @@
                     </section>
                 }
 
-                <section class="records-card" aria-labelledby="daily-heading">
+                <section class="records-card admin-daily-dashboard" aria-labelledby="daily-heading">
                     <div class="admin-chart-heading">
                         <h2 id="daily-heading">@(Model.IsGeneralDashboard ? "Employee submissions in the last 14 days" : "Submissions in the last 14 days")</h2>
+                        <form class="admin-chart-slicer" data-admin-filter-form asp-route="AdminDashboardPage" method="get">
+                            <input type="hidden" name="dashboard" value="@selectedDashboard" />
+                            <input type="hidden" name="departmentSource" value="@Model.DepartmentChartSource" />
+                            <input type="hidden" name="dailyOffsetDays" value="@Model.DailyWindowOffsetDays" />
+                            <label for="dailyDepartment">Department</label>
+                            <select id="dailyDepartment" name="department" aria-label="Choose department"
+                                    onchange="this.form.submit()">
+                                <option value="" selected="@(string.IsNullOrWhiteSpace(Model.SelectedDepartment) ? "selected" : null)">All departments</option>
+                                @foreach (var option in Model.DepartmentOptions)
+                                {
+                                    <option value="@option" selected="@(string.Equals(Model.SelectedDepartment, option, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">@option</option>
+                                }
+                            </select>
+                        </form>
                         <nav class="admin-chart-navigation" aria-label="Daily submission period navigation">
                             <a class="admin-chart-nav-button" asp-route="AdminDashboardPage"
                                asp-route-dashboard="@selectedDashboard"
                                asp-route-auditPage="@Model.AuditPage"
+                               asp-route-department="@Model.SelectedDepartment"
+                               asp-route-departmentSource="@Model.DepartmentChartSource"
                                asp-route-dailyOffsetDays="@(Model.DailyWindowOffsetDays + 14)"
                                aria-label="View the previous 14 days"
                                title="Previous 14 days">&lsaquo;</a>
@@ -333,6 +451,8 @@
                                 <a class="admin-chart-nav-button" asp-route="AdminDashboardPage"
                                    asp-route-dashboard="@selectedDashboard"
                                    asp-route-auditPage="@Model.AuditPage"
+                                   asp-route-department="@Model.SelectedDepartment"
+                                   asp-route-departmentSource="@Model.DepartmentChartSource"
                                    asp-route-dailyOffsetDays="@(Model.DailyWindowOffsetDays - 14)"
                                    aria-label="View the next 14 days"
                                    title="Next 14 days">&rsaquo;</a>
@@ -348,8 +468,8 @@
                         {
                             var barHeight = Math.Max(3, (int)Math.Round(day.Percent * 1.4));
                             <div class="admin-column" tabindex="0"
-                                 data-admin-tooltip="@day.Label: @day.ValueText response(s)"
-                                 aria-label="@day.Label: @day.ValueText response(s)">
+                                 data-admin-tooltip="@day.TooltipText"
+                                 aria-label="@day.TooltipText">
                                 <span class="admin-column-value">@day.ValueText</span>
                                 <span class="admin-column-bar" style="height:@barHeight.ToString()px"></span>
                                 <span class="admin-column-label">@day.Label</span>
@@ -358,7 +478,7 @@
                     </div>
                 </section>
 
-                <section class="admin-split" aria-label="Recent activity">
+                <section class="admin-split admin-recent-activity" aria-label="Recent activity">
                     <div class="records-card">
                         <h2>@recentItemsTitle</h2>
                         @if (recentItems.Count == 0)
@@ -387,9 +507,11 @@
                         <div class="employee-workbook-heading">
                             <div>
                                 <h2>Audit trail</h2>
-                            <p class="employee-workbook-description">Latest recorded actions from all user roles.</p>
+                            <p class="employee-workbook-description">Latest recorded actions from @auditScopeLabel.</p>
                             </div>
-                            <a class="admin-badge" asp-route="AdminAuditPage">View all</a>
+                            <a class="admin-badge" asp-route="AdminAuditPage"
+                               asp-route-userType="@dashboardAuditUserType"
+                               asp-route-department="@Model.SelectedDepartment">View all</a>
                         </div>
                         @if (!Model.AuditConfigured)
                         {
@@ -455,16 +577,19 @@
             @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new
             {
                 mode = Model.DashboardMode,
-                departments = Model.Departments.Select(item => new { department = item.Department, responseCount = item.ResponseCount }),
+                departments = Model.DepartmentChartData.Select(item => new { department = item.Label, responseCount = item.Value }),
                 validationDepartments = Model.DashboardValidationDepartments.Select(item => new { department = item.Department, submissionCount = item.SubmissionCount }),
                 daily = Model.DashboardDailyVolume.Select(item => new { label = item.Label, value = item.Value }),
-                delayCauses = Model.DelayCauses.Select(item => new { label = item.Label, value = item.Value }),
-                roles = new[]
+                timeByDepartment = Model.Departments.Select(item => new
                 {
-                    new { label = "Employees", value = Model.EmployeeAccounts },
-                    new { label = "Supervisors", value = Model.SupervisorAccounts },
-                    new { label = "Managers", value = Model.ManagerAccounts }
-                }
+                    department = item.Department,
+                    activeMinutes = item.AverageActiveMinutes,
+                    waitingMinutes = item.AverageWaitingMinutes
+                }),
+                departmentChartTitle = Model.DepartmentChartTitle,
+                departmentChartSource = Model.DepartmentChartSource,
+                delayCauses = Model.DelayCauses.Select(item => new { label = item.Label, value = item.Value }),
+                roles = Model.DashboardRoleData.Select(item => new { label = item.Label, value = item.Value })
             }))
         </script>
         <script src="~/js/chart.min.js" asp-append-version="true" defer></script>
