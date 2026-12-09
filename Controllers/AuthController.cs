@@ -149,14 +149,22 @@ public sealed class AuthController(
 
         try
         {
-            if (await auth.AccountExistsAsync(model.Email, cancellationToken))
-                await emailVerification.SendPasswordResetCodeAsync(model.Email, cancellationToken);
+            var accountExists = await auth.AccountExistsAsync(model.Email, cancellationToken);
+            if (!accountExists)
+            {
+                await auditLog.RecordAsync(new AuditLogEvent(null, model.Email, string.Empty, string.Empty,
+                    "Authentication", "Password reset rejected", "Account", null,
+                    "Password reset rejected: account not registered.", false), HttpContext);
+                return NotFound(new { message = "Account not registered. No email was sent." });
+            }
+
+            await emailVerification.SendPasswordResetCodeAsync(model.Email, cancellationToken);
             await auditLog.RecordAsync(new AuditLogEvent(null, model.Email, string.Empty, string.Empty,
                 "Account", "Password reset requested", "Account", null, "A password reset code was requested.", true), HttpContext);
             logger.LogInformation("Password reset OTP request processed.");
             return Ok(new
             {
-                message = "If an account exists for this email, a one-time code has been sent. Check your inbox.",
+                message = "Email sent. Check your inbox for your password reset code.",
                 retryAfterSeconds = _otp.ResendCooldownSeconds
             });
         }
@@ -165,7 +173,7 @@ public sealed class AuthController(
             logger.LogInformation("Password reset OTP request was rate limited.");
             return Ok(new
             {
-                message = "If an account exists for this email, a one-time code has been sent. Check your inbox.",
+                message = "Email sent. Check your inbox for your password reset code.",
                 retryAfterSeconds = exception.RetryAfterSeconds
             });
         }
@@ -178,11 +186,8 @@ public sealed class AuthController(
         catch (EmailDeliveryException exception)
         {
             logger.LogError(exception, "SMTP delivery of a password reset OTP failed.");
-            return Ok(new
-            {
-                message = "If an account exists for this email, a one-time code has been sent. Check your inbox.",
-                retryAfterSeconds = _otp.ResendCooldownSeconds
-            });
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new { message = exception.Message, smtpStatus = exception.SmtpStatusCode });
         }
         catch (HttpRequestException exception)
         {
@@ -193,11 +198,8 @@ public sealed class AuthController(
         catch (InvalidOperationException exception)
         {
             logger.LogError("Password recovery configuration is incomplete or invalid: {ConfigurationError}", exception.Message);
-            return Ok(new
-            {
-                message = "If an account exists for this email, a one-time code has been sent. Check your inbox.",
-                retryAfterSeconds = _otp.ResendCooldownSeconds
-            });
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new { message = "Password recovery is temporarily unavailable. Please try again later." });
         }
     }
 
@@ -494,14 +496,17 @@ public sealed class AuthController(
     private bool IsAllowedReturnUrl(string? returnUrl, string accountType)    {        if (string.IsNullOrWhiteSpace(returnUrl) || !Url.IsLocalUrl(returnUrl))            return false;        var path = returnUrl.Split('?', '#')[0];        return accountType switch        {            "Employee" => path.Equals("/employeeform", StringComparison.OrdinalIgnoreCase)
                         || path.Equals("/myforms", StringComparison.OrdinalIgnoreCase)
                         || path.Equals("/formdetails", StringComparison.OrdinalIgnoreCase)
-                        || path.StartsWith("/editform/", StringComparison.OrdinalIgnoreCase),            "Supervisor" or "Manager" => path.Equals("/supervisorform", StringComparison.OrdinalIgnoreCase)
+                        || path.StartsWith("/editform/", StringComparison.OrdinalIgnoreCase),
+            "Supervisor" or "Manager" => path.Equals("/supervisorform", StringComparison.OrdinalIgnoreCase)
                         || path.Equals("/managerform", StringComparison.OrdinalIgnoreCase)
                         || path.Equals("/myforms", StringComparison.OrdinalIgnoreCase)
                         || path.Equals("/employeeforms", StringComparison.OrdinalIgnoreCase)
                         || path.Equals("/employeeforms-pdf", StringComparison.OrdinalIgnoreCase)
                         || path.Equals("/employeeforms-excel", StringComparison.OrdinalIgnoreCase)
                         || path.Equals("/formdetails", StringComparison.OrdinalIgnoreCase)
-                        || path.StartsWith("/editform/", StringComparison.OrdinalIgnoreCase),            "Admin" => path.Equals("/admin", StringComparison.OrdinalIgnoreCase),            _ => false        };    }
+                        || path.StartsWith("/editform/", StringComparison.OrdinalIgnoreCase),
+            "Admin" => path.Equals("/admin", StringComparison.OrdinalIgnoreCase),
+            _ => false        };    }
 }
 
 public sealed class RegistrationCodeRequest

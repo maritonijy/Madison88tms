@@ -5,7 +5,7 @@
     const exportMessage = document.getElementById("exportMessage");
     const table = document.getElementById("formsTable");
     const search = document.getElementById("formsSearch");
-    const order = document.getElementById("formsOrder");
+    const sort = document.getElementById("formsSort");
     const get = (object, key) => {
         if (!object || typeof object !== "object") return undefined;
         const actualKey = Object.keys(object).find(candidate => candidate.toLowerCase() === key.toLowerCase());
@@ -13,14 +13,14 @@
     };
     const text = value => value == null ? "" : typeof value === "object" ? JSON.stringify(value) : String(value);
 
-    if (table && search && order) {
+    if (table && search && sort) {
         const body = table.tBodies[0];
         const rows = [...body.rows];
         const filterAndSort = () => {
             const query = search.value.trim();
             rows.sort((left, right) => {
                 const difference = new Date(left.dataset.savedDate).getTime() - new Date(right.dataset.savedDate).getTime();
-                return order.value === "asc" ? difference : -difference;
+                return sort.value === "asc" ? difference : -difference;
             });
             for (const row of rows) {
                 row.hidden = search.type === "date"
@@ -30,7 +30,7 @@
             }
         };
         search.addEventListener("input", filterAndSort);
-        order.addEventListener("change", filterAndSort);
+        sort.addEventListener("change", filterAndSort);
         filterAndSort();
     }
 
@@ -164,12 +164,10 @@
         ];
     };
     const managerActivityValues = activity => {
-        const task = get(activity, "Task");
-        const otherTask = get(activity, "OtherTask");
         const cause = get(activity, "WaitingCause");
         const otherCause = get(activity, "OtherCause");
         return [
-            task === "Other task" ? otherTask : task,
+            get(activity, "Task"),
             get(activity, "TaskPercentage"),
             get(activity, "Frequency"),
             get(activity, "VolumePerDay"),

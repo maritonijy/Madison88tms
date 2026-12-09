@@ -9,8 +9,20 @@ public sealed class SupabaseAccountRecord
     public string Email { get; init; } = string.Empty;
     public string AccountType { get; init; } = string.Empty;
     public string Department { get; init; } = string.Empty;
+    public string FirstName { get; init; } = string.Empty;
+    public string LastName { get; init; } = string.Empty;
+    public string Position { get; init; } = string.Empty;
+    public bool IsActive { get; init; } = true;
     public DateTimeOffset? CreatedAt { get; init; }
     public DateTimeOffset? LastSignInAt { get; init; }
+
+    public string FullName => string.Join(' ',
+        new[] { FirstName, LastName }.Where(value => !string.IsNullOrWhiteSpace(value)));
+
+    /// <summary>Name shown in lists; falls back to the email name when no name is stored.</summary>
+    public string DisplayName => FullName.Length > 0
+        ? FullName
+        : Email.Split('@')[0];
 }
 
 public sealed class AdminAccountRowViewModel
@@ -29,6 +41,36 @@ public sealed class AdminAccountRowViewModel
 
 public sealed class AdminDashboardViewModel
 {
+    public string DashboardMode { get; init; } = "general";
+    public bool IsGeneralDashboard => DashboardMode == "general";
+    public bool IsEmployeeDashboard => DashboardMode == "employee";
+    public bool IsValidationDashboard => DashboardMode is "supervisor" or "manager";
+    public string DashboardTitle => DashboardMode switch
+    {
+        "employee" => "Employee Dashboard",
+        "supervisor" => "Supervisor Dashboard",
+        "manager" => "Manager Dashboard",
+        _ => "General Dashboard"
+    };
+    public string DashboardDescription => DashboardMode switch
+    {
+        "employee" => "Employee accounts, completed workday forms, and activity trends.",
+        "supervisor" => "Supervisor validation activity and employees covered by submitted reviews.",
+        "manager" => "Manager validation activity and employees covered by submitted reviews.",
+        _ => "Company-wide statistics for employee submissions, departments, and system activity."
+    };
+    public int DashboardAccountCount { get; init; }
+    public int DashboardSubmissionCount { get; init; }
+    public int DashboardCoveredEmployees { get; init; }
+    public int DashboardDepartmentCount { get; init; }
+    public double DashboardAverageValue { get; init; }
+    public string DashboardAverageLabel { get; init; } = string.Empty;
+    public IReadOnlyList<AdminValidationDepartmentStatViewModel> DashboardValidationDepartments { get; init; } = [];
+    public IReadOnlyList<AdminChartBarViewModel> DashboardDailyVolume { get; init; } = [];
+    public int DailyWindowOffsetDays { get; init; }
+    public DateTime DailyWindowStart { get; init; }
+    public DateTime DailyWindowEnd { get; init; }
+    public IReadOnlyList<AdminActivityItemViewModel> DashboardRecentSubmissions { get; init; } = [];
     public int TotalAccounts { get; init; }
     public int EmployeeAccounts { get; init; }
     public int SupervisorAccounts { get; init; }
@@ -57,6 +99,13 @@ public sealed class AdminDashboardViewModel
     public bool AuditConfigured { get; init; }
     public string? AuditWarning { get; init; }
     public string? DataWarning { get; init; }
+
+    public int DashboardAccountPercent => TotalAccounts <= 0
+        ? 0
+        : (int)Math.Round(DashboardAccountCount * 100.0 / TotalAccounts);
+    public int DashboardSubmissionPercent => TotalEmployeeSubmissions + TotalSupervisorSubmissions <= 0
+        ? 0
+        : (int)Math.Round(DashboardSubmissionCount * 100.0 / (TotalEmployeeSubmissions + TotalSupervisorSubmissions));
 }
 
 public sealed class AdminDepartmentStatViewModel
@@ -67,6 +116,14 @@ public sealed class AdminDepartmentStatViewModel
     public double AverageActiveMinutes { get; init; }
     public double AverageWaitingMinutes { get; init; }
     public double DelayRate { get; init; }
+    public DateTime? LastSubmissionAt { get; init; }
+}
+
+public sealed class AdminValidationDepartmentStatViewModel
+{
+    public string Department { get; init; } = string.Empty;
+    public int SubmissionCount { get; init; }
+    public int EmployeesCovered { get; init; }
     public DateTime? LastSubmissionAt { get; init; }
 }
 
@@ -86,11 +143,31 @@ public sealed class AdminActivityItemViewModel
     public DateTime OccurredAt { get; init; }
 }
 
+/// <summary>One entry of the administrator's module acceptance checklist.</summary>
+public sealed class AdminAcceptanceCheckViewModel
+{
+    public string Name { get; init; } = string.Empty;
+    public string Status { get; init; } = string.Empty;
+    public bool Passed => string.Equals(Status, "Passed", StringComparison.OrdinalIgnoreCase);
+}
+
+public sealed class AdminAcceptanceViewModel
+{
+    public IReadOnlyList<AdminAcceptanceCheckViewModel> Checks { get; init; } = [];
+    public int TotalCount => Checks.Count;
+    public int PassedCount => Checks.Count(check => check.Passed);
+    public int FailedCount => TotalCount - PassedCount;
+}
+
 public sealed class AdminEmployeesViewModel
 {
     public string Department { get; init; } = string.Empty;
     public string Query { get; init; } = string.Empty;
     public IReadOnlyList<AdminAccountRowViewModel> Rows { get; init; } = [];
+    public int TotalRows { get; init; }
+    public int Page { get; init; } = 1;
+    public int PageSize { get; init; } = 10;
+    public int PageCount => PageSize <= 0 ? 1 : Math.Max(1, (int)Math.Ceiling(TotalRows / (double)PageSize));
     public IReadOnlyList<string> Departments { get; init; } = [];
     public IReadOnlyList<string> Roles { get; init; } = [];
     public IReadOnlyList<AdminCreatedAccountRowViewModel> CreatedAccounts { get; init; } = [];
@@ -150,6 +227,12 @@ public sealed class AdminCreateEmployeeViewModel : System.ComponentModel.DataAnn
 public sealed class AdminDepartmentsViewModel
 {
     public IReadOnlyList<AdminDepartmentStatViewModel> Departments { get; init; } = [];
+    public IReadOnlyList<AdminDepartmentStatViewModel> PageDepartments { get; init; } = [];
+    public int Page { get; init; } = 1;
+    public int PageSize { get; init; } = 10;
+    public int PageCount => PageSize <= 0
+        ? 1
+        : Math.Max(1, (int)Math.Ceiling(Departments.Count / (double)PageSize));
     public int TotalResponses { get; init; }
     public string? DataWarning { get; init; }
 }
@@ -163,11 +246,156 @@ public sealed class AdminAuditViewModel
     public string Email { get; init; } = string.Empty;
     public string Action { get; init; } = string.Empty;
     public string Category { get; init; } = string.Empty;
+    public string UserType { get; init; } = string.Empty;
+    public string Department { get; init; } = string.Empty;
+    public string Search { get; init; } = string.Empty;
     public DateTime? From { get; init; }
     public DateTime? To { get; init; }
     public IReadOnlyList<string> Actions { get; init; } = [];
     public IReadOnlyList<string> Categories { get; init; } = [];
+    public IReadOnlyList<string> UserTypes { get; init; } = [];
+    public IReadOnlyList<string> Departments { get; init; } = [];
     public bool AuditConfigured { get; init; }
     public string? AuditWarning { get; init; }
     public int PageCount => PageSize <= 0 ? 1 : Math.Max(1, (int)Math.Ceiling(Total / (double)PageSize));
+}
+
+/// <summary>Filters and rows of the administrator's User Maintenance page.</summary>
+public sealed class AdminUserMaintenanceViewModel
+{
+    public string Query { get; init; } = string.Empty;
+    public string AccountType { get; init; } = string.Empty;
+    public string Department { get; init; } = string.Empty;
+    public string Status { get; init; } = string.Empty;
+    public int Page { get; init; } = 1;
+    public int PageSize { get; init; } = 5;
+    public int TotalCount { get; init; }
+    public int FilteredCount { get; init; }
+    public IReadOnlyList<AdminUserRowViewModel> Rows { get; init; } = [];
+    public IReadOnlyList<string> AccountTypes { get; init; } = [];
+    public IReadOnlyList<string> Departments { get; init; } = [];
+    public IReadOnlyList<string> Statuses { get; init; } = ["Active", "Inactive"];
+    public string? DataWarning { get; init; }
+    public AdminManagedUserFormModel CreateForm { get; init; } = new();
+    public AdminManagedUserFormModel? EditForm { get; init; }
+    public int PageCount => PageSize <= 0 ? 1 : Math.Max(1, (int)Math.Ceiling(FilteredCount / (double)PageSize));
+}
+
+public sealed class AdminUserRowViewModel
+{
+    public Guid UserId { get; init; }
+    public string Email { get; init; } = string.Empty;
+    public string Name { get; init; } = string.Empty;
+    public string FirstName { get; init; } = string.Empty;
+    public string LastName { get; init; } = string.Empty;
+    public string AccountType { get; init; } = string.Empty;
+    public string Department { get; init; } = string.Empty;
+    public string Position { get; init; } = string.Empty;
+    public bool IsActive { get; init; } = true;
+    public string Status => IsActive ? "Active" : "Inactive";
+    public DateTimeOffset? CreatedAt { get; init; }
+    public DateTimeOffset? LastSignInAt { get; init; }
+}
+
+/// <summary>Add or edit form posted by the administrator for one managed account.</summary>
+public sealed class AdminManagedUserFormModel : System.ComponentModel.DataAnnotations.IValidatableObject
+{
+    public Guid? UserId { get; set; }
+
+    [System.ComponentModel.DataAnnotations.Required]
+    [System.ComponentModel.DataAnnotations.StringLength(60)]
+    public string FirstName { get; set; } = string.Empty;
+
+    [System.ComponentModel.DataAnnotations.Required]
+    [System.ComponentModel.DataAnnotations.StringLength(60)]
+    public string LastName { get; set; } = string.Empty;
+
+    [System.ComponentModel.DataAnnotations.Required]
+    [System.ComponentModel.DataAnnotations.EmailAddress]
+    [System.ComponentModel.DataAnnotations.StringLength(254)]
+    public string Email { get; set; } = string.Empty;
+
+    [System.ComponentModel.DataAnnotations.Required]
+    public string Department { get; set; } = string.Empty;
+
+    [System.ComponentModel.DataAnnotations.StringLength(120)]
+    public string? Position { get; set; }
+
+    [System.ComponentModel.DataAnnotations.Required]
+    [System.ComponentModel.DataAnnotations.RegularExpression("^(Employee|Supervisor|Manager)$",
+        ErrorMessage = "Choose Employee, Supervisor, or Manager.")]
+    public string AccountType { get; set; } = string.Empty;
+
+    [System.ComponentModel.DataAnnotations.RegularExpression("^(Active|Inactive)$",
+        ErrorMessage = "Choose Active or Inactive.")]
+    public string Status { get; set; } = "Active";
+
+    [System.ComponentModel.DataAnnotations.DataType(System.ComponentModel.DataAnnotations.DataType.Password)]
+    public string? TemporaryPassword { get; set; }
+
+    [System.ComponentModel.DataAnnotations.DataType(System.ComponentModel.DataAnnotations.DataType.Password)]
+    public string? ConfirmTemporaryPassword { get; set; }
+
+    public IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult> Validate(
+        System.ComponentModel.DataAnnotations.ValidationContext validationContext)
+    {
+        var creating = UserId is null || UserId == Guid.Empty;
+        if (creating)
+        {
+            if (string.IsNullOrWhiteSpace(Position))
+                yield return new System.ComponentModel.DataAnnotations.ValidationResult(
+                    "Choose a position for the new account.", [nameof(Position)]);
+            if (string.IsNullOrWhiteSpace(TemporaryPassword))
+                yield return new System.ComponentModel.DataAnnotations.ValidationResult(
+                    "Enter a temporary password for the new account.", [nameof(TemporaryPassword)]);
+            if (string.IsNullOrWhiteSpace(ConfirmTemporaryPassword))
+                yield return new System.ComponentModel.DataAnnotations.ValidationResult(
+                    "Confirm the temporary password.", [nameof(ConfirmTemporaryPassword)]);
+        }
+        else if (!string.IsNullOrEmpty(TemporaryPassword) && TemporaryPassword.Length < 8)
+        {
+            yield return new System.ComponentModel.DataAnnotations.ValidationResult(
+                "Use at least 8 characters for a new password.", [nameof(TemporaryPassword)]);
+        }
+
+        if (!string.IsNullOrEmpty(TemporaryPassword) && TemporaryPassword != ConfirmTemporaryPassword)
+            yield return new System.ComponentModel.DataAnnotations.ValidationResult(
+                "The password and confirmation password do not match.",
+                [nameof(ConfirmTemporaryPassword)]);
+
+        if (!string.IsNullOrEmpty(TemporaryPassword)
+            && (!TemporaryPassword.Any(char.IsLetter) || !TemporaryPassword.Any(char.IsDigit)))
+        {
+            yield return new System.ComponentModel.DataAnnotations.ValidationResult(
+                "Use at least one letter and one number in the password.", [nameof(TemporaryPassword)]);
+        }
+    }
+}
+
+/// <summary>One form entry row on the administrator's Reports page.</summary>
+public sealed class AdminReportEntryViewModel
+{
+    public string Type { get; init; } = string.Empty;
+    public Guid Id { get; init; }
+    public Guid UserId { get; init; }
+    public string Email { get; init; } = string.Empty;
+    public string Name { get; init; } = string.Empty;
+    public string Department { get; init; } = string.Empty;
+    public string Position { get; init; } = string.Empty;
+    public DateOnly? StudyDate { get; init; }
+    public DateTime CreatedAt { get; init; }
+    public string Label => Type switch
+    {
+        "Employee" => "Employee form",
+        _ => $"{Type} validation form"
+    };
+}
+
+/// <summary>Full details of one form entry opened from the Reports page.</summary>
+public sealed class AdminReportEntryDetailViewModel
+{
+    public AdminReportEntryViewModel Entry { get; init; } = new();
+    public EmployeeDepartmentFormRecordViewModel? EmployeeRecord { get; init; }
+    public EmployeeFormDataViewModel? EmployeeForm { get; init; }
+    public ValidationFormViewModel? SupervisorForm { get; init; }
 }

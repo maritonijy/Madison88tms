@@ -1,9 +1,18 @@
 (() => {
     const form = document.getElementById("employeeResearchForm");
+    const employeeFirstName = document.getElementById("employeeFirstName");
+    const employeeLastName = document.getElementById("employeeLastName");
     const department = document.getElementById("departmentTeam");
     const position = document.getElementById("positionRole");
     const rows = document.getElementById("activityRows");
     const roleMap = JSON.parse(document.getElementById("department-roles").textContent);
+    const formOptions = JSON.parse(document.getElementById("tms-form-options")?.textContent || "{}");
+    const configuredFrequencies = Array.isArray(formOptions.frequencies) && formOptions.frequencies.length
+        ? formOptions.frequencies
+        : ["Daily", "Weekly", "Monthly", "Quarterly", "Per season (FS)", "Per season (SS)", "Semi-annual", "Annually"];
+    const configuredWorkModes = Array.isArray(formOptions.workModes) && formOptions.workModes.length
+        ? formOptions.workModes
+        : ["Manual", "System-assisted", "Both"];
     const message = document.getElementById("formMessage");
     const activityMessage = document.getElementById("activityMessage");
     const draftStatus = document.getElementById("draftStatus");
@@ -56,11 +65,28 @@
         const surname = String(value || "").trim().split(/\s+/).at(-1) || "Unknown";
         return fileToken(surname.charAt(0).toUpperCase() + surname.slice(1).toLowerCase());
     };
+    const selectOptions = (values, placeholder) => `<option value="" disabled hidden selected>${placeholder}</option>${values.map(value => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join("")}`;
     const savedDateToken = () => {
         const date = new Date();
         return `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}`;
     };
     const allRows = () => [...rows.querySelectorAll("tr.activity-row")];
+    const combinedEmployeeName = () => [employeeFirstName?.value, employeeLastName?.value]
+        .map(value => String(value || "").trim())
+        .filter(Boolean)
+        .join(" ");
+
+    function restoreLegacyName(name) {
+        const normalized = String(name || "").trim();
+        if (!normalized || employeeFirstName?.value || employeeLastName?.value) return;
+        const parts = normalized.split(/\s+/);
+        if (parts.length > 1) {
+            employeeFirstName.value = parts.slice(0, -1).join(" ");
+            employeeLastName.value = parts.at(-1);
+        } else {
+            employeeFirstName.value = normalized;
+        }
+    }
 
     function updatePositions(savedPosition = "") {
         const options = roleMap[department.value] || [];
@@ -100,10 +126,10 @@
     function rowMarkup(index, initial = {}) {
         const prefix = `activities[${index}]`;
         return `<tr class="activity-row">
-            <td><select class="task-select" name="${prefix}.Task" required aria-label="Core task">${taskOptionsMarkup(initial.task || "")}</select><input class="other-task" name="${prefix}.OtherTask" placeholder="Describe the other task" aria-label="Specify other task" hidden></td>
+            <td><select class="task-select" name="${prefix}.Task" required aria-label="Core task">${taskOptionsMarkup(initial.task || "")}</select><input class="other-task" name="${prefix}.OtherTask" maxlength="1000" placeholder="Describe the other task" aria-label="Specify other task" hidden></td>
             <td><input type="time" class="start-time" name="${prefix}.StartTime" placeholder="Select a start time" required aria-label="Start time"></td>
             <td><input type="time" class="end-time" name="${prefix}.EndTime" placeholder="Select an end time" required aria-label="End time"></td>
-            <td><select name="${prefix}.Frequency" required aria-label="Frequency"><option value="" disabled hidden selected>Choose frequency</option><option>Daily</option><option>Weekly</option><option>Monthly</option><option>Quarterly</option><option>Per Season(FS)</option><option>Per Season(SS)</option><option>Semi-Annual</option><option>Annually</option></select></td>
+            <td><select name="${prefix}.Frequency" required aria-label="Frequency">${selectOptions(configuredFrequencies, "Choose frequency")}</select></td>
             <td><input type="number" name="${prefix}.Volume" min="0" step="1" placeholder="Enter volume" required aria-label="Volume"></td>
             <td><input type="number" class="duration-minutes" name="${prefix}.DurationMinutes" min="0" step="1" placeholder="Calculated from times" readonly required aria-label="Duration in minutes"></td>
             <td><input type="number" class="waiting-minutes" name="${prefix}.WaitingMinutes" min="0" step="1" placeholder="Enter minutes" required aria-label="Waiting or delay in minutes"></td>
@@ -111,7 +137,7 @@
             <td><input class="active-time" name="${prefix}.ActiveMinutes" placeholder="Calculated automatically" readonly aria-label="Active time in minutes"></td>
             <td><input class="average-time" name="${prefix}.AverageActiveMinutes" placeholder="Calculated automatically" readonly aria-label="Average active time per transaction in minutes"></td>
             <td><input class="system-input" name="${prefix}.SystemUsed" required placeholder="N/A if none" aria-label="System or tool used"></td>
-            <td><select name="${prefix}.WorkMode" required aria-label="Work mode"><option value="" disabled hidden selected>Choose work mode</option><option>Manual</option><option>System-assisted</option><option>Both</option></select></td>
+            <td><select name="${prefix}.WorkMode" required aria-label="Work mode">${selectOptions(configuredWorkModes, "Choose work mode")}</select></td>
             <td><button type="button" class="remove-activity" aria-label="Remove activity row">×</button></td>
         </tr>`;
     }
@@ -215,8 +241,16 @@
     }
 
     function collectData() {
-        const fields = Object.fromEntries(["employeeName", "departmentTeam", "positionRole", "immediateSupervisor", "studyDate", "totalWorkingHours"]
-            .map(id => [id, document.getElementById(id).value]));
+        const fields = {
+            employeeName: combinedEmployeeName(),
+            employeeFirstName: employeeFirstName.value,
+            employeeLastName: employeeLastName.value,
+            departmentTeam: department.value,
+            positionRole: position.value,
+            immediateSupervisor: document.getElementById("immediateSupervisor").value,
+            studyDate: document.getElementById("studyDate").value,
+            totalWorkingHours: document.getElementById("totalWorkingHours").value
+        };
         const activities = allRows().map(row => Object.fromEntries([
             ["task", row.querySelector(".task-select").value], ["otherTask", row.querySelector(".other-task").value],
             ["startTime", row.querySelector(".start-time").value], ["endTime", row.querySelector(".end-time").value],
@@ -240,6 +274,7 @@
                 const field = document.getElementById(id);
                 if (field) field.value = value;
             }
+            restoreLegacyName(saved.fields?.employeeName);
             rows.replaceChildren();
             (saved.activities?.length ? saved.activities : [{}]).forEach(activity => addRow(activity));
             form.querySelectorAll('textarea[name="answers"]').forEach((field, index) => field.value = saved.answers?.[index] || "");
@@ -305,12 +340,22 @@
         data.activities.forEach(activity => {
             activity.delayCause = delayCauseLabels[activity.delayCause] || activity.delayCause;
         });
-        const labels = ["Employee Name", "Department / Team", "Position / Role", "Immediate Supervisor", "Study Date", "Total Working Hours"];
-        const keys = ["employeeName", "departmentTeam", "positionRole", "immediateSupervisor", "studyDate", "totalWorkingHours"];
-        const details = keys.map((key, index) => `<div><strong>${labels[index]}</strong><span>${escapeHtml(data.fields[key])}</span></div>`).join("");
-        const activities = data.activities.map(activity => `<tr><td>${escapeHtml(activity.task === "Other task" ? activity.otherTask : activity.task)}</td><td>${escapeHtml(formatTime12Hour(activity.startTime))}–${escapeHtml(formatTime12Hour(activity.endTime))}</td><td>${escapeHtml(activity.frequency)}</td><td>${escapeHtml(activity.volume)}</td><td>${escapeHtml(hoursToMinutes(activity.durationHours))}</td><td>${escapeHtml(hoursToMinutes(activity.waitingHours))}</td><td>${escapeHtml(activity.delayCause)}${activity.otherDelayCause ? `: ${escapeHtml(activity.otherDelayCause)}` : ""}</td><td>${escapeHtml(hoursToMinutes(activity.activeHours))}</td><td>${escapeHtml(hoursToMinutes(activity.averageActiveHours))}</td><td>${escapeHtml(activity.systemUsed)}</td><td>${escapeHtml(activity.workMode)}</td></tr>`).join("");
-        const questions = [...form.querySelectorAll('textarea[name="answers"]')].map((field, index) => `<section><h2>${index + 1}. ${escapeHtml(field.labels?.[0]?.textContent?.replace("*", "").trim())}</h2><p>${escapeHtml(field.value).replaceAll("\n", "<br>")}</p></section>`).join("");
-        return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Time and Motion Study - Employee Forms</title><style>body{font:14px/1.5 "Segoe UI",Arial,sans-serif;color:#233347;margin:24px}main{max-width:1200px;margin:auto}.brand{display:block;width:min(210px,52vw);height:auto;margin:0 auto 18px}h1,h2{color:#153b5b}h1{margin-bottom:4px}.meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.meta div,section{padding:12px;border:1px solid #dce5ee;border-radius:7px}.meta strong,.meta span{display:block}.meta strong{color:#64748b;font-size:11px;text-transform:uppercase}table{width:100%;border-collapse:collapse;font-size:11px;margin:12px 0 22px}th,td{border:1px solid #dce5ee;padding:7px;text-align:left;vertical-align:top}th{background:#eaf1f7;color:#153b5b}section{margin:10px 0}section h2{font-size:14px;margin:0 0 6px}section p{margin:0;white-space:normal}@media print{body{margin:0}main{max-width:none}}</style></head><body><main><img class="brand" src="/images/m88_logo.png" alt="Madison88"><h1>Time and Motion Study - Employee Forms</h1><p>Completed workday activity record</p><div class="meta">${details}</div><h2>Activity Log</h2><table><thead><tr><th>Core Task</th><th>Start–End</th><th>Frequency (Periodic Tasks)</th><th>Volume (No. of Transactions)</th><th>Duration (Minutes)</th><th>Waiting / Delay (Minutes)</th><th>Delay Cause</th><th>Active Time (Duration – Waiting)</th><th>Average Time / Transaction (Active Time ÷ Volume)</th><th>System / Tool Used</th><th>Work Mode</th></tr></thead><tbody>${activities}</tbody></table><h2>End-of-Day Questions</h2>${questions}<script>window.addEventListener('load',()=>window.print())</script></main></body></html>`;
+        const fields = [
+            ["Employee Name", data.fields.employeeName],
+            ["Department / Team", data.fields.departmentTeam],
+            ["Position / Role", data.fields.positionRole],
+            ["Immediate Supervisor", data.fields.immediateSupervisor],
+            ["Study Date", data.fields.studyDate],
+            ["Total Working Hours", data.fields.totalWorkingHours]
+        ];
+        const details = fields.map(([label, value]) =>
+            `<div class="field"><label>${escapeHtml(label)}</label><p class="field-value">${escapeHtml(value || "—")}</p></div>`).join("");
+        const activities = data.activities.map(activity => `<tr><td>${escapeHtml(activity.task === "Other task" ? activity.otherTask : activity.task)}</td><td>${escapeHtml(formatTime12Hour(activity.startTime))}</td><td>${escapeHtml(formatTime12Hour(activity.endTime))}</td><td>${escapeHtml(activity.frequency)}</td><td>${escapeHtml(activity.volume)}</td><td>${escapeHtml(hoursToMinutes(activity.durationHours))}</td><td>${escapeHtml(hoursToMinutes(activity.waitingHours))}</td><td>${escapeHtml(activity.delayCause)}${activity.otherDelayCause ? `: ${escapeHtml(activity.otherDelayCause)}` : ""}</td><td>${escapeHtml(hoursToMinutes(activity.activeHours))}</td><td>${escapeHtml(hoursToMinutes(activity.averageActiveHours))}</td><td>${escapeHtml(activity.systemUsed)}</td><td>${escapeHtml(activity.workMode)}</td></tr>`).join("");
+        const questions = [...form.querySelectorAll('textarea[name="answers"]')].map((field, index) => {
+            const label = field.labels?.[0]?.textContent?.replace("*", "").trim() || `Question ${index + 1}`;
+            return `<div class="question-item"><span class="question-number">${index + 1}</span><div class="question-content"><label>${escapeHtml(label)}</label><p class="field-value field-value-multiline">${escapeHtml(field.value || "—").replaceAll("\n", "<br>")}</p></div></div>`;
+        }).join("");
+        return `<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Time and Motion Study - Employee Forms</title><link rel="stylesheet" href="/css/site.css"><link rel="stylesheet" href="/css/employee-form.css"><link rel="stylesheet" href="/css/role-theme.css"></head><body><main class="employee-page"><header class="page-header"><div class="header-topline"><div><p class="eyebrow">TIME AND MOTION STUDY</p><h1>Time and Motion Study - Employee Forms</h1><p class="lead">Completed workday activity record.</p></div><div class="employee-header-actions"><div class="m88-page-brand"><img class="m88-logo m88-logo-light" src="/images/m88_logo.png" alt="Madison88"></div></div></div></header><section class="form-card"><div class="section-title"><span>A</span><div><p class="eyebrow">EMPLOYEE DETAILS</p><h2>Employee Information</h2></div></div><div class="field-grid">${details}</div></section><section class="form-card"><div class="section-title"><span>B</span><div><p class="eyebrow">ONE-DAY ACTIVITY LOG</p><h2>Activity Log</h2></div></div><div class="table-scroll"><table class="activity-table"><thead><tr><th>Core Task</th><th>Start Time</th><th>End Time</th><th>Frequency<br><span>(Periodic Tasks)</span></th><th>Volume<br><span>(No. of Transactions)</span></th><th>Duration (Minutes)</th><th>Waiting / Delay (Minutes)</th><th>Delay Cause</th><th>Active Time (Duration – Waiting)</th><th>Average Time / Transaction (Active Time ÷ Volume)</th><th>System / Tool Used</th><th>Work Mode</th></tr></thead><tbody>${activities}</tbody></table></div></section><section class="form-card"><div class="section-title"><span>C</span><div><p class="eyebrow">END-OF-DAY REFLECTION</p><h2>End-of-Day Questions</h2></div></div><div class="question-list">${questions}</div></section><p class="print-note">Choose “Save as PDF” in the print dialog and turn off “Headers and footers”.</p></main><script>window.addEventListener('load',()=>window.print())</script></body></html>`;
     }
 
     function openPrintReport(printWindow) {
@@ -324,16 +369,11 @@
             return sum;
         }, { volume: 0, duration: 0, waiting: 0, active: 0 });
         const average = totals.volume ? totals.active / totals.volume : 0;
-        const totalsRow = `<tr><th colspan="3">Totals / Averages</th><td>${totals.volume}</td><td>${formatTimeTotal(totals.duration)}</td><td>${formatTimeTotal(totals.waiting)}</td><td></td><td>${formatTimeTotal(totals.active)}</td><td>${formatTimeTotal(average)}</td><td colspan="2"></td></tr>`;
+        const totalsRow = `<tr><th colspan="4">Totals / Averages</th><td>${totals.volume}</td><td>${formatTimeTotal(totals.duration)}</td><td>${formatTimeTotal(totals.waiting)}</td><td></td><td>${formatTimeTotal(totals.active)}</td><td>${formatTimeTotal(average)}</td><td colspan="2"></td></tr>`;
         const reportHtml = buildReportHtml()
             .replace("</tbody>", `</tbody><tfoot>${totalsRow}</tfoot>`)
             .replace("window.addEventListener('load',()=>window.print())", "window.addEventListener('load',()=>setTimeout(()=>{window.focus();window.print()},250))")
-            .replace("<title>Time and Motion Study - Employee Forms</title>", `<title>${reportFileName}</title>`)
-            .replace('<div class="meta">', '<h2>A. Employee Details</h2><div class="meta">')
-            .replace("<h2>Activity Log</h2>", "<h2>B. Activity Log</h2>")
-            .replace("<h2>End-of-Day Questions</h2>", "<h2>C. End-of-Day Questions</h2>")
-            .replace("</head>", "<style>@page{size:legal landscape;margin:12mm}.print-note{margin:24px 0 0;color:#64748b;font-size:12px;text-align:center}@media print{.print-note{display:none}}</style></head>")
-            .replace("</body>", "<p class=\"print-note\">Choose Save as PDF in the print dialog to save a PDF copy, or choose a printer to print.</p></body>");
+            .replace("Time and Motion Study - Employee Forms</title>", `${escapeHtml(reportFileName)}</title>`);
         printWindow.document.open();
         printWindow.document.write(reportHtml);
         printWindow.document.close();
@@ -436,7 +476,7 @@
             }
             return;
         }
-        if (field.id !== "employeeName" && field.id !== "immediateSupervisor") return;
+        if (!["employeeFirstName", "employeeLastName", "immediateSupervisor"].includes(field.id)) return;
         const formatted = titleCaseName(field.value);
         if (formatted === field.value) return;
         field.value = formatted;

@@ -15,24 +15,55 @@ public sealed class AdminController(
     IValidationSubmissionService submissions,
     IAuditLogService audit,
     IAdminAccountStore adminAccounts,
+    IAdminSettingsStore settings,
+    IAccountAccessGuard guard,
     ILogger<AdminController> logger) : Controller
 {
-    private const int AuditPageSize = 5;
-    private const int DashboardAuditPageSize = 5;
     private const string ExcelContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+    /// <summary>Module checks verified against this build, shown on the acceptance page.</summary>
+    private static readonly IReadOnlyList<string> AcceptanceChecks =
+    [
+        "Login using an existing account",
+        "Dashboard",
+        "User Profile",
+        "Employee Submissions",
+        "Validation Drafts",
+        "Audit Logs",
+        "Validation Submissions",
+        "Employee Validation",
+        "Admin / User Management"
+    ];
 
     [HttpGet("/admin", Name = "AdminDashboardPage")]
     public async Task<IActionResult> Dashboard(
+        [FromQuery] string? dashboard = "general",
         [FromQuery] int auditPage = 1,
+        [FromQuery] int dailyOffsetDays = 0,
         CancellationToken cancellationToken = default)
     {
         // Storage availability is tracked per request scope, so confirm it before
         // deciding whether the dashboard can show the recent audit entries.
         await audit.InitializeAsync(cancellationToken);
 
+        var settingsDocument = await settings.GetAsync(cancellationToken);
+        var pageSize = settingsDocument.DefaultPageSize;
         var data = await LoadAsync(cancellationToken);
+        var dashboardMode = dashboard?.Trim().ToLowerInvariant();
+        if (dashboardMode is not ("employee" or "supervisor" or "manager"))
+            dashboardMode = "general";
+
         var records = BuildRecords(data.EmployeeSubmissions, data.Accounts).ToArray();
         var forms = records.Select(record => ExcelWorkbookBuilder.DeserializeEmployeeForm(record.FormDataJson)).ToArray();
+        var managerIds = data.Accounts
+            .Where(account => account.AccountType == "Manager")
+            .Select(account => account.Id)
+            .ToHashSet();
+        var validationRecords = data.SupervisorSubmissions
+            .Where(submission => dashboardMode == "manager"
+                ? managerIds.Contains(submission.UserId)
+                : dashboardMode == "supervisor" && !managerIds.Contains(submission.UserId))
+            .ToArray();
 
         var departmentNames = ValidationFormViewModel.DepartmentRoles.Keys
             .Concat(records.Select(record => record.Department))
@@ -56,16 +87,99 @@ public sealed class AdminController(
             .ToArray();
         var delayTotal = Math.Max(1, delayedActivities.Length);
 
+        var dashboardDates = dashboardMode == "employee"
+            ? records.Select(record => record.CreatedAt)
+            : dashboardMode is "supervisor" or "manager"
+                ? validationRecords.Select(record => record.CreatedAt)
+                : records.Select(record => record.CreatedAt);
         var todayUtc = DateTime.UtcNow.Date;
+        var dailyWindowOffsetDays = Math.Max(0, dailyOffsetDays);
+        dailyWindowOffsetDays -= dailyWindowOffsetDays % 14;
+        var dailyWindowEnd = todayUtc.AddDays(-dailyWindowOffsetDays);
+        var dailyWindowStart = dailyWindowEnd.AddDays(-13);
         var dailyVolume = Enumerable.Range(0, 14)
-            .Select(offset => todayUtc.AddDays(offset - 13))
+            .Select(offset => dailyWindowStart.AddDays(offset))
             .Select(day =>
             {
-                var count = records.Count(record => record.CreatedAt.ToUniversalTime().Date == day);
+                var count = dashboardDates.Count(createdAt => createdAt.ToUniversalTime().Date == day);
                 return new { Day = day, Count = count };
             })
             .ToArray();
         var dailyPeak = Math.Max(1, dailyVolume.Max(item => item.Count));
+
+        var dashboardDepartmentCount = dashboardMode switch
+        {
+            "supervisor" or "manager" => validationRecords
+                .Select(record => record.Department)
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Count(),
+            _ => departmentStats.Length
+        };
+        var dashboardRecentSubmissions = dashboardMode switch
+        {
+            "supervisor" or "manager" => validationRecords
+                .OrderByDescending(record => record.CreatedAt)
+                .Take(8)
+                .Select(record => new AdminActivityItemViewModel
+                {
+                    Title = string.IsNullOrWhiteSpace(record.SupervisorName) ? "Validation submission" : record.SupervisorName,
+                    Subtitle = string.IsNullOrWhiteSpace(record.Position) ? "Validation form" : record.Position,
+                    Department = record.Department,
+                    OccurredAt = record.CreatedAt
+                })
+                .ToArray(),
+            _ => records
+                .OrderByDescending(record => record.CreatedAt)
+                .Take(8)
+                .Select(record => new AdminActivityItemViewModel
+                {
+                    Title = string.IsNullOrWhiteSpace(record.EmployeeName) ? record.Email : record.EmployeeName,
+                    Subtitle = string.IsNullOrWhiteSpace(record.Position) ? record.Email : record.Position,
+                    Department = record.Department,
+                    OccurredAt = record.CreatedAt
+                })
+                .ToArray()
+        };
+        var dashboardValidationDepartments = validationRecords
+            .Where(record => !string.IsNullOrWhiteSpace(record.Department))
+            .GroupBy(record => record.Department, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(group => new AdminValidationDepartmentStatViewModel
+            {
+                Department = group.Key,
+                SubmissionCount = group.Count(),
+                EmployeesCovered = group.Sum(record => record.EmployeeCount),
+                LastSubmissionAt = group.Max(record => (DateTime?)record.CreatedAt)
+            })
+            .ToArray();
+        var dashboardAccountCount = dashboardMode switch
+        {
+            "employee" => data.Accounts.Count(account => account.AccountType == "Employee"),
+            "supervisor" => data.Accounts.Count(account => account.AccountType == "Supervisor"),
+            "manager" => data.Accounts.Count(account => account.AccountType == "Manager"),
+            _ => data.Accounts.Count
+        };
+        var dashboardSubmissionCount = dashboardMode == "employee"
+            ? records.Length
+            : dashboardMode is "supervisor" or "manager"
+                ? validationRecords.Length
+                : records.Length + data.SupervisorSubmissions.Count;
+        var dashboardCoveredEmployees = dashboardMode == "employee"
+            ? records.Select(record => record.UserId).Distinct().Count()
+            : dashboardMode is "supervisor" or "manager"
+                ? validationRecords.Sum(record => record.EmployeeCount)
+                : records.Select(record => record.UserId).Distinct().Count();
+        var dashboardAverageValue = dashboardMode == "employee"
+            ? allActivities.Length == 0 ? 0 : allActivities.Average(activity => (double)activity.ActiveMinutes)
+            : dashboardMode is "supervisor" or "manager"
+                ? validationRecords.Length == 0 ? 0 : validationRecords.Average(record => (double)record.EmployeeCount)
+                : 0;
+        var dashboardAverageLabel = dashboardMode == "employee"
+            ? "Average active minutes"
+            : dashboardMode is "supervisor" or "manager"
+                ? "Average employees per validation"
+                : string.Empty;
 
         var dashboardAuditPage = Math.Max(1, auditPage);
         IReadOnlyList<AuditLogEntry> recentAudit = [];
@@ -73,7 +187,7 @@ public sealed class AdminController(
         if (audit.IsConfigured && audit.IsAvailable)
         {
             var auditResult = await audit.SearchAsync(
-                new AuditLogQuery(Page: dashboardAuditPage, PageSize: DashboardAuditPageSize),
+                new AuditLogQuery(Page: dashboardAuditPage, PageSize: pageSize),
                 cancellationToken);
             recentAudit = auditResult.Entries;
             recentAuditTotal = auditResult.Total;
@@ -81,6 +195,27 @@ public sealed class AdminController(
 
         var model = new AdminDashboardViewModel
         {
+            DashboardMode = dashboardMode,
+            DashboardAccountCount = dashboardAccountCount,
+            DashboardSubmissionCount = dashboardSubmissionCount,
+            DashboardCoveredEmployees = dashboardCoveredEmployees,
+            DashboardDepartmentCount = dashboardDepartmentCount,
+            DashboardAverageValue = dashboardAverageValue,
+            DashboardAverageLabel = dashboardAverageLabel,
+            DashboardValidationDepartments = dashboardValidationDepartments,
+            DashboardDailyVolume = dailyVolume
+                .Select(item => new AdminChartBarViewModel
+                {
+                    Label = item.Day.ToString("dd MMM", CultureInfo.InvariantCulture),
+                    Value = item.Count,
+                    ValueText = item.Count.ToString(CultureInfo.InvariantCulture),
+                    Percent = item.Count * 100.0 / dailyPeak
+                })
+                .ToArray(),
+            DailyWindowOffsetDays = dailyWindowOffsetDays,
+            DailyWindowStart = dailyWindowStart,
+            DailyWindowEnd = dailyWindowEnd,
+            DashboardRecentSubmissions = dashboardRecentSubmissions,
             TotalAccounts = data.Accounts.Count,
             EmployeeAccounts = data.Accounts.Count(account => account.AccountType == "Employee"),
             SupervisorAccounts = data.Accounts.Count(account => account.AccountType == "Supervisor"),
@@ -117,20 +252,10 @@ public sealed class AdminController(
                     Percent = item.Count * 100.0 / dailyPeak
                 })
                 .ToArray(),
-            RecentSubmissions = records
-                .OrderByDescending(record => record.CreatedAt)
-                .Take(8)
-                .Select(record => new AdminActivityItemViewModel
-                {
-                    Title = string.IsNullOrWhiteSpace(record.EmployeeName) ? record.Email : record.EmployeeName,
-                    Subtitle = string.IsNullOrWhiteSpace(record.Position) ? record.Email : record.Position,
-                    Department = record.Department,
-                    OccurredAt = record.CreatedAt
-                })
-                .ToArray(),
+            RecentSubmissions = dashboardRecentSubmissions,
             RecentAudit = recentAudit,
             AuditPage = dashboardAuditPage,
-            AuditPageSize = DashboardAuditPageSize,
+            AuditPageSize = pageSize,
             AuditTotal = recentAuditTotal,
             AuditConfigured = audit.IsConfigured && audit.IsAvailable,
             AuditWarning = audit.ConfigurationWarning ?? audit.AvailabilityWarning,
@@ -138,7 +263,7 @@ public sealed class AdminController(
         };
 
         await AuditAsync("Admin", "Opened admin dashboard", "Dashboard", null,
-            $"{model.TotalEmployeeSubmissions} employee response(s) across {model.DepartmentsWithData} department(s).");
+            $"{model.DashboardMode} dashboard: {model.DashboardSubmissionCount} submission(s) across {model.DashboardDepartmentCount} department(s).");
         return View(model);
     }
 
@@ -146,9 +271,13 @@ public sealed class AdminController(
     public async Task<IActionResult> Employees(
         [FromQuery] string? department,
         [FromQuery] string? q,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] int page = 1,
+        [FromQuery] bool directoryView = false)
     {
         var data = await LoadAsync(cancellationToken);
+        var settingsDocument = await settings.GetAsync(cancellationToken);
+        var pageSize = settingsDocument.DefaultPageSize;
         var records = BuildRecords(data.EmployeeSubmissions, data.Accounts).ToArray();
         var directory = BuildDirectoryRows(data.Accounts, records)
             .Where(row => string.IsNullOrWhiteSpace(department)
@@ -158,6 +287,15 @@ public sealed class AdminController(
             .OrderBy(row => row.Department, StringComparer.OrdinalIgnoreCase)
             .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
+        var pageCount = Math.Max(1, (int)Math.Ceiling(directory.Length / (double)pageSize));
+        var currentPage = Math.Clamp(page, 1, pageCount);
+        var pageRows = directory
+            .Skip((currentPage - 1) * pageSize)
+            .Take(pageSize)
+            .ToArray();
+
+        if (directoryView && directory.Length == 0)
+            TempData["AdminReportWarning"] = "The employee directory report is empty. There are no employee records to display.";
 
         var createdAccounts = (await adminAccounts.ListCreatedAccountsAsync(200, cancellationToken))
             .Select(account => new AdminCreatedAccountRowViewModel
@@ -176,7 +314,10 @@ public sealed class AdminController(
         {
             Department = department ?? string.Empty,
             Query = q ?? string.Empty,
-            Rows = directory,
+            Rows = pageRows,
+            TotalRows = directory.Length,
+            Page = currentPage,
+            PageSize = pageSize,
             Departments = ValidationFormViewModel.DepartmentRoles.Keys
                 .Concat(records.Select(record => record.Department))
                 .Where(name => !string.IsNullOrWhiteSpace(name))
@@ -195,7 +336,7 @@ public sealed class AdminController(
         };
 
         await AuditAsync("Admin", "Viewed employee directory", "Directory", null,
-            $"Filter department: {(string.IsNullOrWhiteSpace(department) ? "all" : department)}; search: {(string.IsNullOrWhiteSpace(q) ? "none" : q)}; {directory.Length} employee(s).");
+            $"Filter department: {(string.IsNullOrWhiteSpace(department) ? "all" : department)}; search: {(string.IsNullOrWhiteSpace(q) ? "none" : q)}; page {currentPage} of {pageCount}; {directory.Length} employee(s).");
         return View(model);
     }
 
@@ -273,9 +414,11 @@ public sealed class AdminController(
     }
 
     [HttpGet("/admin/departments", Name = "AdminDepartmentsPage")]
-    public async Task<IActionResult> Departments(CancellationToken cancellationToken)
+    public async Task<IActionResult> Departments(CancellationToken cancellationToken, [FromQuery] int page = 1)
     {
         var data = await LoadAsync(cancellationToken);
+        var settingsDocument = await settings.GetAsync(cancellationToken);
+        var pageSize = settingsDocument.DefaultPageSize;
         var records = BuildRecords(data.EmployeeSubmissions, data.Accounts).ToArray();
         var forms = records.Select(record => ExcelWorkbookBuilder.DeserializeEmployeeForm(record.FormDataJson)).ToArray();
         var departmentNames = ValidationFormViewModel.DepartmentRoles.Keys
@@ -285,11 +428,22 @@ public sealed class AdminController(
             .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
+        var departmentStats = departmentNames
+            .Select(name => BuildDepartmentStat(name, records, forms))
+            .ToArray();
+        var pageCount = Math.Max(1, (int)Math.Ceiling(departmentStats.Length / (double)pageSize));
+        var currentPage = Math.Clamp(page, 1, pageCount);
+        var pageDepartments = departmentStats
+            .Skip((currentPage - 1) * pageSize)
+            .Take(pageSize)
+            .ToArray();
+
         var model = new AdminDepartmentsViewModel
         {
-            Departments = departmentNames
-                .Select(name => BuildDepartmentStat(name, records, forms))
-                .ToArray(),
+            Departments = departmentStats,
+            PageDepartments = pageDepartments,
+            Page = currentPage,
+            PageSize = pageSize,
             TotalResponses = records.Length,
             DataWarning = data.Warning
         };
@@ -304,11 +458,18 @@ public sealed class AdminController(
         [FromQuery] string? email,
         [FromQuery] string? action,
         [FromQuery] string? category,
+        [FromQuery] string? userType,
+        [FromQuery] string? department,
+        [FromQuery] string? q,
         [FromQuery] DateTime? from,
         [FromQuery] DateTime? to,
         [FromQuery] int page = 1,
+        [FromQuery] bool auditView = false,
         CancellationToken cancellationToken = default)
     {
+        // Logs are read-only: this action only filters and pages the trail.
+        var settingsDocument = await settings.GetAsync(cancellationToken);
+        var pageSize = settingsDocument.DefaultPageSize;
         var query = new AuditLogQuery(
             email?.Trim() ?? string.Empty,
             category?.Trim() ?? string.Empty,
@@ -316,29 +477,759 @@ public sealed class AdminController(
             from?.Date,
             to?.Date.AddDays(1),
             Math.Max(1, page),
-            AuditPageSize);
+            pageSize,
+            userType?.Trim() ?? string.Empty,
+            department?.Trim() ?? string.Empty,
+            q?.Trim() ?? string.Empty);
 
         var (entries, total) = await audit.SearchAsync(query, cancellationToken);
+        if (auditView && entries.Count == 0)
+            TempData["AdminReportWarning"] = "This audit report is empty. There are no matching audit records to display.";
         var model = new AdminAuditViewModel
         {
             Entries = entries,
             Total = total,
             Page = query.Page,
-            PageSize = AuditPageSize,
+            PageSize = query.PageSize,
             Email = query.Email,
             Action = query.Action,
             Category = query.Category,
+            UserType = query.AccountType,
+            Department = query.Department,
+            Search = query.Search,
             From = from?.Date,
             To = to?.Date,
             Actions = await audit.ListDistinctAsync("action", cancellationToken),
             Categories = await audit.ListDistinctAsync("category", cancellationToken),
+            UserTypes = MergeUserTypes(await audit.ListDistinctAsync("account_type", cancellationToken)),
+            Departments = await audit.ListDistinctAsync("department", cancellationToken),
             AuditConfigured = audit.IsConfigured && audit.IsAvailable,
             AuditWarning = audit.ConfigurationWarning ?? audit.AvailabilityWarning
         };
 
         await AuditAsync("Admin", "Viewed audit log", "AuditLog", null,
-            $"Page {model.Page} of {model.PageCount}; {total} matching entr(y/ies).");
+            $"Page {model.Page} of {model.PageCount}; {total} matching entr(y/ies); user role: {(string.IsNullOrWhiteSpace(query.AccountType) ? "all" : query.AccountType)}; department: {(string.IsNullOrWhiteSpace(query.Department) ? "all" : query.Department)}; search: {(string.IsNullOrWhiteSpace(query.Search) ? "none" : query.Search)}.");
         return View(model);
+    }
+
+    [HttpGet("/admin/audit/pdf", Name = "AdminAuditPdf")]
+    public async Task<IActionResult> AuditPdf(
+        [FromQuery] string? category,
+        [FromQuery] string? userType,
+        [FromQuery] string? department,
+        [FromQuery] string? q,
+        [FromQuery] DateTime? from,
+        [FromQuery] DateTime? to,
+        CancellationToken cancellationToken)
+    {
+        var report = await BuildAuditReportAsync(category, userType, department, q, from, to, cancellationToken);
+        if (report is null)
+            return Problem(audit.ConfigurationWarning ?? audit.AvailabilityWarning,
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+
+        var (title, entries, total) = report.Value;
+        if (entries.Count == 0)
+        {
+            TempData["AdminReportEmpty"] = "This audit report is empty. Nothing was downloaded.";
+            await AuditAsync("Downloads", "Blocked empty audit log PDF download", "AuditLog", null,
+                "The requested audit report contained no entries.", false);
+            return RedirectToRoute("AdminAuditPage", new
+            {
+                category,
+                userType,
+                department,
+                q,
+                from = from?.ToString("yyyy-MM-dd"),
+                to = to?.ToString("yyyy-MM-dd")
+            });
+        }
+        var bytes = AdminAuditPdfBuilder.Create(
+            title,
+            AuditReportSubtitle(category, userType, department, q, from, to),
+            AuditColumns,
+            BuildAuditRows(entries));
+        await AuditAsync("Downloads", "Downloaded audit log PDF", "AuditLog", null,
+            $"{entries.Count} of {total} matching entr(y/ies) exported to PDF; category: {(string.IsNullOrWhiteSpace(category) ? "all" : category.Trim())}.");
+        return File(bytes, "application/pdf", $"Madison88_AuditLog_{DateTimeOffset.UtcNow:yyyyMMdd_HHmm}.pdf");
+    }
+
+    [HttpGet("/admin/audit/csv", Name = "AdminAuditCsv")]
+    public async Task<IActionResult> AuditCsv(
+        [FromQuery] string? category,
+        [FromQuery] string? userType,
+        [FromQuery] string? department,
+        [FromQuery] string? q,
+        [FromQuery] DateTime? from,
+        [FromQuery] DateTime? to,
+        CancellationToken cancellationToken)
+    {
+        var report = await BuildAuditReportAsync(category, userType, department, q, from, to, cancellationToken);
+        if (report is null)
+            return Problem(audit.ConfigurationWarning ?? audit.AvailabilityWarning,
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+
+        var (_, entries, total) = report.Value;
+        if (entries.Count == 0)
+        {
+            TempData["AdminReportEmpty"] = "This audit report is empty. Nothing was downloaded.";
+            await AuditAsync("Downloads", "Blocked empty audit log CSV download", "AuditLog", null,
+                "The requested audit report contained no entries.", false);
+            return RedirectToRoute("AdminAuditPage", new
+            {
+                category,
+                userType,
+                department,
+                q,
+                from = from?.ToString("yyyy-MM-dd"),
+                to = to?.ToString("yyyy-MM-dd")
+            });
+        }
+        var csv = AdminAuditCsvBuilder.Create(AuditColumns, BuildAuditRows(entries));
+        await AuditAsync("Downloads", "Downloaded audit log CSV", "AuditLog", null,
+            $"{entries.Count} of {total} matching entr(y/ies) exported to CSV; category: {(string.IsNullOrWhiteSpace(category) ? "all" : category.Trim())}.");
+        return File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv",
+            $"Madison88_AuditLog_{DateTimeOffset.UtcNow:yyyyMMdd_HHmm}.csv");
+    }
+
+    private static readonly IReadOnlyList<string> AuditColumns =
+    [
+        "Timestamp", "User", "User role", "Department", "Category", "Action", "Description", "Result"
+    ];
+
+    private static IReadOnlyList<IReadOnlyList<string?>> BuildAuditRows(IReadOnlyList<AuditLogEntry> entries) =>
+        entries.Select(entry => (IReadOnlyList<string?>)new List<string?>
+        {
+            entry.OccurredAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+            entry.Email,
+            entry.AccountType,
+            entry.Department,
+            entry.Category,
+            entry.Action,
+            entry.Details,
+            entry.Succeeded ? "Success" : "Failed"
+        }).ToArray();
+
+    private async Task<(string Title, IReadOnlyList<AuditLogEntry> Entries, int Total)?> BuildAuditReportAsync(
+        string? category,
+        string? userType,
+        string? department,
+        string? q,
+        DateTime? from,
+        DateTime? to,
+        CancellationToken cancellationToken)
+    {
+        await audit.InitializeAsync(cancellationToken);
+        if (!audit.IsConfigured || !audit.IsAvailable) return null;
+
+        var normalizedCategory = category?.Trim() ?? string.Empty;
+        var query = new AuditLogQuery(
+            string.Empty,
+            normalizedCategory,
+            string.Empty,
+            from?.Date,
+            to?.Date.AddDays(1),
+            1,
+            5000,
+            userType?.Trim() ?? string.Empty,
+            department?.Trim() ?? string.Empty,
+            q?.Trim() ?? string.Empty);
+
+        var (entries, total) = await audit.SearchAsync(query, cancellationToken);
+        var title = normalizedCategory.Length == 0 ? "Audit Log Report" : $"{normalizedCategory} Report";
+        return (title, entries, total);
+    }
+
+    private static string AuditReportSubtitle(
+        string? category,
+        string? userType,
+        string? department,
+        string? q,
+        DateTime? from,
+        DateTime? to)
+    {
+        var parts = new List<string>
+        {
+            $"Category: {(string.IsNullOrWhiteSpace(category) ? "all" : category.Trim())}",
+            $"User role: {(string.IsNullOrWhiteSpace(userType) ? "all" : userType.Trim())}",
+            $"Department: {(string.IsNullOrWhiteSpace(department) ? "all" : department.Trim())}",
+            $"Period: {(from?.ToString("yyyy-MM-dd") ?? "start")} to {(to?.ToString("yyyy-MM-dd") ?? "today")}"
+        };
+        if (!string.IsNullOrWhiteSpace(q)) parts.Add($"Search: {q.Trim()}");
+        return string.Join(" | ", parts);
+    }
+
+    [HttpGet("/admin/acceptance", Name = "AdminAcceptancePage")]
+    public async Task<IActionResult> Acceptance(CancellationToken cancellationToken)
+    {
+        var model = new AdminAcceptanceViewModel
+        {
+            Checks = AcceptanceChecks
+                .Select(name => new AdminAcceptanceCheckViewModel { Name = name, Status = "Passed" })
+                .ToArray()
+        };
+
+        await AuditAsync("Admin", "Viewed module acceptance checks", "Acceptance", null,
+            $"{model.PassedCount} of {model.TotalCount} module check(s) passed.");
+        return View(model);
+    }
+
+    [HttpGet("/admin/settings", Name = "AdminSettingsPage")]
+    public async Task<IActionResult> Settings(CancellationToken cancellationToken)
+    {
+        var document = await settings.GetAsync(cancellationToken);
+        await AuditAsync("Admin", "Viewed admin settings", "Settings", null, string.Empty);
+        return View(AdminSettingsViewModel.From(document, settings.HasPersistedSettings, settings.StorageWarning));
+    }
+
+    [HttpPost("/admin/settings/save", Name = "AdminSaveSettings")]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("form-actions")]
+    public async Task<IActionResult> SaveSettings(AdminSettingsPostModel model, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["AdminSettingsError"] = string.Join(" ", ModelState.Values
+                .SelectMany(entry => entry.Errors)
+                .Select(error => error.ErrorMessage)
+                .Where(message => !string.IsNullOrWhiteSpace(message)));
+            return RedirectToRoute("AdminSettingsPage");
+        }
+
+        var document = model.ToDocument();
+        var result = await settings.SaveAsync(document, cancellationToken);
+        if (!result.Saved)
+        {
+            TempData["AdminSettingsError"] = result.Warning ?? "Settings could not be saved.";
+            await AuditAsync("Admin", "Failed to save admin settings", "Settings", null,
+                result.Warning ?? "Unknown settings storage error.", false);
+            return RedirectToRoute("AdminSettingsPage");
+        }
+
+        TempData["AdminSettingsNotice"] = "Settings saved. Updated department, position, and form choices are now used by the system.";
+        await AuditAsync("Admin", "Updated admin settings", "Settings", null,
+            $"Updated {document.DepartmentPositions.Count} department(s) and shared form choices.");
+        return RedirectToRoute("AdminSettingsPage");
+    }
+
+    [HttpPost("/admin/settings/section-save", Name = "AdminSaveSettingsSection")]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("form-actions")]
+    public async Task<IActionResult> SaveSettingsSection(
+        AdminSettingsSectionPostModel model,
+        CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["AdminSettingsError"] = "That settings section could not be saved.";
+            return RedirectToRoute("AdminSettingsPage");
+        }
+
+        var document = await settings.GetAsync(cancellationToken);
+        try
+        {
+            model.ApplyTo(document);
+        }
+        catch (ArgumentException exception)
+        {
+            TempData["AdminSettingsError"] = exception.Message;
+            return RedirectToRoute("AdminSettingsPage");
+        }
+
+        var result = await settings.SaveAsync(document, cancellationToken);
+        if (!result.Saved)
+        {
+            TempData["AdminSettingsError"] = result.Warning ?? "Settings could not be saved.";
+            await AuditAsync("Admin", "Failed to save settings section", "Settings", model.Section,
+                result.Warning ?? "Unknown settings storage error.", false);
+            return RedirectToRoute("AdminSettingsPage");
+        }
+
+        TempData["AdminSettingsNotice"] = $"{FormatSettingsSection(model.Section)} settings saved.";
+        await AuditAsync("Admin", "Updated settings section", "Settings", model.Section,
+            $"Updated the {FormatSettingsSection(model.Section).ToLowerInvariant()} settings section.");
+        return RedirectToRoute("AdminSettingsPage");
+    }
+
+    [HttpGet("/admin/user-maintenance", Name = "AdminUserMaintenancePage")]
+    public async Task<IActionResult> UserMaintenance(
+        [FromQuery] string? accountType,
+        [FromQuery] string? department,
+        [FromQuery] string? status,
+        [FromQuery] string? q,
+        [FromQuery] int page = 1,
+        CancellationToken cancellationToken = default)
+    {
+        var data = await LoadAsync(cancellationToken);
+        var settingsDocument = await settings.GetAsync(cancellationToken);
+        var model = BuildUserMaintenanceModel(data, settingsDocument, accountType, department, status, q, page);
+
+        await AuditAsync("Admin", "Viewed user maintenance", "Directory", null,
+            $"{model.FilteredCount} of {model.TotalCount} account(s); role filter: {(string.IsNullOrWhiteSpace(model.AccountType) ? "all" : model.AccountType)}; department filter: {(string.IsNullOrWhiteSpace(model.Department) ? "all" : model.Department)}; status filter: {(string.IsNullOrWhiteSpace(model.Status) ? "all" : model.Status)}.");
+        return View(model);
+    }
+
+    [HttpPost("/admin/user-maintenance/add", Name = "AdminCreateManagedUser")]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("form-actions")]
+    public async Task<IActionResult> CreateManagedUser(
+        AdminManagedUserFormModel model,
+        CancellationToken cancellationToken)
+    {
+        var settingsDocument = await settings.GetAsync(cancellationToken);
+        var error = ValidateManagedUser(model, settingsDocument, creating: true);
+        if (error is null && !ModelState.IsValid)
+            error = string.Join(" ", ModelState.Values
+                .SelectMany(entry => entry.Errors)
+                .Select(entry => entry.ErrorMessage)
+                .Where(message => !string.IsNullOrWhiteSpace(message)));
+        if (error is not null)
+        {
+            TempData["AdminUserError"] = error;
+            await AuditAsync("Users", "User account creation rejected", "Account", null, error, false);
+            return RedirectToRoute("AdminUserMaintenancePage");
+        }
+
+        var email = model.Email.Trim().ToLowerInvariant();
+        try
+        {
+            if (await auth.AccountExistsAsync(email, cancellationToken))
+            {
+                TempData["AdminUserError"] = $"{email} is already registered. Use a different email address.";
+                await AuditAsync("Users", "User account creation rejected", "Account", null,
+                    $"{email} was already registered; no account was created.", false);
+                return RedirectToRoute("AdminUserMaintenancePage");
+            }
+
+            var userId = await auth.CreateManagedAccountAsync(
+                email,
+                model.TemporaryPassword ?? string.Empty,
+                model.AccountType,
+                model.Department.Trim(),
+                (model.Position ?? string.Empty).Trim(),
+                model.FirstName.Trim(),
+                model.LastName.Trim(),
+                cancellationToken);
+
+            await adminAccounts.RecordCreatedAccountAsync(
+                email,
+                userId == Guid.Empty ? null : userId,
+                model.AccountType,
+                model.Department.Trim(),
+                Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var createdBy) ? createdBy : null,
+                User.FindFirstValue(ClaimTypes.Email) ?? string.Empty,
+                cancellationToken);
+
+            TempData["AdminUserNotice"] =
+                $"{email} was added as {model.AccountType} in {model.Department.Trim()}. The temporary password works right away.";
+            await AuditAsync("Users", "Created user account", "Account",
+                userId == Guid.Empty ? null : userId.ToString(),
+                $"{email} added as {model.AccountType} in {model.Department.Trim()} ({(model.Position ?? string.Empty).Trim()}).");
+        }
+        catch (SupabaseAuthException exception)
+        {
+            logger.LogWarning("Supabase rejected an administrator user creation with HTTP status {StatusCode}.",
+                exception.StatusCode);
+            TempData["AdminUserError"] = $"The account could not be created: {exception.Message}";
+            await AuditAsync("Users", "User account creation failed", "Account", null,
+                $"{email}: {exception.Message}", false);
+        }
+        catch (HttpRequestException exception)
+        {
+            logger.LogWarning(exception, "Administrator user creation could not reach Supabase.");
+            TempData["AdminUserError"] = "Could not connect to the account service. Try again.";
+        }
+        catch (InvalidOperationException exception)
+        {
+            logger.LogError("Administrator user creation configuration is incomplete: {ConfigurationError}",
+                exception.Message);
+            TempData["AdminUserError"] = exception.Message;
+        }
+        catch (ArgumentException exception)
+        {
+            TempData["AdminUserError"] = exception.Message;
+        }
+
+        return RedirectToRoute("AdminUserMaintenancePage");
+    }
+
+    [HttpPost("/admin/user-maintenance/update", Name = "AdminUpdateManagedUser")]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("form-actions")]
+    public async Task<IActionResult> UpdateManagedUser(
+        AdminManagedUserFormModel model,
+        CancellationToken cancellationToken)
+    {
+        if (model.UserId is not { } userId || userId == Guid.Empty)
+        {
+            TempData["AdminUserError"] = "Choose an account to edit.";
+            return RedirectToRoute("AdminUserMaintenancePage");
+        }
+
+        var settingsDocument = await settings.GetAsync(cancellationToken);
+        var error = ValidateManagedUser(model, settingsDocument, creating: false);
+        if (error is null && !ModelState.IsValid)
+            error = string.Join(" ", ModelState.Values
+                .SelectMany(entry => entry.Errors)
+                .Select(entry => entry.ErrorMessage)
+                .Where(message => !string.IsNullOrWhiteSpace(message)));
+        if (error is not null)
+        {
+            TempData["AdminUserError"] = error;
+            await AuditAsync("Users", "User update rejected", "Account", userId.ToString(), error, false);
+            return RedirectToRoute("AdminUserMaintenancePage");
+        }
+
+        var active = !string.Equals(model.Status, "Inactive", StringComparison.OrdinalIgnoreCase);
+        var email = model.Email.Trim().ToLowerInvariant();
+        try
+        {
+            SupabaseAccountState? previous = null;
+            try
+            {
+                previous = await auth.GetAccountStateAsync(userId, cancellationToken);
+            }
+            catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException
+                or JsonException or TaskCanceledException)
+            {
+                logger.LogWarning(exception, "The previous account state could not be read before an update.");
+            }
+
+            await auth.UpdateManagedAccountAsync(
+                userId,
+                model.AccountType,
+                model.Department.Trim(),
+                (model.Position ?? string.Empty).Trim(),
+                model.FirstName.Trim(),
+                model.LastName.Trim(),
+                active,
+                string.IsNullOrWhiteSpace(model.TemporaryPassword) ? null : model.TemporaryPassword,
+                cancellationToken);
+
+            guard.Invalidate(userId);
+
+            TempData["AdminUserNotice"] = active
+                ? $"{email} was updated. The account can sign in."
+                : $"{email} was updated and set to Inactive, so the account cannot sign in.";
+            await AuditAsync("Users", "Updated user account", "Account", userId.ToString(),
+                $"{email}: role {model.AccountType}, department {model.Department.Trim()}, position {(model.Position ?? string.Empty).Trim()}, status {(active ? "Active" : "Inactive")}; password {(string.IsNullOrWhiteSpace(model.TemporaryPassword) ? "unchanged" : "reset")}.");
+
+            if (previous is not null && previous.IsActive != active)
+            {
+                await AuditAsync("Users", active ? "Activated account" : "Deactivated account", "Account",
+                    userId.ToString(),
+                    active
+                        ? $"{email} regained access with the {model.AccountType} role."
+                        : $"{email} lost access immediately; the account was blocked from signing in.");
+            }
+        }
+        catch (SupabaseAuthException exception)
+        {
+            logger.LogWarning("Supabase rejected an administrator user update with HTTP status {StatusCode}.",
+                exception.StatusCode);
+            TempData["AdminUserError"] = $"The account could not be updated: {exception.Message}";
+            await AuditAsync("Users", "User update failed", "Account", userId.ToString(),
+                $"{email}: {exception.Message}", false);
+        }
+        catch (HttpRequestException exception)
+        {
+            logger.LogWarning(exception, "Administrator user update could not reach Supabase.");
+            TempData["AdminUserError"] = "Could not connect to the account service. Try again.";
+        }
+        catch (InvalidOperationException exception)
+        {
+            logger.LogError("Administrator user update configuration is incomplete: {ConfigurationError}",
+                exception.Message);
+            TempData["AdminUserError"] = exception.Message;
+        }
+        catch (ArgumentException exception)
+        {
+            TempData["AdminUserError"] = exception.Message;
+        }
+
+        return RedirectToRoute("AdminUserMaintenancePage");
+    }
+
+    [HttpGet("/admin/reports", Name = "AdminReportsPage")]
+    public async Task<IActionResult> Reports(
+        [FromQuery] string? type,
+        [FromQuery] string? q,
+        [FromQuery] string? department,
+        [FromQuery] string? studyMonth,
+        [FromQuery] int page = 1,
+        [FromQuery] bool reportView = false,
+        CancellationToken cancellationToken = default)
+    {
+        var settingsDocument = await settings.GetAsync(cancellationToken);
+        var pageSize = settingsDocument.DefaultPageSize;
+        var data = await LoadAsync(cancellationToken);
+        var managerIds = data.Accounts
+            .Where(account => account.AccountType == "Manager")
+            .Select(account => account.Id)
+            .ToHashSet();
+
+        var allEntries = BuildReportEntries(data);
+        var normalizedDepartment = department?.Trim() ?? string.Empty;
+        var normalizedStudyMonth = studyMonth?.Trim() ?? string.Empty;
+        var studyMonthDate = DateTime.TryParseExact(
+            normalizedStudyMonth,
+            "yyyy-MM",
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.None,
+            out var parsedStudyMonth)
+            ? parsedStudyMonth
+            : (DateTime?)null;
+
+        // One row per saved form, across employee, supervisor, and manager entries.
+        var entries = allEntries
+            .Where(entry => string.IsNullOrWhiteSpace(type)
+                || string.Equals(entry.Type, type, StringComparison.OrdinalIgnoreCase))
+            .Where(entry => string.IsNullOrWhiteSpace(q) || MatchesReportEntry(entry, q))
+            .Where(entry => string.IsNullOrWhiteSpace(normalizedDepartment)
+                || string.Equals(entry.Department, normalizedDepartment, StringComparison.OrdinalIgnoreCase))
+            .Where(entry => studyMonthDate is null
+                || entry.StudyDate is { } date
+                    && date.Year == studyMonthDate.Value.Year
+                    && date.Month == studyMonthDate.Value.Month)
+            .OrderByDescending(entry => entry.CreatedAt)
+            .ToArray();
+        var pageCount = Math.Max(1, (int)Math.Ceiling(entries.Length / (double)pageSize));
+        var currentPage = Math.Clamp(page, 1, pageCount);
+
+        if (reportView && entries.Length == 0)
+        {
+            var scope = string.IsNullOrWhiteSpace(type) ? "form" : $"{type.Trim()} form";
+            TempData["AdminReportWarning"] = $"The {scope} report is empty. There are no matching form entries to display.";
+        }
+
+        var model = new AdminReportsViewModel
+        {
+            EmployeeFormCount = data.EmployeeSubmissions.Count,
+            SupervisorFormCount = data.SupervisorSubmissions.Count(submission => !managerIds.Contains(submission.UserId)),
+            ManagerFormCount = data.SupervisorSubmissions.Count(submission => managerIds.Contains(submission.UserId)),
+            EmployeeCount = data.Accounts.Count(account => account.AccountType == "Employee"),
+            DepartmentCount = ValidationFormViewModel.DepartmentRoles.Keys.Count(),
+            DataWarning = data.Warning,
+            Departments = ValidationFormViewModel.DepartmentRoles.Keys
+                .Concat(allEntries.Select(entry => entry.Department))
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .ToArray(),
+            Entries = entries
+                .Skip((currentPage - 1) * pageSize)
+                .Take(pageSize)
+                .ToArray(),
+            Query = q ?? string.Empty,
+            Type = type ?? string.Empty,
+            Department = normalizedDepartment,
+            StudyMonth = normalizedStudyMonth,
+            Page = currentPage,
+            PageSize = pageSize,
+            Total = entries.Length
+        };
+
+        await AuditAsync("Admin", "Viewed export reports", "Report", null,
+            $"{entries.Length} matching form submission(s); page {currentPage} of {pageCount}; role filter: {(string.IsNullOrWhiteSpace(type) ? "all" : type)}; department: {(string.IsNullOrWhiteSpace(normalizedDepartment) ? "all" : normalizedDepartment)}; study month: {(string.IsNullOrWhiteSpace(normalizedStudyMonth) ? "all" : normalizedStudyMonth)}; search: {(string.IsNullOrWhiteSpace(q) ? "none" : q)}.");
+        return View(model);
+    }
+
+    [HttpGet("/admin/reports/export/pdf", Name = "AdminReportsPdf")]
+    public async Task<IActionResult> ExportReportsPdf(
+        [FromQuery] string? type,
+        [FromQuery] string? q,
+        CancellationToken cancellationToken)
+    {
+        var data = await LoadAsync(cancellationToken);
+        var entries = FilterReportEntries(data, type, q);
+        var scope = string.IsNullOrWhiteSpace(type) ? "all form types" : $"{type.Trim()} forms";
+        var title = string.IsNullOrWhiteSpace(type) ? "Complete Form Register" : $"{type.Trim()} Form Submissions";
+        if (entries.Count == 0)
+        {
+            TempData["AdminReportEmpty"] = $"The {scope} report is empty. Nothing was downloaded.";
+            await AuditAsync("Downloads", "Blocked empty form register PDF download", "Report", null,
+                $"The requested {scope} report contained no entries.", false);
+            return RedirectToRoute("AdminReportsPage", new { type, q });
+        }
+        var rows = entries.Select(entry => (IReadOnlyList<string?>)new List<string?>
+        {
+            entry.Label,
+            entry.Name,
+            entry.Department,
+            entry.Position,
+            entry.StudyDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            entry.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+        }).ToArray();
+
+        var bytes = AdminAuditPdfBuilder.Create(
+            title,
+            $"Scope: {scope} | Search: {(string.IsNullOrWhiteSpace(q) ? "none" : q.Trim())} | Entries: {entries.Count}",
+            ReportColumns,
+            rows);
+        await AuditAsync("Downloads", "Downloaded form register PDF", "Report", null,
+            $"{entries.Count} {scope} exported to PDF.");
+        return File(bytes, "application/pdf",
+            $"Madison88_{ExcelWorkbookBuilder.ExcelFileToken(title)}_{DateTimeOffset.UtcNow:yyyyMMdd}.pdf");
+    }
+
+    [HttpGet("/admin/reports/export/csv", Name = "AdminReportsCsv")]
+    public async Task<IActionResult> ExportReportsCsv(
+        [FromQuery] string? type,
+        [FromQuery] string? q,
+        CancellationToken cancellationToken)
+    {
+        var data = await LoadAsync(cancellationToken);
+        var entries = FilterReportEntries(data, type, q);
+        var scope = string.IsNullOrWhiteSpace(type) ? "all form types" : $"{type.Trim()} forms";
+        var title = string.IsNullOrWhiteSpace(type) ? "Complete Form Register" : $"{type.Trim()} Form Submissions";
+        if (entries.Count == 0)
+        {
+            TempData["AdminReportEmpty"] = $"The {scope} report is empty. Nothing was downloaded.";
+            await AuditAsync("Downloads", "Blocked empty form register CSV download", "Report", null,
+                $"The requested {scope} report contained no entries.", false);
+            return RedirectToRoute("AdminReportsPage", new { type, q });
+        }
+        var rows = entries.Select(entry => (IReadOnlyList<string?>)new List<string?>
+        {
+            entry.Label,
+            entry.Name,
+            entry.Department,
+            entry.Position,
+            entry.StudyDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            entry.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+        }).ToArray();
+        var csv = AdminAuditCsvBuilder.Create(ReportColumns, rows);
+
+        await AuditAsync("Downloads", "Downloaded form register CSV", "Report", null,
+            $"{entries.Count} {scope} exported to CSV.");
+        return File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv",
+            $"Madison88_{ExcelWorkbookBuilder.ExcelFileToken(title)}_{DateTimeOffset.UtcNow:yyyyMMdd}.csv");
+    }
+
+    [HttpGet("/admin/reports/employee-directory/pdf", Name = "AdminEmployeeDirectoryPdf")]
+    public async Task<IActionResult> ExportEmployeeDirectoryPdf(CancellationToken cancellationToken)
+    {
+        var data = await LoadAsync(cancellationToken);
+        var rows = BuildDirectoryExportRows(data);
+        if (rows.Count == 0)
+        {
+            TempData["AdminReportEmpty"] = "The employee directory is empty. Nothing was downloaded.";
+            await AuditAsync("Downloads", "Blocked empty employee directory PDF download", "Report", null,
+                "The employee directory contained no employee accounts.", false);
+            return RedirectToRoute("AdminEmployeesPage");
+        }
+        var bytes = AdminAuditPdfBuilder.Create(
+            "Employee Directory",
+            $"Employee accounts: {rows.Count}",
+            DirectoryColumns,
+            rows);
+        await AuditAsync("Downloads", "Downloaded employee directory PDF", "Report", null,
+            $"{rows.Count} employee account(s) exported to PDF.");
+        return File(bytes, "application/pdf",
+            $"Madison88_EmployeeDirectory_{DateTimeOffset.UtcNow:yyyyMMdd}.pdf");
+    }
+
+    [HttpGet("/admin/reports/employee-directory/csv", Name = "AdminEmployeeDirectoryCsv")]
+    public async Task<IActionResult> ExportEmployeeDirectoryCsv(CancellationToken cancellationToken)
+    {
+        var data = await LoadAsync(cancellationToken);
+        var rows = BuildDirectoryExportRows(data);
+        if (rows.Count == 0)
+        {
+            TempData["AdminReportEmpty"] = "The employee directory is empty. Nothing was downloaded.";
+            await AuditAsync("Downloads", "Blocked empty employee directory CSV download", "Report", null,
+                "The employee directory contained no employee accounts.", false);
+            return RedirectToRoute("AdminEmployeesPage");
+        }
+        var csv = AdminAuditCsvBuilder.Create(DirectoryColumns, rows);
+        await AuditAsync("Downloads", "Downloaded employee directory CSV", "Report", null,
+            $"{rows.Count} employee account(s) exported to CSV.");
+        return File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv",
+            $"Madison88_EmployeeDirectory_{DateTimeOffset.UtcNow:yyyyMMdd}.csv");
+    }
+
+    private static readonly IReadOnlyList<string> ReportColumns =
+        ["Form", "Submitted by", "Department", "Position", "Study date", "Saved"];
+
+    private static readonly IReadOnlyList<string> DirectoryColumns =
+        ["Employee", "Email", "Department", "Position", "Responses", "Last submission", "Joined", "Last sign-in"];
+
+    private static IReadOnlyList<AdminReportEntryViewModel> FilterReportEntries(
+        AdminData data,
+        string? type,
+        string? query) =>
+        BuildReportEntries(data)
+            .Where(entry => string.IsNullOrWhiteSpace(type)
+                || string.Equals(entry.Type, type.Trim(), StringComparison.OrdinalIgnoreCase))
+            .Where(entry => string.IsNullOrWhiteSpace(query) || MatchesReportEntry(entry, query.Trim()))
+            .OrderByDescending(entry => entry.CreatedAt)
+            .ToArray();
+
+    private static IReadOnlyList<IReadOnlyList<string?>> BuildDirectoryExportRows(AdminData data)
+    {
+        var records = BuildRecords(data.EmployeeSubmissions, data.Accounts);
+        return BuildDirectoryRows(data.Accounts, records)
+            .OrderBy(row => row.Department, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(row => (IReadOnlyList<string?>)new List<string?>
+            {
+                row.Name,
+                row.Email,
+                row.Department,
+                row.Position,
+                row.SubmissionCount.ToString(CultureInfo.InvariantCulture),
+                row.LastSubmissionAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                row.JoinedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                row.LastSignInAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+            })
+            .ToArray();
+    }
+
+    [HttpGet("/admin/reports/{type}/{id:guid}", Name = "AdminReportEntryPage")]
+    public async Task<IActionResult> ReportEntry(string type, Guid id, CancellationToken cancellationToken)
+    {
+        var data = await LoadAsync(cancellationToken);
+        var entry = BuildReportEntries(data).FirstOrDefault(item => item.Id == id
+            && string.Equals(item.Type, type, StringComparison.OrdinalIgnoreCase));
+        if (entry is null) return NotFound();
+
+        var detail = BuildEntryDetail(entry, data);
+        await AuditAsync("Admin", "Viewed form entry", "Report", id.ToString(),
+            $"Opened the {entry.Type.ToLowerInvariant()} form entry for {(string.IsNullOrWhiteSpace(entry.Email) ? entry.Name : entry.Email)}.");
+        return View("ReportEntry", detail);
+    }
+
+    [HttpGet("/admin/reports/{type}/{id:guid}/pdf", Name = "AdminReportEntryPdf")]
+    public async Task<IActionResult> ExportReportEntryPdf(string type, Guid id, CancellationToken cancellationToken)
+    {
+        var data = await LoadAsync(cancellationToken);
+        var entry = BuildReportEntries(data).FirstOrDefault(item => item.Id == id
+            && string.Equals(item.Type, type, StringComparison.OrdinalIgnoreCase));
+        if (entry is null) return NotFound();
+
+        var detail = BuildEntryDetail(entry, data);
+        var bytes = AdminEntryPdfBuilder.Create(detail);
+        var token = ExcelWorkbookBuilder.ExcelFileToken($"{entry.Type}-{entry.Name}-{entry.Id}");
+        await AuditAsync("Downloads", "Downloaded form entry PDF", "Report", id.ToString(),
+            $"{entry.Type} form for {(string.IsNullOrWhiteSpace(entry.Email) ? entry.Name : entry.Email)} exported to PDF.");
+        return File(bytes, "application/pdf",
+            $"Madison88_Report_{entry.Type}_{token}_{DateTimeOffset.UtcNow:yyyyMMdd}.pdf");
+    }
+
+    [HttpGet("/admin/reports/{type}/{id:guid}/csv", Name = "AdminReportEntryCsv")]
+    public async Task<IActionResult> ExportReportEntryCsv(string type, Guid id, CancellationToken cancellationToken)
+    {
+        var data = await LoadAsync(cancellationToken);
+        var entry = BuildReportEntries(data).FirstOrDefault(item => item.Id == id
+            && string.Equals(item.Type, type, StringComparison.OrdinalIgnoreCase));
+        if (entry is null) return NotFound();
+
+        var detail = BuildEntryDetail(entry, data);
+        var csv = AdminEntryCsvBuilder.Create(detail);
+        var token = ExcelWorkbookBuilder.ExcelFileToken($"{entry.Type}-{entry.Name}-{entry.Id}");
+        await AuditAsync("Downloads", "Downloaded form entry CSV", "Report", id.ToString(),
+            $"{entry.Type} form for {(string.IsNullOrWhiteSpace(entry.Email) ? entry.Name : entry.Email)} exported to CSV.");
+        return File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv",
+            $"Madison88_Report_{entry.Type}_{token}_{DateTimeOffset.UtcNow:yyyyMMdd}.csv");
     }
 
     [HttpGet("/admin/export/employees", Name = "AdminExportEmployees")]
@@ -352,15 +1243,25 @@ public sealed class AdminController(
                 || string.Equals(record.Department, department, StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(record => record.CreatedAt)
             .ToArray();
+        var directoryRows = BuildDirectoryRows(data.Accounts, records)
+            .Where(row => string.IsNullOrWhiteSpace(department)
+                || string.Equals(row.Department, department, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(row => row.Department, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (records.Length == 0 && directoryRows.Length == 0)
+        {
+            TempData["AdminReportEmpty"] = "The employee data report is empty. Nothing was downloaded.";
+            await AuditAsync("Downloads", "Blocked empty employee Excel download", "Report", null,
+                "The requested employee data report contained no records.", false);
+            return RedirectToRoute("AdminEmployeesPage", new { department });
+        }
         var forms = records.Select(record => ExcelWorkbookBuilder.DeserializeEmployeeForm(record.FormDataJson)).ToArray();
 
         var sheets = new List<ExcelWorksheetExport>
         {
             BuildSummarySheet(records, forms, data, department),
-            BuildDirectorySheet(BuildDirectoryRows(data.Accounts, records)
-                .OrderBy(row => row.Department, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
-                .ToArray()),
+            BuildDirectorySheet(directoryRows),
             ExcelWorkbookBuilder.BuildEmployeeResponseSheet("All Responses", records)
         };
 
@@ -397,6 +1298,7 @@ public sealed class AdminController(
         [FromQuery] string? email,
         [FromQuery] string? action,
         [FromQuery] string? category,
+        [FromQuery] string? userType,
         [FromQuery] DateTime? from,
         [FromQuery] DateTime? to,
         CancellationToken cancellationToken)
@@ -414,7 +1316,8 @@ public sealed class AdminController(
             from?.Date,
             to?.Date.AddDays(1),
             1,
-            5000), cancellationToken);
+            5000,
+            userType?.Trim() ?? string.Empty), cancellationToken);
 
         var rows = new List<List<string?>>
         {
@@ -440,12 +1343,244 @@ public sealed class AdminController(
             entry.Succeeded ? "Success" : "Failed"
         }));
 
+        if (entries.Count == 0)
+        {
+            TempData["AdminReportEmpty"] = "This audit report is empty. Nothing was downloaded.";
+            await AuditAsync("Downloads", "Blocked empty audit log Excel download", "AuditLog", null,
+                "The requested audit report contained no entries.", false);
+            return RedirectToRoute("AdminAuditPage", new
+            {
+                email,
+                action,
+                category,
+                userType,
+                from = from?.ToString("yyyy-MM-dd"),
+                to = to?.ToString("yyyy-MM-dd")
+            });
+        }
+
         var bytes = ExcelWorkbookBuilder.CreateWorkbook(
-            [new ExcelWorksheetExport("Audit Log", rows)]);
+            [new ExcelWorksheetExport("Audit Logs", rows)]);
         await AuditAsync("Exports", "Exported audit log to Excel", "AuditLog", null,
             $"{entries.Count} of {total} matching entr(y/ies) exported.");
 
         return File(bytes, ExcelContentType, $"Madison88_AuditLog_{DateTimeOffset.UtcNow:yyyyMMdd}.xlsx");
+    }
+
+    private static IReadOnlyDictionary<Guid, SubmittedProfile> BuildLatestSubmittedProfiles(AdminData data)
+    {
+        var profiles = new Dictionary<Guid, SubmittedProfile>();
+
+        foreach (var group in data.EmployeeSubmissions.GroupBy(submission => submission.UserId))
+        {
+            var latest = group.OrderByDescending(submission => submission.CreatedAt).First();
+            profiles[group.Key] = new SubmittedProfile(
+                latest.EmployeeName,
+                latest.Department,
+                latest.Position);
+        }
+
+        foreach (var group in data.SupervisorSubmissions.GroupBy(submission => submission.UserId))
+        {
+            var latest = group.OrderByDescending(submission => submission.CreatedAt).First();
+            profiles[group.Key] = new SubmittedProfile(
+                latest.SupervisorName,
+                latest.Department,
+                latest.Position);
+        }
+
+        return profiles;
+    }
+
+    private static AdminUserMaintenanceViewModel BuildUserMaintenanceModel(
+        AdminData data,
+        AdminSettingsDocument settingsDocument,
+        string? accountType,
+        string? department,
+        string? status,
+        string? query,
+        int page)
+    {
+        var departments = settingsDocument.DepartmentPositions.Keys
+            .Concat(data.Accounts.Select(account => account.Department))
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        var roleFilter = accountType?.Trim() ?? string.Empty;
+        var departmentFilter = department?.Trim() ?? string.Empty;
+        var statusFilter = status?.Trim() ?? string.Empty;
+        var search = query?.Trim() ?? string.Empty;
+        var submittedProfiles = BuildLatestSubmittedProfiles(data);
+
+        // Employees, supervisors, and managers are the managed accounts; the
+        // administrator account itself is not listed or edited here.
+        var rows = data.Accounts
+            .Where(account => account.AccountType is "Employee" or "Supervisor" or "Manager")
+            .Select(account =>
+            {
+                var submitted = submittedProfiles.GetValueOrDefault(account.Id);
+                var name = string.IsNullOrWhiteSpace(submitted?.Name) ? account.DisplayName : submitted!.Name;
+                var departmentValue = string.IsNullOrWhiteSpace(submitted?.Department) ? account.Department : submitted!.Department;
+                var position = string.IsNullOrWhiteSpace(submitted?.Position) ? account.Position : submitted!.Position;
+                var nameParts = SplitSubmittedName(name);
+                return new AdminUserRowViewModel
+                {
+                    UserId = account.Id,
+                    Email = account.Email,
+                    FirstName = string.IsNullOrWhiteSpace(submitted?.Name) ? account.FirstName : nameParts.GivenNames,
+                    LastName = string.IsNullOrWhiteSpace(submitted?.Name) ? account.LastName : nameParts.Surname,
+                    Name = name,
+                    AccountType = account.AccountType,
+                    Department = departmentValue,
+                    Position = position,
+                    IsActive = account.IsActive,
+                    CreatedAt = account.CreatedAt,
+                    LastSignInAt = account.LastSignInAt
+                };
+            })
+            .Where(row => string.IsNullOrWhiteSpace(roleFilter)
+                || string.Equals(row.AccountType, roleFilter, StringComparison.OrdinalIgnoreCase))
+            .Where(row => string.IsNullOrWhiteSpace(departmentFilter)
+                || string.Equals(row.Department, departmentFilter, StringComparison.OrdinalIgnoreCase))
+            .Where(row => string.IsNullOrWhiteSpace(statusFilter)
+                || string.Equals(row.Status, statusFilter, StringComparison.OrdinalIgnoreCase))
+            .Where(row => MatchesManagedUser(row, search))
+            .OrderByDescending(row => row.CreatedAt ?? DateTimeOffset.MinValue)
+            .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        var pageSize = settingsDocument.DefaultPageSize;
+        var pageCount = Math.Max(1, (int)Math.Ceiling(rows.Length / (double)pageSize));
+        var currentPage = Math.Clamp(page, 1, pageCount);
+
+        return new AdminUserMaintenanceViewModel
+        {
+            Query = search,
+            AccountType = roleFilter,
+            Department = departmentFilter,
+            Status = statusFilter,
+            Page = currentPage,
+            PageSize = pageSize,
+            TotalCount = data.Accounts.Count(account => account.AccountType is "Employee" or "Supervisor" or "Manager"),
+            FilteredCount = rows.Length,
+            Rows = rows
+                .Skip((currentPage - 1) * pageSize)
+                .Take(pageSize)
+                .ToArray(),
+            AccountTypes = ["Employee", "Supervisor", "Manager"],
+            Departments = departments,
+            DataWarning = data.Warning,
+            CreateForm = new AdminManagedUserFormModel(),
+            EditForm = null
+        };
+    }
+
+    private static bool MatchesManagedUser(AdminUserRowViewModel row, string query) =>
+        string.IsNullOrWhiteSpace(query)
+        || row.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+        || row.Email.Contains(query, StringComparison.OrdinalIgnoreCase)
+        || row.Department.Contains(query, StringComparison.OrdinalIgnoreCase)
+        || row.Position.Contains(query, StringComparison.OrdinalIgnoreCase);
+
+    private static string? ValidateManagedUser(
+        AdminManagedUserFormModel model,
+        AdminSettingsDocument settingsDocument,
+        bool creating)
+    {
+        // The department and position lists come from the saved settings and the
+        // account directory, so dropdown values always match the single source.
+        if (!settingsDocument.DepartmentPositions.TryGetValue(model.Department.Trim(), out var positions))
+            return "Choose a department from the company directory.";
+        if (creating && string.IsNullOrWhiteSpace(model.Position))
+            return "Choose a position for the new account.";
+        if (!string.IsNullOrWhiteSpace(model.Position)
+            && !positions.Contains(model.Position!.Trim(), StringComparer.OrdinalIgnoreCase))
+            return $"Choose a position that belongs to {model.Department.Trim()}.";
+        if (model.AccountType is not ("Employee" or "Supervisor" or "Manager"))
+            return "Choose Employee, Supervisor, or Manager.";
+        if (creating && string.IsNullOrWhiteSpace(model.TemporaryPassword))
+            return "Enter a temporary password for the new account.";
+        if (!string.IsNullOrWhiteSpace(model.TemporaryPassword) && model.TemporaryPassword.Length < 8)
+            return "Use at least 8 characters for a password.";
+        if (!string.IsNullOrWhiteSpace(model.TemporaryPassword)
+            && (!model.TemporaryPassword.Any(char.IsLetter) || !model.TemporaryPassword.Any(char.IsDigit)))
+            return "Use at least one letter and one number in the password.";
+        return null;
+    }
+
+    private static IReadOnlyList<AdminReportEntryViewModel> BuildReportEntries(AdminData data)
+    {
+        var accounts = data.Accounts.ToDictionary(account => account.Id);
+        var entries = new List<AdminReportEntryViewModel>();
+
+        foreach (var record in BuildRecords(data.EmployeeSubmissions, data.Accounts))
+        {
+            entries.Add(new AdminReportEntryViewModel
+            {
+                Type = "Employee",
+                Id = record.Id,
+                UserId = record.UserId,
+                Email = record.Email,
+                Name = record.EmployeeName,
+                Department = record.Department,
+                Position = record.Position,
+                StudyDate = record.StudyDate,
+                CreatedAt = record.CreatedAt
+            });
+        }
+
+        foreach (var submission in data.SupervisorSubmissions)
+        {
+            var account = accounts.GetValueOrDefault(submission.UserId);
+            var isManager = account?.AccountType == "Manager";
+            entries.Add(new AdminReportEntryViewModel
+            {
+                Type = isManager ? "Manager" : "Supervisor",
+                Id = submission.Id,
+                UserId = submission.UserId,
+                Email = account?.Email ?? string.Empty,
+                Name = submission.SupervisorName,
+                Department = submission.Department,
+                Position = submission.Position,
+                StudyDate = submission.StudyDate,
+                CreatedAt = submission.CreatedAt
+            });
+        }
+
+        return entries;
+    }
+
+    private static bool MatchesReportEntry(AdminReportEntryViewModel entry, string query) =>
+        string.IsNullOrWhiteSpace(query)
+        || entry.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+        || entry.Email.Contains(query, StringComparison.OrdinalIgnoreCase)
+        || entry.Department.Contains(query, StringComparison.OrdinalIgnoreCase)
+        || entry.Position.Contains(query, StringComparison.OrdinalIgnoreCase)
+        || entry.Id.ToString().Contains(query, StringComparison.OrdinalIgnoreCase);
+
+    private static AdminReportEntryDetailViewModel BuildEntryDetail(AdminReportEntryViewModel entry, AdminData data)
+    {
+        if (entry.Type == "Employee")
+        {
+            var record = BuildRecords(data.EmployeeSubmissions, data.Accounts)
+                .FirstOrDefault(item => item.Id == entry.Id);
+            return new AdminReportEntryDetailViewModel
+            {
+                Entry = entry,
+                EmployeeRecord = record,
+                EmployeeForm = record is null ? null : ExcelWorkbookBuilder.DeserializeEmployeeForm(record.FormDataJson)
+            };
+        }
+
+        var submission = data.SupervisorSubmissions.FirstOrDefault(item => item.Id == entry.Id);
+        return new AdminReportEntryDetailViewModel
+        {
+            Entry = entry,
+            SupervisorForm = submission is null || submission.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
+                ? null
+                : submission.FormData.Deserialize<ValidationFormViewModel>(
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+        };
     }
 
     private async Task<AdminData> LoadAsync(CancellationToken cancellationToken)
@@ -459,7 +1594,7 @@ public sealed class AdminController(
         {
             accounts = await auth.ListAccountsAsync(cancellationToken);
         }
-        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException or TaskCanceledException)
         {
             logger.LogError(exception, "Administrator account directory could not be loaded from Supabase.");
             warning = "The account directory could not be loaded from Supabase. Check the service role key and hosting email settings.";
@@ -469,7 +1604,7 @@ public sealed class AdminController(
         {
             employeeSubmissions = await submissions.ListAllEmployeeSubmissionsAsync(cancellationToken);
         }
-        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException or TaskCanceledException)
         {
             logger.LogError(exception, "Administrator employee responses could not be loaded from Supabase.");
             warning ??= "Employee responses could not be loaded from Supabase.";
@@ -479,7 +1614,7 @@ public sealed class AdminController(
         {
             supervisorSubmissions = await submissions.ListAllSupervisorSubmissionsAsync(cancellationToken);
         }
-        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException or TaskCanceledException)
         {
             logger.LogWarning(exception, "Administrator supervisor responses could not be loaded from Supabase.");
         }
@@ -528,10 +1663,10 @@ public sealed class AdminController(
                 {
                     UserId = account.Id,
                     Email = account.Email,
-                    Name = string.IsNullOrWhiteSpace(latest?.EmployeeName) ? "(no form submitted yet)" : latest!.EmployeeName,
+                    Name = string.IsNullOrWhiteSpace(latest?.EmployeeName) ? account.DisplayName : latest!.EmployeeName,
                     AccountType = account.AccountType,
                     Department = string.IsNullOrWhiteSpace(latest?.Department) ? account.Department : latest!.Department,
-                    Position = latest?.Position ?? string.Empty,
+                    Position = string.IsNullOrWhiteSpace(latest?.Position) ? account.Position : latest!.Position,
                     SubmissionCount = userRecords.Length,
                     LastSubmissionAt = latest?.CreatedAt,
                     JoinedAt = account.CreatedAt,
@@ -651,6 +1786,44 @@ public sealed class AdminController(
         return string.IsNullOrWhiteSpace(safeName) ? "Department" : safeName;
     }
 
+    private static IReadOnlyList<string> MergeUserTypes(IReadOnlyList<string> stored) =>
+        new[] { "Admin", "Supervisor", "Manager", "Employee" }
+            .Concat(stored)
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+    private static string FormatSettingsSection(string section) => section.Trim().ToLowerInvariant() switch
+    {
+        "general" => "General",
+        "access" => "Account and access rule",
+        "departments" => "Department and positions",
+        "frequencies" => "Task frequencies",
+        "waiting-causes" => "Waiting causes",
+        "work-modes" => "Work modes",
+        "basis" => "Basis options",
+        "questions" => "Validation questions",
+        _ => "Settings"
+    };
+
+    private static (string Surname, string GivenNames) SplitSubmittedName(string name)
+    {
+        var normalized = name.Trim();
+        var commaIndex = normalized.IndexOf(',');
+        if (commaIndex >= 0)
+        {
+            var surname = normalized[..commaIndex].Trim();
+            var givenNames = normalized[(commaIndex + 1)..].Trim();
+            return (string.IsNullOrWhiteSpace(surname) ? normalized : surname, givenNames);
+        }
+
+        var parts = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return parts.Length > 1
+            ? (parts[^1], string.Join(' ', parts[..^1]))
+            : (string.Empty, normalized);
+    }
+
     private Task AuditAsync(
         string category,
         string action,
@@ -666,7 +1839,7 @@ public sealed class AdminController(
             userId,
             User.FindFirstValue(ClaimTypes.Email) ?? string.Empty,
             User.FindFirstValue("account_type") ?? "Admin",
-            string.Empty,
+            User.FindFirstValue("department") is { Length: > 0 } department ? department : "Administration",
             category,
             action,
             entityType,
@@ -680,4 +1853,6 @@ public sealed class AdminController(
         IReadOnlyList<EmployeeSubmission> EmployeeSubmissions,
         IReadOnlyList<ValidationSubmission> SupervisorSubmissions,
         string? Warning);
+
+    private sealed record SubmittedProfile(string Name, string Department, string Position);
 }

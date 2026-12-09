@@ -11,14 +11,14 @@
     width: 40px;
     height: 40px;
     place-items: center;
-    border: 1px solid #cbd9e5;
+    border: 1px solid var(--role-control-border, #cbd7df);
     border-radius: 8px;
-    background: #f2f6fa;
+    background: var(--role-control, #fbfcfc);
     color: var(--navy);
     cursor: pointer;
 }
 
-.role-account-menu-toggle:hover { background: #e7eff6; }
+.role-account-menu-toggle:hover { background: var(--role-step-hover, #e7eff3); }
 
 .role-account-menu-icon {
     display: grid;
@@ -44,8 +44,8 @@
     padding: 6px;
     border: 1px solid var(--line);
     border-radius: 10px;
-    background: var(--surface, #fff);
-    box-shadow: 0 10px 28px rgba(21, 52, 78, .18);
+    background: var(--role-surface, var(--surface, #fff));
+    box-shadow: var(--shadow, 0 10px 28px rgba(21, 52, 78, .18));
 }
 
 .role-account-menu-panel[hidden] { display: none; }
@@ -65,35 +65,122 @@
 .role-account-menu-item:hover { background: var(--soft, #f4f7fa); }
 .role-account-menu-logout { color: #17658c; font-weight: 700; }
 
+.admin-standalone-account {
+    position: fixed;
+    top: 18px;
+    right: 28px;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 46px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--role-surface, var(--surface, #fbfcfd));
+    box-shadow: 0 8px 24px rgba(36, 63, 79, .12);
+}
+
+.admin-standalone-account-identity {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+    padding: 0 8px 0 4px;
+}
+
+.admin-standalone-account-avatar {
+    display: grid;
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--role-action, var(--navy));
+    color: var(--role-on-action, #fff);
+}
+
+.admin-standalone-account-avatar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
+.admin-standalone-account-text { display: grid; min-width: 0; line-height: 1.15; }
+.admin-standalone-account-text strong { color: var(--ink); font-size: 12px; }
+.admin-standalone-account-text span { max-width: 190px; overflow: hidden; color: var(--muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+
+.admin-standalone-account-theme,
+.admin-standalone-account-logout {
+    display: inline-flex;
+    min-height: 36px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--role-control-border, #c5d3dd);
+    border-radius: 7px;
+    background: var(--role-control-muted, #f1f5f7);
+    color: var(--ink);
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.admin-standalone-account-theme { width: 38px; padding: 0; }
+.admin-standalone-account-theme svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
+.admin-standalone-account-logout { gap: 7px; padding: 0 13px; background: var(--role-action, var(--navy)); color: var(--role-on-action, #fff); }
+.admin-standalone-account-logout svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
+.admin-standalone-account-theme:hover { background: var(--role-step-hover, #e6eef2); }
+.admin-standalone-account-logout:hover { background: var(--role-action-hover, var(--navy-deep)); }
+
 html[data-theme="dark"] .role-account-menu-toggle {
-    border-color: #7892a4;
-    background: #263f4f;
-    color: #fff;
+    border-color: #4c5c66;
+    background: #2a3b46;
+    color: #d9e3e9;
 }
 
 html[data-theme="dark"] .role-account-menu-toggle:hover,
-html[data-theme="dark"] .role-account-menu-item:hover { background: #29485a; }
+html[data-theme="dark"] .role-account-menu-item:hover { background: #32464f; }
 
-html[data-theme="dark"] .role-account-menu-logout { color: #83c9f0; }
+html[data-theme="dark"] .role-account-menu-logout { color: #9fc3d6; }
+
+html[data-theme="dark"] .admin-standalone-account {
+    border-color: var(--line);
+    background: var(--role-surface);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .28);
+}
+
+html[data-theme="dark"] .admin-standalone-account-theme {
+    border-color: var(--role-control-border);
+    background: var(--role-control-muted);
+    color: var(--ink);
+}
 
 @media (prefers-color-scheme: dark) {
     html:not([data-theme]) .role-account-menu-panel {
-        border-color: #344758;
-        background: #17222c;
-        color: #e7edf3;
+        border-color: #3d4b55;
+        background: #202d36;
+        color: #d6dde2;
     }
 
     html:not([data-theme]) .role-account-menu-toggle {
-        border-color: #7892a4;
-        background: #263f4f;
-        color: #fff;
+        border-color: #4c5c66;
+        background: #2a3b46;
+        color: #d9e3e9;
     }
 
     html:not([data-theme]) .role-account-menu-toggle:hover,
-    html:not([data-theme]) .role-account-menu-item:hover { background: #29485a; }
+    html:not([data-theme]) .role-account-menu-item:hover { background: #32464f; }
 
-    html:not([data-theme]) .role-account-menu-item { color: #e7edf3; }
-    html:not([data-theme]) .role-account-menu-logout { color: #83c9f0; }
+    html:not([data-theme]) .role-account-menu-item { color: #d6dde2; }
+    html:not([data-theme]) .role-account-menu-logout { color: #9fc3d6; }
+
+    html:not([data-theme]) .admin-standalone-account {
+        border-color: #3d4b55;
+        background: #202d36;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, .24);
+    }
+
+    html:not([data-theme]) .admin-standalone-account-theme {
+        border-color: #4c5c66;
+        background: #222f38;
+        color: #d6dde2;
+    }
 }
 
 @media (max-width: 600px) {
@@ -101,6 +188,14 @@ html[data-theme="dark"] .role-account-menu-logout { color: #83c9f0; }
         top: 12px;
         right: 12px;
     }
+
+    .admin-standalone-account {
+        top: 10px;
+        right: 12px;
+        max-width: calc(100% - 24px);
+    }
+
+    .admin-standalone-account-text span { max-width: 130px; }
 }
 
 @media print {

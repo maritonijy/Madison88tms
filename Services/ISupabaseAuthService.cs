@@ -9,10 +9,24 @@ public interface ISupabaseAuthService
     Task<string> EnsureAdministratorAsync(string email, string password, CancellationToken cancellationToken = default);
     Task<IReadOnlyDictionary<Guid, string>> GetEmailsByUserIdsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default);
     Task<Guid> CreateAccountAsync(string email, string password, string role, string department, CancellationToken cancellationToken = default);
+    Task<Guid> CreateManagedAccountAsync(string email, string password, string role, string department, string position, string firstName, string lastName, CancellationToken cancellationToken = default);
+    Task UpdateManagedAccountAsync(Guid userId, string role, string department, string position, string firstName, string lastName, bool isActive, string? password, CancellationToken cancellationToken = default);
+    Task SyncEmployeeProfileAsync(Guid userId, string department, string position, string firstName, string lastName, CancellationToken cancellationToken = default);
+    Task<SupabaseAccountState?> GetAccountStateAsync(Guid userId, CancellationToken cancellationToken = default);
     Task<SupabaseUserSession> SignInWithPasswordAsync(string email, string password, CancellationToken cancellationToken = default);
     Task<string> GeneratePasswordRecoveryAccessTokenAsync(string email, CancellationToken cancellationToken = default);
     Task ResetPasswordWithAccessTokenAsync(string accessToken, string password, CancellationToken cancellationToken = default);
 }
+
+public sealed record SupabaseAccountState(
+    Guid UserId,
+    string Email,
+    string AccountType,
+    string Department,
+    string FirstName,
+    string LastName,
+    string Position,
+    bool IsActive);
 
 public sealed record SupabaseUserSession(
     Guid UserId,

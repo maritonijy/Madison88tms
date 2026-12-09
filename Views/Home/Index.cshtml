@@ -12,43 +12,19 @@
     var departments = ValidationFormViewModel.DepartmentRoles.Keys
         .OrderBy(department => department, StringComparer.OrdinalIgnoreCase)
         .Select(department => new SelectListItem(department, department));
-    var frequencies = new[]
-    {
-        new SelectListItem("Daily", "Daily"),
-        new SelectListItem("Weekly", "Weekly"),
-        new SelectListItem("Monthly", "Monthly"),
-        new SelectListItem("Quarterly", "Quarterly"),
-        new SelectListItem("Per Season(FS)", "Per Season(FS)"),
-        new SelectListItem("Per Season(SS)", "Per Season(SS)"),
-        new SelectListItem("Semi-Annual", "Semi-Annual"),
-        new SelectListItem("Annually", "Annually")
-    };
+    var frequencies = ValidationFormViewModel.Frequencies
+        .Select(value => new SelectListItem(value, value));
     var yesNo = new[]
     {
         new SelectListItem("Yes", "Yes"),
         new SelectListItem("No", "No")
     };
-    var waitingCauses = new[]
-    {
-        new SelectListItem("Approval", "Approval"),
-        new SelectListItem("Missing / Awaiting Information", "Missing / Awaiting Information"),
-        new SelectListItem("System Issue or Response", "System Issue or Response"),
-        new SelectListItem("External Party (Customer / Vendor)", "External Party (Customer / Vendor)"),
-        new SelectListItem("Other (Specify)", "Other (Specify)"),
-        new SelectListItem("None", "None")
-    };
-    var workModes = new[]
-    {
-        new SelectListItem("Manual", "Manual"),
-        new SelectListItem("System-assisted", "System-assisted"),
-        new SelectListItem("Both", "Both")
-    };
-    var basisOptions = new[]
-    {
-        new SelectListItem("System Report", "System Report"),
-        new SelectListItem("Observed", "Observed"),
-        new SelectListItem("Estimate", "Estimate")
-    };
+    var waitingCauses = ValidationFormViewModel.WaitingCauses
+        .Select(value => new SelectListItem(value, value));
+    var workModes = ValidationFormViewModel.WorkModes
+        .Select(value => new SelectListItem(value, value));
+    var basisOptions = ValidationFormViewModel.BasisOptions
+        .Select(value => new SelectListItem(value, value));
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -57,6 +33,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#153b5b" />
+    <link rel="icon" type="image/png" href="~/images/tms_favicon.png" asp-append-version="true" />
     <title>@ViewData["Title"]</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/employee-form.css" asp-append-version="true" />
@@ -74,7 +51,7 @@
                 <p class="eyebrow">WORKFORCE REVIEW · VALIDATION</p>
                 <h1>@(isManager ? "Time and Motion Study - Manager Validation Form" : "Time and Motion Study - Supervisor Validation Form")</h1>
                 <p class="hero-description">@(isManager
-                    ? "Review employee and supervisor submissions for your assigned department."
+                    ? "Review employee submissions for your assigned department."
                     : "Review and validate employee task information for your assigned department.")</p>
             </div>
             <div class="hero-side">
@@ -111,15 +88,21 @@
                         <span class="section-number">A</span>
                         <div>
                             <p class="eyebrow">REVIEW OWNER</p>
-                            <h2 id="supervisor-heading">@(isManager ? "Manager Information" : "Supervisor Information")</h2>
+                            <h2 id="supervisor-heading">@(isManager ? "Manager name" : "Supervisor Name")</h2>
                         </div>
                     </div>
                     <div class="field-grid">
                         <div class="field">
-                            <label asp-for="SupervisorName">Manager/Supervisor name <span class="required">*</span></label>
-                            <input asp-for="SupervisorName" id="SupervisorName" autocomplete="name"
-                                   placeholder="Enter your full name" required />
-                            <span asp-validation-for="SupervisorName" class="field-error"></span>
+                            <label asp-for="SupervisorFirstName">First Name <span class="required">*</span></label>
+                            <input asp-for="SupervisorFirstName" id="SupervisorFirstName" autocomplete="given-name"
+                                   placeholder="First Name" required />
+                            <span asp-validation-for="SupervisorFirstName" class="field-error"></span>
+                        </div>
+                        <div class="field">
+                            <label asp-for="SupervisorLastName">Last Name <span class="required">*</span></label>
+                            <input asp-for="SupervisorLastName" id="SupervisorLastName" autocomplete="family-name"
+                                   placeholder="Last Name" required />
+                            <span asp-validation-for="SupervisorLastName" class="field-error"></span>
                         </div>
                         <div class="field">
                             <label asp-for="Department">Department / team <span class="required">*</span></label>
@@ -215,7 +198,7 @@
                                                     <option value="" disabled selected hidden>Choose a task or process</option>
                                                 </select>
                                                 <span asp-validation-for="Rows[i].Task" class="field-error"></span>
-                                                <input asp-for="Rows[i].OtherTask" class="other-task" maxlength="1000"
+                                                <input asp-for="Rows[i].OtherTask" class="other-task"
                                                        aria-label="Specify other task" placeholder="Describe the other task" hidden />
                                                 <span asp-validation-for="Rows[i].OtherTask" class="field-error"></span>
                                             </td>
@@ -398,6 +381,7 @@
         <script src="~/js/validation-form.js" asp-append-version="true"></script>
         <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
         <script src="~/js/button-feedback.js" asp-append-version="true"></script>
+    <script src="~/js/auto-dismiss.js" asp-append-version="true"></script>
     </body>
 
 </html>

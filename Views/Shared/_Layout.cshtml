@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" href="~/images/tms_favicon.png" asp-append-version="true" />
     <title>@ViewData["Title"] - SupervisorValidation</title>
     <script type="importmap"></script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
@@ -48,5 +49,6 @@
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/js/button-feedback.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
+<script src="~/js/auto-dismiss.js" asp-append-version="true"></script>
 </body>
 </html>

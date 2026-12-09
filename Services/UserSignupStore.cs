@@ -48,12 +48,14 @@ public sealed class UserSignupStore : IUserSignupStore
         ILogger<UserSignupStore> logger)
     {
         _logger = logger;
+        _rest = new SupabaseRestStore(httpFactory, supabaseOptions);
         var rawConnectionString = configuration["UserSignups:ConnectionString"]?.Trim() is { Length: > 0 } configured
             ? configured
             : configuration.GetConnectionString("DefaultConnection")?.Trim() ?? string.Empty;
-        _connectionString = WithShortTimeouts(rawConnectionString);
-        _rest = new SupabaseRestStore(httpFactory, supabaseOptions);
-        _useSupabase = string.IsNullOrWhiteSpace(_connectionString) && _rest.IsConfigured;
+        // Keep sign-up records in the configured Supabase project whenever its
+        // REST credentials are available; PostgreSQL is only a fallback.
+        _connectionString = _rest.IsConfigured ? string.Empty : WithShortTimeouts(rawConnectionString);
+        _useSupabase = _rest.IsConfigured;
     }
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(_connectionString) || _rest.IsConfigured;

@@ -25,18 +25,22 @@
             updateTaskChoices();
         });
 
-    const supervisorName = document.getElementById("SupervisorName");
-    supervisorName?.addEventListener("input", () => {
-        const start = supervisorName.selectionStart;
-        const end = supervisorName.selectionEnd;
-        supervisorName.value = supervisorName.value
+    const supervisorNameFields = [
+        document.getElementById("SupervisorFirstName"),
+        document.getElementById("SupervisorLastName")
+    ].filter(Boolean);
+    const titleCaseSupervisorName = field => {
+        const start = field.selectionStart;
+        const end = field.selectionEnd;
+        field.value = field.value
             .toLowerCase()
             .replace(/(^|[ .'-])([a-z])/g, (_, separator, letter) => separator + letter.toUpperCase());
-        supervisorName.setSelectionRange(start, end);
-    });
+        field.setSelectionRange(start, end);
+    };
+    supervisorNameFields.forEach(field => field.addEventListener("input", () => titleCaseSupervisorName(field)));
     form.addEventListener("input", event => {
         const field = event.target;
-        if (field === supervisorName) return;
+        if (supervisorNameFields.includes(field)) return;
         if (!(field instanceof HTMLTextAreaElement) &&
             !(field instanceof HTMLInputElement && field.type === "text")) return;
         const start = field.selectionStart;
@@ -91,7 +95,7 @@
         `<div class="input-suffix compact-suffix"><input type="number" name="Rows[INDEX].${name}" id="Rows_INDEX__${name}" min="${min}" max="100" step="0.01" required aria-label="${label}" ><span>%</span></div>`;
 
     function rowMarkup(index) {
-        const frequencies = [["Daily", "Daily"], ["Weekly", "Weekly"], ["Monthly", "Monthly"], ["Quarterly", "Quarterly"], ["Per Season(FS)", "Per Season(FS)"], ["Per Season(SS)", "Per Season(SS)"], ["Semi-Annual", "Semi-Annual"], ["Annually", "Annually"]];
+        const frequencies = [["Daily", "Daily"], ["Weekly", "Weekly"], ["Monthly", "Monthly"], ["Quarterly", "Quarterly"], ["Per season (FS)", "Per season (FS)"], ["Per season (SS)", "Per season (SS)"], ["Semi-annual", "Semi-annual"], ["Annually", "Annually"]];
         const yesNo = [["Yes", "Yes"], ["No", "No"]];
         const causes = [
             ["Approval", "Approval"],
@@ -153,17 +157,17 @@
             const oldValue = select.value || select.dataset.savedTask || "";
             select.replaceChildren(placeholderOption("Choose a task or process"));
             const options = [...tasks];
-            if (!options.includes("Other task")) options.push("Other task");
             if (taskCatalogUnavailable && oldValue && !options.includes(oldValue)) options.unshift(oldValue);
+            if (!options.includes("Other task")) options.push("Other task");
             options.forEach(task => select.add(new Option(task, task)));
             if (options.includes(oldValue)) select.value = oldValue;
             select.disabled = !taskCatalogLoaded || !position.value;
             if (taskCatalogLoaded) select.dataset.savedTask = "";
-            toggleOtherTask(select);
+            syncOtherTask(select);
         }
     }
 
-    function toggleOtherTask(select) {
+    function syncOtherTask(select) {
         const field = select.closest("tr")?.querySelector(".other-task");
         if (!field) return;
         field.hidden = select.value !== "Other task";
@@ -266,7 +270,7 @@
     });
 
     rows.addEventListener("change", event => {
-        if (event.target.matches(".core-task")) toggleOtherTask(event.target);
+        if (event.target.matches(".core-task")) syncOtherTask(event.target);
         if (event.target.matches(".waiting-cause")) syncOtherCause(event.target.closest(".task-row"));
         if (event.target.closest("[data-time-range]")) syncTimeRange(event.target.closest(".task-row"));
         updateTotals();

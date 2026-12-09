@@ -354,8 +354,8 @@ public sealed class EmailVerificationService(
         if (!hasSupabaseSmtp && _otp.SigningKey is { Length: < 32 })
             throw new InvalidOperationException("Otp:SigningKey must contain at least 32 bytes; configure it in User Secrets or environment variables.");
 
-        if (_otp.CodeLifetimeMinutes is < 5 or > 10)
-            throw new InvalidOperationException("Otp:CodeLifetimeMinutes must be between 5 and 10.");
+        if (_otp.CodeLifetimeMinutes != 5)
+            throw new InvalidOperationException("Otp:CodeLifetimeMinutes must be exactly 5 minutes.");
 
         if (_otp.MaximumAttempts is < 1 or > 10)
             throw new InvalidOperationException("Otp:MaximumAttempts must be between 1 and 10.");
@@ -427,25 +427,17 @@ public sealed class EmailVerificationService(
         message.IsBodyHtml = false;
 
         var htmlView = AlternateView.CreateAlternateViewFromString(htmlBody, Encoding.UTF8, "text/html");
-        var lightLogoPath = ResolveLogoPath("m88_logo.png");
-        var darkLogoPath = ResolveLogoPath("m88logo.png");
-        if (lightLogoPath is not null)
+        var whiteLogoPath = ResolveLogoPath("m88logo.png");
+        if (whiteLogoPath is not null)
         {
-            var lightLogo = new LinkedResource(lightLogoPath, "image/png")
+            var whiteLogo = new LinkedResource(whiteLogoPath, "image/png")
             {
-                ContentId = "madison88-logo-light",
+                ContentId = "madison88-logo-white",
+                ContentLink = new Uri("cid:madison88-logo-white"),
                 TransferEncoding = TransferEncoding.Base64
             };
-            htmlView.LinkedResources.Add(lightLogo);
-        }
-        if (darkLogoPath is not null)
-        {
-            var darkLogo = new LinkedResource(darkLogoPath, "image/png")
-            {
-                ContentId = "madison88-logo-dark",
-                TransferEncoding = TransferEncoding.Base64
-            };
-            htmlView.LinkedResources.Add(darkLogo);
+            whiteLogo.ContentType.Name = "m88logo.png";
+            htmlView.LinkedResources.Add(whiteLogo);
         }
         message.AlternateViews.Add(htmlView);
 
@@ -459,7 +451,7 @@ public sealed class EmailVerificationService(
         {
             throw new EmailDeliveryException(
                 "The verification email could not be delivered. Check the SMTP settings and try again.",
-                exception.StatusCode,
+                exception.StatusCode.ToString(),
                 exception);
         }
     }
@@ -524,8 +516,8 @@ public sealed class EmailVerificationService(
             <meta name="viewport" content="width=device-width, initial-scale=1" />
             <meta http-equiv="X-UA-Compatible" content="IE=edge" />
             <meta name="x-apple-disable-message-reformatting" />
-            <meta name="color-scheme" content="light dark" />
-            <meta name="supported-color-schemes" content="light dark" />
+            <meta name="color-scheme" content="dark" />
+            <meta name="supported-color-schemes" content="dark" />
             <title>Madison88 - Time &amp; Motion Study OTP</title>
             <!--[if mso]>
             <style type="text/css">
@@ -534,134 +526,94 @@ public sealed class EmailVerificationService(
             </style>
             <![endif]-->
             <style type="text/css">
-            body { margin: 0; padding: 0; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; -webkit-color-adjust: exact; color-adjust: exact; }
+            body { margin: 0; padding: 0; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; -webkit-color-adjust: exact; color-adjust: exact; background-color: #3c434a !important; color: #f2f4f6 !important; }
             table { border-collapse: collapse; mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
             img { -ms-interpolation-mode: bicubic; border: 0; outline: none; text-decoration: none; }
-            a { color: #0b4f8a; }
-            .email-logo { display: block; width: 150px; max-width: 100%; height: auto; border: 0; }
-            .logo-dark { display: none !important; }
-            .email-bg { background-color: #eef2f7 !important; }
-            .email-card { background-color: #ffffff !important; border-color: #dfe6ef !important; }
-            .email-heading { color: #0d2438 !important; }
-            .email-copy { color: #3d4e60 !important; }
-            .email-muted { color: #7a8b9e !important; }
-            .email-code-panel { background-color: #f1f7fd !important; border-color: #cfe3f7 !important; }
-            .email-code-label, .email-code-validity { color: #5c7a97 !important; }
-            .email-code, .email-code-validity strong { color: #0b3d6b !important; }
-            .email-reminder { background-color: #fff8e6 !important; border-left-color: #e0a32e !important; color: #6b5423 !important; }
-            .email-reminder strong { color: #8a5a00 !important; }
-            .email-footer { background-color: #f7f9fc !important; border-top-color: #e6ecf3 !important; }
-            .email-footer-copy { color: #8a97a6 !important; }
-            .email-footer-copyright { color: #a3aeba !important; }
-            @media (prefers-color-scheme: dark) {
-              body, .email-bg { background-color: #565c61 !important; color: #f2f4f6 !important; }
-              .email-card { background-color: #272727 !important; border-color: #3a4b5b !important; }
-              .logo-light { display: none !important; }
-              .logo-dark { display: block !important; }
-              .email-heading { color: #f2f4f6 !important; }
-              .email-copy { color: #f0f2f4 !important; }
-              .email-muted { color: #b8c4ce !important; }
-              .email-code-panel { background-color: #555b60 !important; border-color: #9eafbc !important; }
-              .email-code-label, .email-code-validity { color: #b8cbe0 !important; }
-              .email-code, .email-code-validity strong { color: #c4dcff !important; }
-              .email-reminder { background-color: #5b5545 !important; border-left-color: #f0a900 !important; color: #f7dfae !important; }
-              .email-reminder strong { color: #ffd36f !important; }
-              .email-footer { background-color: #30383f !important; border-top-color: #52606b !important; }
-              .email-footer-copy { color: #c2ccd5 !important; }
-              .email-footer-copyright { color: #aab6c0 !important; }
-            }
-            [data-ogsc] .email-bg { background-color: #565c61 !important; }
-            [data-ogsc] .email-card { background-color: #272727 !important; border-color: #3a4b5b !important; }
-            [data-ogsc] .logo-light { display: none !important; }
-            [data-ogsc] .logo-dark { display: block !important; }
-            [data-ogsc] .email-heading { color: #f2f4f6 !important; }
-            [data-ogsc] .email-copy { color: #f0f2f4 !important; }
-            [data-ogsc] .email-muted { color: #b8c4ce !important; }
-            [data-ogsc] .email-code-panel { background-color: #555b60 !important; border-color: #9eafbc !important; }
-            [data-ogsc] .email-code-label, [data-ogsc] .email-code-validity { color: #b8cbe0 !important; }
-            [data-ogsc] .email-code, [data-ogsc] .email-code-validity strong { color: #c4dcff !important; }
-            [data-ogsc] .email-reminder { background-color: #5b5545 !important; border-left-color: #f0a900 !important; color: #f7dfae !important; }
-            [data-ogsc] .email-reminder strong { color: #ffd36f !important; }
-            [data-ogsc] .email-footer { background-color: #30383f !important; border-top-color: #52606b !important; }
-            [data-ogsc] .email-footer-copy { color: #c2ccd5 !important; }
-            [data-ogsc] .email-footer-copyright { color: #aab6c0 !important; }
-            u + .body .email-bg { background-color: #565c61 !important; }
-            u + .body .email-card { background-color: #272727 !important; border-color: #3a4b5b !important; }
-            u + .body .logo-light { display: none !important; }
-            u + .body .logo-dark { display: block !important; }
-            u + .body .email-heading { color: #f2f4f6 !important; }
-            u + .body .email-copy { color: #f0f2f4 !important; }
-            u + .body .email-muted { color: #b8c4ce !important; }
-            u + .body .email-code-panel { background-color: #555b60 !important; border-color: #9eafbc !important; }
-            u + .body .email-code-label, u + .body .email-code-validity { color: #b8cbe0 !important; }
-            u + .body .email-code, u + .body .email-code-validity strong { color: #c4dcff !important; }
-            u + .body .email-reminder { background-color: #5b5545 !important; border-left-color: #f0a900 !important; color: #f7dfae !important; }
-            u + .body .email-reminder strong { color: #ffd36f !important; }
-            u + .body .email-footer { background-color: #30383f !important; border-top-color: #52606b !important; }
-            u + .body .email-footer-copy { color: #c2ccd5 !important; }
-            u + .body .email-footer-copyright { color: #aab6c0 !important; }
+            .email-logo { display: block; width: 210px; max-width: 100%; height: auto; border: 0; }
+            .email-bg { background-color: #3c434a !important; }
+            .email-card { background-color: #272727 !important; border-color: #3a4b5b !important; }
+            .email-heading { color: #f2f4f6 !important; }
+            .email-copy { color: #f0f2f4 !important; }
+            .email-muted { color: #b8c4ce !important; }
+            .email-code-panel { background-color: #333f4a !important; border-color: #7c8fa0 !important; }
+            .email-code-label, .email-code-validity { color: #d6e4f2 !important; }
+            .email-code, .email-code-validity strong { color: #c4dcff !important; }
+            .email-reminder { background-color: #5b5545 !important; border-left-color: #f0a900 !important; color: #f7dfae !important; }
+            .email-reminder strong { color: #ffd36f !important; }
+            .email-footer { background-color: #30383f !important; border-top-color: #52606b !important; }
+            .email-footer-copy { color: #c2ccd5 !important; }
+            .email-footer-copyright { color: #aab6c0 !important; }
             @media only screen and (max-width: 620px) {
               .wrap { padding: 16px 10px !important; }
               .card-body { padding: 24px 20px 4px 20px !important; }
               .card-foot { padding: 0 20px 24px 20px !important; }
               .foot-cell { padding: 16px 20px !important; }
-              .email-logo { width: 140px !important; }
+              .email-logo { width: 190px !important; }
               .otp-code { font-size: 32px !important; letter-spacing: 7px !important; }
               .otp-cell { padding: 20px 12px 16px 12px !important; }
               .heading { font-size: 20px !important; }
             }
             </style>
             </head>
-            <body class="body" style="margin:0;padding:0;background-color:#eef2f7;color:#3d4e60;-webkit-color-adjust:exact;color-adjust:exact;">
+            <body class="body" style="margin:0;padding:0;background-color:#3c434a;color:#f2f4f6;-webkit-color-adjust:exact;color-adjust:exact;">
             <div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">{{preheader}}</div>
-            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="email-bg" bgcolor="#eef2f7" style="background-color:#eef2f7;">
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="email-bg" bgcolor="#3c434a" style="background-color:#3c434a;">
             <tr>
             <td class="wrap" align="center" style="padding:10px 10px;">
-            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="email-card" bgcolor="#ffffff" style="max-width:480px;width:100%;background-color:#ffffff;border:1px solid #dfe6ef;border-radius:8px;overflow:hidden;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="email-card" bgcolor="#272727" style="max-width:480px;width:100%;background-color:#272727;border:1px solid #3a4b5b;border-radius:8px;overflow:hidden;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
             <tr><td bgcolor="#0b4f8a" style="height:3px;background-color:#0b4f8a;font-size:0;line-height:0;">&nbsp;</td></tr>
             <tr>
-            <td align="center" style="padding:28px 24px 6px 24px;">
-            <img src="cid:madison88-logo-light" alt="Madison88" class="email-logo logo-light" width="150" style="display:block;width:150px;max-width:100%;height:auto;border:0;" />
-            <img src="cid:madison88-logo-dark" alt="Madison88" class="email-logo logo-dark" width="150" style="display:none;width:150px;max-width:100%;height:auto;border:0;" />
+            <td align="center" style="padding:28px 24px 12px 24px;">
+            <!--[if mso]>
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="230" style="width:230px;max-width:100%;">
+            <tr>
+            <td align="center" style="border:2px solid #f2f4f6;border-radius:18px;padding:5px 10px 2px 10px;">
+            <div style="font-family:'Segoe UI Light','Segoe UI',Arial,Helvetica,sans-serif;font-size:31px;line-height:1;letter-spacing:-2px;font-weight:300;color:#f2f4f6;white-space:nowrap;text-align:left;">madison<span style="font-family:'Segoe UI',Arial,Helvetica,sans-serif;font-size:48px;line-height:.75;font-weight:700;letter-spacing:-3px;">88</span></div>
+            <div style="border-top:1px solid #f2f4f6;margin-top:2px;padding-top:2px;font-family:'Segoe UI',Arial,Helvetica,sans-serif;font-size:8px;line-height:1.3;letter-spacing:1px;text-transform:uppercase;color:#f2f4f6;white-space:nowrap;text-align:right;">Business Solutions Asia, Inc.</div>
+            </td>
+            </tr>
+            </table>
+            <![endif]-->
+            <!--[if !mso]><!-- -->
+            <img src="cid:madison88-logo-white" alt="Madison88 Business Solutions Asia, Inc." class="email-logo" width="210" style="display:block;width:210px;max-width:100%;height:auto;border:0;" />
+            <!--<![endif]-->
             </td>
             </tr>
             <tr>
             <td align="center" style="padding:0 24px 4px 24px;">
-            <div class="email-muted" style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;line-height:1.4;letter-spacing:1.8px;text-transform:uppercase;color:#7a8b9e;font-weight:600;">Time &amp; Motion Study System</div>
+            <div class="email-muted" style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;line-height:1.4;letter-spacing:1.8px;text-transform:uppercase;color:#b8c4ce;font-weight:600;">Time &amp; Motion Study System</div>
             </td>
             </tr>
             <tr>
             <td class="card-body" style="padding:26px 32px 4px 32px;">
-            <h1 class="heading email-heading" style="margin:0 0 12px 0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;color:#0d2438;font-weight:600;">{{heading}}</h1>
-            <p class="email-copy" style="margin:0 0 22px 0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#3d4e60;">{{intro}}</p>
-            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="email-code-panel" bgcolor="#f1f7fd" style="background-color:#f1f7fd;border:1px solid #cfe3f7;border-radius:8px;">
+            <h1 class="heading email-heading" style="margin:0 0 12px 0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;color:#f2f4f6;font-weight:600;">{{heading}}</h1>
+            <p class="email-copy" style="margin:0 0 22px 0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#f0f2f4;">{{intro}}</p>
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="email-code-panel" bgcolor="#333f4a" style="background-color:#333f4a;border:1px solid #7c8fa0;border-radius:8px;">
             <tr>
             <td class="otp-cell" align="center" style="padding:22px 16px 18px 16px;">
-            <div class="email-code-label" style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;line-height:1.4;letter-spacing:1.4px;text-transform:uppercase;color:#5c7a97;font-weight:600;padding-bottom:12px;">Your verification code</div>
-            <div class="otp-code email-code" style="font-family:'Courier New',Consolas,monospace;font-size:38px;line-height:1.1;font-weight:700;letter-spacing:10px;color:#0b3d6b;">{{code}}</div>
-            <div class="email-code-validity" style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#5c7a97;padding-top:14px;">This code is valid for <strong style="color:#0b3d6b;">{{_otp.CodeLifetimeMinutes}} minutes</strong> only</div>
+            <div class="email-code-label" style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;line-height:1.4;letter-spacing:1.4px;text-transform:uppercase;color:#d6e4f2;font-weight:600;padding-bottom:12px;">Your verification code</div>
+            <div class="otp-code email-code" style="font-family:'Courier New',Consolas,monospace;font-size:38px;line-height:1.1;font-weight:700;letter-spacing:10px;color:#c4dcff;">{{code}}</div>
+            <div class="email-code-validity" style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#d6e4f2;padding-top:14px;">This code is valid for <strong style="color:#c4dcff;">{{_otp.CodeLifetimeMinutes}} minutes</strong> only</div>
             </td>
             </tr>
             </table>
-            <p class="email-copy" style="margin:22px 0 0 0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#3d4e60;">Enter this code in the Madison88 Time &amp; Motion Study System to {{action}}. The code can be used only once.</p>
-            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="email-reminder" bgcolor="#fff8e6" style="margin-top:20px;background-color:#fff8e6;border-left:4px solid #e0a32e;border-radius:6px;">
+            <p class="email-copy" style="margin:22px 0 0 0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#f0f2f4;">Enter this code in the Madison88 Time &amp; Motion Study System to {{action}}. The code can be used only once.</p>
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="email-reminder" bgcolor="#5b5545" style="margin-top:20px;background-color:#5b5545;border-left:4px solid #f0a900;border-radius:6px;">
             <tr>
-            <td class="email-reminder" bgcolor="#fff8e6" style="padding:14px 16px;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#6b5423;background-color:#fff8e6;">
-            <strong style="color:#8a5a00;">Security reminder:</strong> Never share this code with anyone. Madison88 staff will never ask you for it. If you did not request this code, you can safely ignore this email &mdash; no changes will be made to your account.
+            <td class="email-reminder" bgcolor="#5b5545" style="padding:14px 16px;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#f7dfae;background-color:#5b5545;">
+            <strong style="color:#ffd36f;">Security reminder:</strong> Never share this code with anyone. Madison88 staff will never ask you for it. If you did not request this code, you can safely ignore this email &mdash; no changes will be made to your account.
             </td>
             </tr>
             </table>
             </td>
             </tr>
             <tr>
-            <td class="card-foot" style="padding:0 32px 26px 32px;">
-            <p class="email-muted" style="margin:20px 0 0 0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#7a8b9e;">Didn't receive the code? Check your spam or junk folder, then request a new one.</p>
-            </td>
+            <td class="card-foot" style="padding:0 32px 26px 32px;"></td>
             </tr>
             <tr>
-            <td class="foot-cell email-footer" bgcolor="#f7f9fc" style="background-color:#f7f9fc;border-top:1px solid #e6ecf3;padding:18px 32px;">
-            <p class="email-footer-copy" style="margin:0 0 5px 0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#8a97a6;">This email was automatically generated by the Madison88 Time &amp; Motion Study System. Please do not reply to this message.</p>
-            <p class="email-footer-copyright" style="margin:0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#a3aeba;">&copy; {{year}} Madison88 Business Solutions Asia, Inc.</p>
+            <td class="foot-cell email-footer" bgcolor="#30383f" style="background-color:#30383f;border-top:1px solid #52606b;padding:18px 32px;">
+            <p class="email-footer-copy" style="margin:0 0 5px 0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#c2ccd5;">This email was automatically generated by the Madison88 Time &amp; Motion Study System. Please do not reply to this message.</p>
+            <p class="email-footer-copyright" style="margin:0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#aab6c0;">&copy; {{year}} Madison88 Business Solutions Asia, Inc.</p>
             </td>
             </tr>
             </table>
@@ -696,4 +648,4 @@ public sealed class EmailVerificationService(
         public string Email { get; } = email;
         public string? RecoveryAccessToken { get; set; }
     }
-}
+} 

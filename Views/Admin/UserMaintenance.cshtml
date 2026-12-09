@@ -1,0 +1,292 @@
+@model SupervisorValidation.Models.AdminUserMaintenanceViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "User Maintenance";
+    ViewData["Subtitle"] = "Manage employee, supervisor, and manager accounts from the company directory.";
+    var previousPage = Model.Page - 1;
+    var nextPage = Model.Page + 1;
+}
+
+@if (TempData["AdminUserNotice"] is string userNotice)
+{
+    <p class="admin-notice admin-notice-success" role="status" data-auto-dismiss="5000">@userNotice</p>
+}
+@if (TempData["AdminUserError"] is string userError)
+{
+    <p class="admin-notice" role="alert" data-auto-dismiss="5000">@userError</p>
+}
+@if (Model.DataWarning is string dataWarning)
+{
+    <p class="admin-notice" role="alert">@dataWarning</p>
+}
+
+<section class="records-card">
+    <div class="admin-section-head">
+        <div>
+            <h2>Registered accounts</h2>
+            <p class="admin-muted">
+                Showing @Model.Rows.Count of @Model.FilteredCount matching account(s) · page @Model.Page of @Model.PageCount ·
+                @Model.TotalCount total account(s), newest first.
+            </p>
+        </div>
+        <button class="button button-primary" type="button" data-user-add>Add User</button>
+    </div>
+
+    <form class="admin-filters" asp-route="AdminUserMaintenancePage" method="get" data-user-filters>
+        <div class="field">
+            <label for="userAccountType">Account type</label>
+            <select id="userAccountType" name="accountType">
+                <option value="">All account types</option>
+                @foreach (var accountType in Model.AccountTypes)
+                {
+                    <option value="@accountType" selected="@(string.Equals(accountType, Model.AccountType, StringComparison.OrdinalIgnoreCase))">@accountType</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label for="userDepartment">Department</label>
+            <select id="userDepartment" name="department">
+                <option value="">All departments</option>
+                @foreach (var department in Model.Departments)
+                {
+                    <option value="@department" selected="@(string.Equals(department, Model.Department, StringComparison.OrdinalIgnoreCase))">@department</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label for="userStatus">Status</label>
+            <select id="userStatus" name="status">
+                <option value="">All statuses</option>
+                @foreach (var status in Model.Statuses)
+                {
+                    <option value="@status" selected="@(string.Equals(status, Model.Status, StringComparison.OrdinalIgnoreCase))">@status</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label for="userSearch">Search</label>
+            <input id="userSearch" type="search" name="q" value="@Model.Query"
+                   placeholder="Name, email, department, or position" autocomplete="off" data-user-search />
+        </div>
+        <a class="button button-secondary" asp-route="AdminUserMaintenancePage">Clear</a>
+    </form>
+
+    @if (Model.Rows.Count == 0)
+    {
+        <p class="records-empty">No accounts match this filter.</p>
+    }
+    else
+    {
+        <div class="records-table-wrap">
+            <table class="records-table admin-user-table" data-user-table>
+                <thead>
+                    <tr>
+                        <th scope="col">Employee name</th>
+                        <th scope="col">Account type</th>
+                        <th scope="col">Department</th>
+                        <th scope="col">Position</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var user in Model.Rows)
+                    {
+                        <tr data-search="@($"{user.Name} {user.Email} {user.Department} {user.Position} {user.AccountType}".ToLowerInvariant())">
+                            <td>
+                                <strong>@user.Name</strong><br />
+                                <span class="admin-muted">@user.Email</span>
+                            </td>
+                            <td><span class="admin-role-pill">@user.AccountType</span></td>
+                            <td>@(string.IsNullOrWhiteSpace(user.Department) ? "—" : user.Department)</td>
+                            <td>@(string.IsNullOrWhiteSpace(user.Position) ? "—" : user.Position)</td>
+                            <td>
+                                <span class="admin-status @(user.IsActive ? "admin-status-active" : "admin-status-inactive")">@user.Status</span>
+                            </td>
+                            <td>
+                                <button class="admin-badge" type="button" data-user-edit
+                                        data-user-id="@user.UserId"
+                                        data-first-name="@user.FirstName"
+                                        data-last-name="@user.LastName"
+                                        data-email="@user.Email"
+                                        data-department="@user.Department"
+                                        data-position="@user.Position"
+                                        data-account-type="@user.AccountType"
+                                        data-status="@user.Status">Edit</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="admin-pagination">
+            <span>Showing @((Model.Page - 1) * Model.PageSize + 1) – @((Model.Page - 1) * Model.PageSize + Model.Rows.Count) of @Model.FilteredCount</span>
+            <nav aria-label="User maintenance pagination">
+                @if (Model.Page > 1)
+                {
+                    <a asp-route="AdminUserMaintenancePage" asp-route-page="@previousPage"
+                       asp-route-accountType="@Model.AccountType" asp-route-department="@Model.Department"
+                       asp-route-status="@Model.Status" asp-route-q="@Model.Query">Previous</a>
+                }
+                else
+                {
+                    <span class="disabled">Previous</span>
+                }
+                @if (Model.Page < Model.PageCount)
+                {
+                    <a asp-route="AdminUserMaintenancePage" asp-route-page="@nextPage"
+                       asp-route-accountType="@Model.AccountType" asp-route-department="@Model.Department"
+                       asp-route-status="@Model.Status" asp-route-q="@Model.Query">Next</a>
+                }
+                else
+                {
+                    <span class="disabled">Next</span>
+                }
+            </nav>
+        </div>
+    }
+</section>
+
+<dialog class="admin-modal" id="managedUserDialog" aria-labelledby="managedUserDialogTitle">
+    <form method="post" asp-route="AdminCreateManagedUser" class="admin-modal-card">
+        <div class="admin-modal-head">
+            <h2 id="managedUserDialogTitle">Add user</h2>
+            <button class="admin-modal-close" type="button" data-modal-close aria-label="Close">×</button>
+        </div>
+        <p class="admin-muted">Create an account with a temporary password. The employee can sign in right away.</p>
+        <div class="admin-form-grid">
+            <div class="field">
+                <label for="addFirstName">First name</label>
+                <input id="addFirstName" name="FirstName" type="text" maxlength="60" required autocomplete="off"
+                       value="@Model.CreateForm.FirstName" />
+            </div>
+            <div class="field">
+                <label for="addLastName">Last name</label>
+                <input id="addLastName" name="LastName" type="text" maxlength="60" required autocomplete="off"
+                       value="@Model.CreateForm.LastName" />
+            </div>
+            <div class="field">
+                <label for="addEmail">Company email</label>
+                <input id="addEmail" name="Email" type="email" maxlength="254" required autocomplete="off"
+                       placeholder="name@madison88.com" />
+            </div>
+            <div class="field">
+                <label for="addDepartment">Department</label>
+                <select id="addDepartment" name="Department" required data-department-select data-target="addPosition">
+                    <option value="">Choose a department</option>
+                    @foreach (var department in Model.Departments)
+                    {
+                        <option value="@department">@department</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label for="addPosition">Position</label>
+                <select id="addPosition" name="Position" required data-position-select></select>
+            </div>
+            <div class="field">
+                <label for="addAccountType">Account type</label>
+                <select id="addAccountType" name="AccountType" required>
+                    <option value="">Choose an account type</option>
+                    @foreach (var accountType in Model.AccountTypes)
+                    {
+                        <option value="@accountType">@accountType</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label for="addPassword">Temporary password</label>
+                <input id="addPassword" name="TemporaryPassword" type="password" minlength="8" required
+                       autocomplete="new-password" />
+            </div>
+            <div class="field">
+                <label for="addConfirmPassword">Confirm temporary password</label>
+                <input id="addConfirmPassword" name="ConfirmTemporaryPassword" type="password" minlength="8" required
+                       autocomplete="new-password" />
+            </div>
+        </div>
+        <input type="hidden" name="Status" value="Active" />
+        <div class="admin-modal-actions">
+            <button class="button button-secondary" type="button" data-modal-close>Cancel</button>
+            <button class="button button-primary" type="submit">Create account</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog class="admin-modal" id="editUserDialog" aria-labelledby="editUserDialogTitle">
+    <form method="post" asp-route="AdminUpdateManagedUser" class="admin-modal-card" data-edit-user-form>
+        <div class="admin-modal-head">
+            <h2 id="editUserDialogTitle">Edit user</h2>
+            <button class="admin-modal-close" type="button" data-modal-close aria-label="Close">×</button>
+        </div>
+        <p class="admin-muted" data-edit-user-email></p>
+        <input type="hidden" name="UserId" data-edit-field="id" />
+        <div class="admin-form-grid">
+            <div class="field">
+                <label for="editFirstName">First name</label>
+                <input id="editFirstName" name="FirstName" type="text" maxlength="60" required data-edit-field="firstName" />
+            </div>
+            <div class="field">
+                <label for="editLastName">Last name</label>
+                <input id="editLastName" name="LastName" type="text" maxlength="60" required data-edit-field="lastName" />
+            </div>
+            <div class="field">
+                <label for="editEmail">Company email</label>
+                <input id="editEmail" name="Email" type="email" maxlength="254" required readonly data-edit-field="email" />
+            </div>
+            <div class="field">
+                <label for="editDepartment">Department</label>
+                <select id="editDepartment" name="Department" required data-department-select data-target="editPosition">
+                    @foreach (var department in Model.Departments)
+                    {
+                        <option value="@department">@department</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label for="editPosition">Position (optional)</label>
+                <select id="editPosition" name="Position" data-position-select data-selected="@Model.EditForm?.Position"></select>
+            </div>
+            <div class="field">
+                <label for="editAccountType">Account type</label>
+                <select id="editAccountType" name="AccountType" required data-edit-field="accountType">
+                    @foreach (var accountType in Model.AccountTypes)
+                    {
+                        <option value="@accountType">@accountType</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label for="editStatus">Status</label>
+                <select id="editStatus" name="Status" required data-edit-field="status">
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="editPassword">New password (optional)</label>
+                <input id="editPassword" name="TemporaryPassword" type="password" minlength="8"
+                       autocomplete="new-password" />
+            </div>
+            <div class="field">
+                <label for="editConfirmPassword">Confirm new password</label>
+                <input id="editConfirmPassword" name="ConfirmTemporaryPassword" type="password" minlength="8"
+                       autocomplete="new-password" />
+            </div>
+        </div>
+        <p class="admin-form-hint">Setting the account to Inactive blocks sign-in immediately.</p>
+        <div class="admin-modal-actions">
+            <button class="button button-secondary" type="button" data-modal-close>Cancel</button>
+            <button class="button button-primary" type="submit">Save changes</button>
+        </div>
+    </form>
+</dialog>
+
+<script type="application/json" id="departmentPositions">
+    @Html.Raw(System.Text.Json.JsonSerializer.Serialize(SupervisorValidation.Models.ValidationFormViewModel.DepartmentRoles))
+</script>
+
+@section Scripts {
+    <script src="~/js/admin-user-maintenance.js" asp-append-version="true"></script>
+}

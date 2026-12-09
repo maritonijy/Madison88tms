@@ -1,0 +1,320 @@
+@model SupervisorValidation.Models.AdminReportsViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Reports";
+    ViewData["Subtitle"] = "View every form entry and download it as a PDF or CSV file.";
+    var previousPage = Model.Page - 1;
+    var nextPage = Model.Page + 1;
+}
+
+@if (Model.DataWarning is string dataWarning)
+{
+    <p class="admin-notice" role="alert">@dataWarning</p>
+}
+@if (TempData["AdminReportWarning"] is string reportWarning)
+{
+    <p class="admin-notice admin-notice-info" role="status">@reportWarning</p>
+}
+
+<section class="records-card">
+    <div class="admin-report-summary">
+        <p>
+            <strong>@Model.FormCount</strong> form submission(s) ·
+            <strong>@Model.EmployeeCount</strong> employee account(s) ·
+            <strong>@Model.DepartmentCount</strong> department(s)
+        </p>
+        <p class="admin-muted">
+            Employee forms, supervisor validations, and manager validations are listed together, newest first.
+            <a asp-route="AdminExportEmployees">Export every employee response to Excel</a>.
+        </p>
+    </div>
+    <div class="admin-report-counts">
+        <span class="admin-badge">@Model.EmployeeFormCount employee form(s)</span>
+        <span class="admin-badge">@Model.SupervisorFormCount supervisor form(s)</span>
+        <span class="admin-badge">@Model.ManagerFormCount manager form(s)</span>
+    </div>
+</section>
+
+<section class="admin-report-catalog" aria-labelledby="formReportsHeading">
+    <div class="admin-section-head">
+        <div>
+            <h2 id="formReportsHeading">Form and directory reports</h2>
+            <p class="admin-muted">Download the operational documents used by employees, supervisors, managers, and administrators.</p>
+        </div>
+    </div>
+
+    <div class="admin-report-catalog-grid">
+        <article class="admin-audit-report-card">
+            <span class="admin-audit-report-icon is-blue" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M6 3.5h8.5L19 8v12.5H6z" /><path d="M14 3.5V8h4.5M9 12h6M9 15.5h6M9 19h4" /></svg>
+            </span>
+            <div class="admin-audit-report-body">
+                <h3>Employee Form Submissions</h3>
+                <p>Completed employee activity forms with task, time, delay, and question responses.</p>
+                <div class="admin-audit-report-actions">
+                    <a class="admin-report-pill admin-report-pill-primary" target="_self"
+                       href="@Url.RouteUrl("AdminReportsPage", new { type = "Employee", reportView = true })">View</a>
+                    <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsPdf" asp-route-type="Employee">PDF</a>
+                    <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsCsv" asp-route-type="Employee">CSV</a>
+                </div>
+            </div>
+        </article>
+
+        <article class="admin-audit-report-card">
+            <span class="admin-audit-report-icon is-green" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2" /><path d="M3.5 20c0-3.2 2.4-5.3 5.5-5.3s5.5 2.1 5.5 5.3" /><path d="m15 15 2.1 2.1 4-4.4" /></svg>
+            </span>
+            <div class="admin-audit-report-body">
+                <h3>Supervisor Validations</h3>
+                <p>Supervisor review forms, task rows, employee coverage, and validation answers.</p>
+                <div class="admin-audit-report-actions">
+                    <a class="admin-report-pill admin-report-pill-primary" target="_self"
+                       href="@Url.RouteUrl("AdminReportsPage", new { type = "Supervisor", reportView = true })">View</a>
+                    <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsPdf" asp-route-type="Supervisor">PDF</a>
+                    <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsCsv" asp-route-type="Supervisor">CSV</a>
+                </div>
+            </div>
+        </article>
+
+        <article class="admin-audit-report-card">
+            <span class="admin-audit-report-icon is-amber" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2" /><path d="M3.5 20c0-3.2 2.4-5.3 5.5-5.3s5.5 2.1 5.5 5.3" /><path d="M16 6.5h5M18.5 4v5" /></svg>
+            </span>
+            <div class="admin-audit-report-body">
+                <h3>Manager Validations</h3>
+                <p>Manager-level validation forms and the employee groups covered by each review.</p>
+                <div class="admin-audit-report-actions">
+                    <a class="admin-report-pill admin-report-pill-primary" target="_self"
+                       href="@Url.RouteUrl("AdminReportsPage", new { type = "Manager", reportView = true })">View</a>
+                    <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsPdf" asp-route-type="Manager">PDF</a>
+                    <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsCsv" asp-route-type="Manager">CSV</a>
+                </div>
+            </div>
+        </article>
+
+        <article class="admin-audit-report-card">
+            <span class="admin-audit-report-icon is-purple" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="8.5" cy="8" r="3" /><path d="M3.5 20c0-3.2 2.2-5.2 5-5.2s5 2 5 5.2" /><circle cx="17.5" cy="8.5" r="2.5" /><path d="M15.5 14.8c2.8.1 4.7 2 5 5.2" /></svg>
+            </span>
+            <div class="admin-audit-report-body">
+                <h3>Employee Directory</h3>
+                <p>Employee accounts, department, position, submission count, and sign-in activity.</p>
+                <div class="admin-audit-report-actions">
+                    <a class="admin-report-pill admin-report-pill-primary" target="_self" href="@Url.RouteUrl("AdminEmployeesPage", new { directoryView = true })">View</a>
+                    <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminEmployeeDirectoryPdf">PDF</a>
+                    <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminEmployeeDirectoryCsv">CSV</a>
+                </div>
+            </div>
+        </article>
+
+        <article class="admin-audit-report-card">
+            <span class="admin-audit-report-icon is-teal" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M5 3.5h9l5 5v12H5z" /><path d="M14 3.5v5h5M8.5 13h7M8.5 16.5h7M8.5 9.5h2" /></svg>
+            </span>
+            <div class="admin-audit-report-body">
+                <h3>Complete Form Register</h3>
+                <p>One export-ready index of every employee, supervisor, and manager form entry.</p>
+                <div class="admin-audit-report-actions">
+                    <a class="admin-report-pill admin-report-pill-primary" target="_self"
+                       href="@Url.RouteUrl("AdminReportsPage", new { reportView = true })">View</a>
+                    <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsPdf">PDF</a>
+                    <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsCsv">CSV</a>
+                </div>
+            </div>
+        </article>
+    </div>
+</section>
+
+<section class="admin-report-catalog" aria-labelledby="activityReportsHeading">
+    <div class="admin-section-head">
+        <div>
+            <h2 id="activityReportsHeading">System activity reports</h2>
+            <p class="admin-muted">Review access, account, export, and download activity from the read-only audit trail.</p>
+        </div>
+    </div>
+
+    <div class="admin-report-catalog-grid">
+        <article class="admin-audit-report-card">
+            <span class="admin-audit-report-icon is-blue" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M6 3.5h8.5L19 8v12.5H6z" /><path d="M14 3.5V8h4.5M9 12.5h6M9 16h4" /></svg>
+            </span>
+            <div class="admin-audit-report-body">
+                <h3>Full Audit Log</h3>
+                <p>Every recorded action from all user roles with details and result.</p>
+                <div class="admin-audit-report-actions">
+                    <a class="admin-report-pill admin-report-pill-primary" target="_self" asp-route="AdminAuditPage" asp-route-auditView="true">View</a>
+                    <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminAuditPdf">PDF</a>
+                    <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminAuditCsv">CSV</a>
+                </div>
+            </div>
+        </article>
+
+        <article class="admin-audit-report-card">
+            <span class="admin-audit-report-icon is-green" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6" /><path d="M5 20c0-3.6 3-6 7-6s7 2.4 7 6" /><path d="M16.5 10.5 18.5 12.5 21.5 9.5" /></svg>
+            </span>
+            <div class="admin-audit-report-body">
+                <h3>Sign-in &amp; Sign-out</h3>
+                <p>Authentication activity with user, role, IP address, and result.</p>
+                <div class="admin-audit-report-actions">
+                    <a class="admin-report-pill admin-report-pill-primary" target="_self" asp-route="AdminAuditPage" asp-route-category="Authentication" asp-route-auditView="true">View</a>
+                    <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminAuditPdf" asp-route-category="Authentication">PDF</a>
+                    <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminAuditCsv" asp-route-category="Authentication">CSV</a>
+                </div>
+            </div>
+        </article>
+
+        <article class="admin-audit-report-card">
+            <span class="admin-audit-report-icon is-amber" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14.5" rx="2.5" /><circle cx="9.5" cy="11" r="2.1" /><path d="M6.6 16.2c.5-1.7 1.6-2.7 2.9-2.7s2.4 1 2.9 2.7M14.5 10.2h3M14.5 13.2h3" /></svg>
+            </span>
+            <div class="admin-audit-report-body">
+                <h3>Account Changes</h3>
+                <p>Account creation, edits, and active or inactive status changes.</p>
+                <div class="admin-audit-report-actions">
+                    <a class="admin-report-pill admin-report-pill-primary" target="_self" asp-route="AdminAuditPage" asp-route-category="Users" asp-route-auditView="true">View</a>
+                    <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminAuditPdf" asp-route-category="Users">PDF</a>
+                    <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminAuditCsv" asp-route-category="Users">CSV</a>
+                </div>
+            </div>
+        </article>
+
+        <article class="admin-audit-report-card">
+            <span class="admin-audit-report-icon is-teal" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M12 3.5v12" /><path d="M7.5 11 12 15.5 16.5 11" /><path d="M4.5 19.5h15" /></svg>
+            </span>
+            <div class="admin-audit-report-body">
+                <h3>PDF &amp; CSV Downloads</h3>
+                <p>Report and form downloads recorded with user and format.</p>
+                <div class="admin-audit-report-actions">
+                    <a class="admin-report-pill admin-report-pill-primary" target="_self" asp-route="AdminAuditPage" asp-route-category="Downloads" asp-route-auditView="true">View</a>
+                    <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminAuditPdf" asp-route-category="Downloads">PDF</a>
+                    <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminAuditCsv" asp-route-category="Downloads">CSV</a>
+                </div>
+            </div>
+        </article>
+    </div>
+</section>
+
+<section class="records-card">
+    <div class="admin-section-head">
+        <div>
+            <h2>Form entries</h2>
+            <p class="admin-muted">
+                Showing @Model.Entries.Count of @Model.Total matching entr(y/ies) · page @Model.Page of @Model.PageCount.
+            </p>
+        </div>
+    </div>
+
+    <form class="admin-filters" asp-route="AdminReportsPage" method="get" data-report-filters>
+        <div class="field">
+            <label for="reportType">Form type</label>
+            <select id="reportType" name="type">
+                <option value="">All form types</option>
+                @foreach (var type in Model.Types)
+                {
+                    <option value="@type" selected="@(string.Equals(type, Model.Type, StringComparison.OrdinalIgnoreCase))">@type</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label for="reportDepartment">Department</label>
+            <select id="reportDepartment" name="department">
+                <option value="">All departments</option>
+                @foreach (var department in Model.Departments)
+                {
+                    <option value="@department" selected="@(string.Equals(department, Model.Department, StringComparison.OrdinalIgnoreCase))">@department</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label for="reportStudyMonth">Study date month</label>
+            <input id="reportStudyMonth" type="month" name="studyMonth" value="@Model.StudyMonth" />
+        </div>
+        <div class="field">
+            <label for="reportSearch">Search</label>
+            <input id="reportSearch" type="search" name="q" value="@Model.Query"
+                   placeholder="Name, email, position, or form type" autocomplete="off" data-report-search />
+        </div>
+        <a class="button button-secondary" asp-route="AdminReportsPage">Clear</a>
+    </form>
+
+    @if (Model.Entries.Count == 0)
+    {
+        <p class="records-empty">No form entries match this filter.</p>
+    }
+    else
+    {
+        <div class="records-table-wrap">
+            <table class="records-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Form</th>
+                        <th scope="col">Submitted by</th>
+                        <th scope="col">Department</th>
+                        <th scope="col">Position</th>
+                        <th scope="col">Study date</th>
+                        <th scope="col">Saved</th>
+                        <th scope="col">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var entry in Model.Entries)
+                    {
+                        <tr>
+                            <td>
+                                <strong>@entry.Label</strong><br />
+                                <span class="admin-muted">@(string.IsNullOrWhiteSpace(entry.Email) ? "—" : entry.Email)</span>
+                            </td>
+                            <td>@(string.IsNullOrWhiteSpace(entry.Name) ? "—" : entry.Name)</td>
+                            <td>@(string.IsNullOrWhiteSpace(entry.Department) ? "—" : entry.Department)</td>
+                            <td>@(string.IsNullOrWhiteSpace(entry.Position) ? "—" : entry.Position)</td>
+                            <td>@(entry.StudyDate?.ToString("yyyy-MM-dd") ?? "—")</td>
+                            <td>@entry.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                            <td>
+                                <div class="admin-row-actions">
+                                    <a class="admin-badge" asp-route="AdminReportEntryPage"
+                                       asp-route-type="@entry.Type" asp-route-id="@entry.Id">View</a>
+                                    <a class="admin-badge" asp-route="AdminReportEntryPdf"
+                                       asp-route-type="@entry.Type" asp-route-id="@entry.Id">PDF</a>
+                                    <a class="admin-badge" asp-route="AdminReportEntryCsv"
+                                       asp-route-type="@entry.Type" asp-route-id="@entry.Id">CSV</a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="admin-pagination">
+            <span>Showing @((Model.Page - 1) * Model.PageSize + 1) – @((Model.Page - 1) * Model.PageSize + Model.Entries.Count) of @Model.Total</span>
+            <nav aria-label="Reports pagination">
+                @if (Model.Page > 1)
+                {
+                    <a asp-route="AdminReportsPage" asp-route-page="@previousPage"
+                       asp-route-type="@Model.Type" asp-route-q="@Model.Query"
+                       asp-route-department="@Model.Department" asp-route-studyMonth="@Model.StudyMonth">Previous</a>
+                }
+                else
+                {
+                    <span class="disabled">Previous</span>
+                }
+                @if (Model.Page < Model.PageCount)
+                {
+                    <a asp-route="AdminReportsPage" asp-route-page="@nextPage"
+                       asp-route-type="@Model.Type" asp-route-q="@Model.Query"
+                       asp-route-department="@Model.Department" asp-route-studyMonth="@Model.StudyMonth">Next</a>
+                }
+                else
+                {
+                    <span class="disabled">Next</span>
+                }
+            </nav>
+        </div>
+    }
+</section>
+
+@section Scripts {
+    <script src="~/js/admin-reports.js" asp-append-version="true"></script>
+}

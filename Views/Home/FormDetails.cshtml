@@ -48,6 +48,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/png" href="~/images/tms_favicon.png" asp-append-version="true" />
     <title>@Model.Title | Madison88</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/role-theme.css" asp-append-version="true" />
@@ -182,7 +183,7 @@
                                 @foreach (var row in supervisorRows)
                                 {
                                     <tr>
-                                        <td>@Display(row.Task == "Other task" ? row.OtherTask : row.Task)</td><td>@row.TaskPercentage.ToString("0.##")%</td><td>@Display(row.Frequency)</td>
+                                        <td>@Display(row.Task == "Other task" && !string.IsNullOrWhiteSpace(row.OtherTask) ? row.OtherTask : row.Task)</td><td>@row.TaskPercentage.ToString("0.##")%</td><td>@Display(row.Frequency)</td>
                                         <td>@row.VolumePerDay</td><td>@row.AverageMinutes</td>
                                         <td>@(row.StartTime?.ToString("hh:mm tt", CultureInfo.InvariantCulture) ?? "—")</td>
                                         <td>@(row.EndTime?.ToString("hh:mm tt", CultureInfo.InvariantCulture) ?? "—")</td>
@@ -228,6 +229,7 @@
     <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
     <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
     <script src="~/js/button-feedback.js" asp-append-version="true"></script>
+<script src="~/js/auto-dismiss.js" asp-append-version="true"></script>
 </body>
 
 </html>

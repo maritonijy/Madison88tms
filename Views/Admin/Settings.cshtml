@@ -1,0 +1,143 @@
+@model SupervisorValidation.Models.AdminSettingsViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Settings";
+    ViewData["Subtitle"] = "Review and update shared system rules, form choices, and account access behavior.";
+}
+
+<div class="admin-page admin-settings-page">
+    @if (TempData["AdminSettingsNotice"] is string notice)
+    {
+        <p class="admin-notice admin-notice-success" role="status">@notice</p>
+    }
+    @if (TempData["AdminSettingsError"] is string error)
+    {
+        <p class="admin-notice" role="alert">@error</p>
+    }
+    @if (!string.IsNullOrWhiteSpace(Model.StorageWarning))
+    {
+        <p class="admin-notice admin-notice-info" role="status">@Model.StorageWarning</p>
+    }
+
+    <section class="records-card admin-settings-card admin-settings-intro">
+        <div>
+            <p class="eyebrow">ADMINISTRATION</p>
+            <h2>System settings</h2>
+            <p class="admin-muted">Each section is protected independently. Select Edit Settings inside a box before making changes.</p>
+        </div>
+    </section>
+
+    <form asp-route="AdminSaveSettingsSection" method="post" class="admin-settings-section-form">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="Section" value="general" />
+        <section class="records-card admin-settings-card" aria-labelledby="general-settings-heading">
+            <div class="admin-section-heading">
+                <div><p class="eyebrow">SYSTEM PROFILE</p><h2 id="general-settings-heading">General Settings</h2></div>
+            </div>
+            <p class="admin-muted">These values are used for administrator pages, timestamps, and exported records.</p>
+            <div class="admin-form-grid">
+                <div class="field"><label for="CompanyName">Company name</label><input id="CompanyName" name="CompanyName" class="admin-form-control" value="@Model.CompanyName" required disabled /></div>
+                <div class="field admin-settings-wide-field"><label for="AcceptedEmailDomainsText">Accepted email domains</label><textarea id="AcceptedEmailDomainsText" name="AcceptedEmailDomainsText" class="admin-settings-textarea" rows="3" required disabled>@Model.AcceptedEmailDomainsText</textarea><span class="admin-form-hint">Enter one accepted domain or email pattern per line. Examples: <code>@@madison88.com</code> and <code>.madison88@@outlook.com</code>.</span></div>
+                <div class="field"><label for="TimeZone">Time zone</label><input id="TimeZone" name="TimeZone" class="admin-form-control" value="@Model.TimeZone" required disabled /></div>
+                <div class="field"><label for="DateTimeFormat">Date and time format</label><input id="DateTimeFormat" name="DateTimeFormat" class="admin-form-control" value="@Model.DateTimeFormat" required disabled /></div>
+                <div class="field"><label for="DefaultPageSize">Default records per page</label><input id="DefaultPageSize" name="DefaultPageSize" type="number" min="1" max="100" class="admin-form-control" value="@Model.DefaultPageSize" required disabled /></div>
+                <div class="field"><label for="SessionTimeoutMinutes">Session timeout (minutes)</label><input id="SessionTimeoutMinutes" name="SessionTimeoutMinutes" type="number" min="5" max="1440" class="admin-form-control" value="@Model.SessionTimeoutMinutes" required disabled /></div>
+            </div>
+            <div class="admin-settings-section-actions">
+                <button class="button button-secondary settings-edit-button" type="button">Edit Settings</button>
+                <button class="button button-secondary settings-cancel-button" type="button" hidden>Cancel</button>
+                <button class="button button-primary settings-save-button" type="submit" hidden>Save Settings</button>
+            </div>
+        </section>
+    </form>
+
+    <form asp-route="AdminSaveSettingsSection" method="post" class="admin-settings-section-form">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="Section" value="access" />
+        <section class="records-card admin-settings-card" aria-labelledby="access-settings-heading">
+            <div class="admin-section-heading"><div><p class="eyebrow">ACCOUNT SAFETY</p><h2 id="access-settings-heading">Account and Access Rule</h2></div></div>
+            <p class="admin-muted">These rules control how account access should behave when account status management is used.</p>
+            <div class="admin-settings-checks">
+                <label class="admin-settings-check"><input type="checkbox" name="RevokeInactiveAccess" value="true" @(Model.RevokeInactiveAccess ? "checked" : "") disabled /><span><strong>Revoke inactive account access</strong><small>Inactive employees should lose sign-in access while their forms, reports, and audit history remain preserved.</small></span></label>
+                <label class="admin-settings-check"><input type="checkbox" name="RequireTemporaryPasswordChange" value="true" @(Model.RequireTemporaryPasswordChange ? "checked" : "") disabled /><span><strong>Require temporary password change</strong><small>Users created in User Maintenance must change the temporary password after first sign-in.</small></span></label>
+            </div>
+            <div class="admin-settings-section-actions">
+                <button class="button button-secondary settings-edit-button" type="button">Edit Settings</button>
+                <button class="button button-secondary settings-cancel-button" type="button" hidden>Cancel</button>
+                <button class="button button-primary settings-save-button" type="submit" hidden>Save Settings</button>
+            </div>
+        </section>
+    </form>
+
+    <form asp-route="AdminSaveSettingsSection" method="post" class="admin-settings-section-form">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="Section" value="departments" />
+        <section class="records-card admin-settings-card" aria-labelledby="organization-settings-heading">
+            <div class="admin-section-heading"><div><p class="eyebrow">MASTER DATA</p><h2 id="organization-settings-heading">Department and Positions</h2></div></div>
+            <p class="admin-muted">One department per line. Separate positions with a pipe character. These values feed User Maintenance and supervisor/manager form dropdowns.</p>
+            <textarea name="DepartmentPositionsText" class="admin-settings-textarea" rows="9" required disabled>@Model.DepartmentPositionsText</textarea>
+            <p class="admin-form-hint">Example: <code>Accounting | Accounting Associate | Senior Accounting Supervisor</code></p>
+            <div class="admin-settings-section-actions">
+                <button class="button button-secondary settings-edit-button" type="button">Edit Settings</button>
+                <button class="button button-secondary settings-cancel-button" type="button" hidden>Cancel</button>
+                <button class="button button-primary settings-save-button" type="submit" hidden>Save Settings</button>
+            </div>
+        </section>
+    </form>
+
+    <section class="admin-settings-option-grid" aria-label="Live form configuration">
+        <form asp-route="AdminSaveSettingsSection" method="post" class="admin-settings-section-form">
+            @Html.AntiForgeryToken()<input type="hidden" name="Section" value="frequencies" />
+            <section class="records-card admin-settings-card" aria-labelledby="frequencies-heading">
+                <div class="admin-section-heading"><div><p class="eyebrow">FORM CONFIGURATION</p><h2 id="frequencies-heading">Task Frequencies</h2></div></div>
+                <p class="admin-muted">These options appear in the form frequency dropdown.</p>
+                <textarea name="FrequenciesText" class="admin-settings-textarea" rows="8" required disabled>@Model.FrequenciesText</textarea>
+                <div class="admin-settings-section-actions"><button class="button button-secondary settings-edit-button" type="button">Edit Settings</button><button class="button button-secondary settings-cancel-button" type="button" hidden>Cancel</button><button class="button button-primary settings-save-button" type="submit" hidden>Save Settings</button></div>
+            </section>
+        </form>
+        <form asp-route="AdminSaveSettingsSection" method="post" class="admin-settings-section-form">
+            @Html.AntiForgeryToken()<input type="hidden" name="Section" value="work-modes" />
+            <section class="records-card admin-settings-card" aria-labelledby="work-modes-heading">
+                <div class="admin-section-heading"><div><p class="eyebrow">FORM CONFIGURATION</p><h2 id="work-modes-heading">Work Modes</h2></div></div>
+                <p class="admin-muted">Examples: Manual, System-assisted, Both.</p>
+                <textarea name="WorkModesText" class="admin-settings-textarea" rows="6" required disabled>@Model.WorkModesText</textarea>
+                <div class="admin-settings-section-actions"><button class="button button-secondary settings-edit-button" type="button">Edit Settings</button><button class="button button-secondary settings-cancel-button" type="button" hidden>Cancel</button><button class="button button-primary settings-save-button" type="submit" hidden>Save Settings</button></div>
+            </section>
+        </form>
+    </section>
+</div>
+
+@section Scripts {
+    <script>
+        (() => {
+            document.querySelectorAll(".admin-settings-section-form").forEach(form => {
+                const fields = [...form.querySelectorAll("input:not([type='hidden']), textarea")];
+                const editButton = form.querySelector(".settings-edit-button");
+                const cancelButton = form.querySelector(".settings-cancel-button");
+                const saveButton = form.querySelector(".settings-save-button");
+
+                function showButton(button, visible) {
+                    button.hidden = !visible;
+                    button.style.display = visible ? "" : "none";
+                }
+
+                function setEditing(editing) {
+                    form.classList.toggle("is-editing", editing);
+                    fields.forEach(field => {
+                        field.disabled = !editing;
+                    });
+                    showButton(editButton, !editing);
+                    showButton(cancelButton, editing);
+                    showButton(saveButton, editing);
+                }
+
+                editButton.addEventListener("click", () => setEditing(true));
+                cancelButton.addEventListener("click", () => {
+                    form.reset();
+                    setEditing(false);
+                });
+                setEditing(false);
+            });
+        })();
+    </script>
+}

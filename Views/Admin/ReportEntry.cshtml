@@ -1,0 +1,200 @@
+@model SupervisorValidation.Models.AdminReportEntryDetailViewModel
+@using System.Globalization
+@{
+    Layout = "_AdminLayout";
+    var entry = Model.Entry;
+    ViewData["Title"] = $"{entry.Type} form details";
+    ViewData["Subtitle"] = "Read-only view of one saved form entry.";
+    string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
+    string TimeDisplay(TimeOnly? value) => value?.ToString("h:mm tt", CultureInfo.InvariantCulture) ?? "—";
+    var employeeForm = Model.EmployeeForm;
+    var validationForm = Model.SupervisorForm;
+}
+
+<header class="records-header admin-entry-head">
+    <div>
+        <p class="eyebrow">@entry.Label.ToUpperInvariant()</p>
+        <h1>@(string.IsNullOrWhiteSpace(entry.Name) ? entry.Email : entry.Name)</h1>
+        <p>Saved @entry.CreatedAt.ToLocalTime().ToString("MMM d, yyyy, hh:mm tt", CultureInfo.InvariantCulture)</p>
+    </div>
+    <div class="records-header-actions">
+        <nav class="records-nav" aria-label="Entry downloads">
+            <a class="button button-secondary" asp-route="AdminReportsPage">Back to reports</a>
+            <a class="button button-primary" asp-route="AdminReportEntryPdf"
+               asp-route-type="@entry.Type" asp-route-id="@entry.Id">PDF Download</a>
+            <a class="button button-secondary" asp-route="AdminReportEntryCsv"
+               asp-route-type="@entry.Type" asp-route-id="@entry.Id">CSV Download</a>
+        </nav>
+    </div>
+</header>
+
+<section class="records-card">
+    <h2>Form information</h2>
+    <div class="admin-entry-grid">
+        <div><span class="admin-muted">Form type</span><strong>@entry.Label</strong></div>
+        <div><span class="admin-muted">Registered account</span><strong>@Display(entry.Email)</strong></div>
+        <div><span class="admin-muted">Submitted by</span><strong>@Display(entry.Name)</strong></div>
+        <div><span class="admin-muted">Department / team</span><strong>@Display(entry.Department)</strong></div>
+        <div><span class="admin-muted">Position / role</span><strong>@Display(entry.Position)</strong></div>
+        <div><span class="admin-muted">Study date</span><strong>@(entry.StudyDate?.ToString("yyyy-MM-dd") ?? "—")</strong></div>
+    </div>
+</section>
+
+@if (employeeForm is not null)
+{
+    <section class="records-card">
+        <h2>Employee details</h2>
+        <div class="admin-entry-grid">
+            <div><span class="admin-muted">Employee name</span><strong>@Display(employeeForm.Fields.EmployeeName)</strong></div>
+            <div><span class="admin-muted">Department / team</span><strong>@Display(employeeForm.Fields.DepartmentTeam)</strong></div>
+            <div><span class="admin-muted">Position / role</span><strong>@Display(employeeForm.Fields.PositionRole)</strong></div>
+            <div><span class="admin-muted">Immediate supervisor</span><strong>@Display(employeeForm.Fields.ImmediateSupervisor)</strong></div>
+            <div><span class="admin-muted">Study date</span><strong>@Display(employeeForm.Fields.StudyDate)</strong></div>
+            <div><span class="admin-muted">Total working hours</span><strong>@Display(employeeForm.Fields.TotalWorkingHours)</strong></div>
+        </div>
+    </section>
+
+    <section class="records-card">
+        <h2>Activity log (@employeeForm.Activities.Count row(s))</h2>
+        @if (employeeForm.Activities.Count == 0)
+        {
+            <p class="records-empty">No activity rows were recorded.</p>
+        }
+        else
+        {
+            <div class="records-table-wrap">
+                <table class="records-table admin-entry-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">#</th>
+                            <th scope="col">Task</th>
+                            <th scope="col">Time</th>
+                            <th scope="col">Frequency / volume</th>
+                            <th scope="col">Duration</th>
+                            <th scope="col">Waiting</th>
+                            <th scope="col">Delay cause</th>
+                            <th scope="col">Active</th>
+                            <th scope="col">System used</th>
+                            <th scope="col">Work mode</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var index = 0; index < employeeForm.Activities.Count; index++)
+                        {
+                            var activity = employeeForm.Activities[index];
+                            <tr>
+                                <td>@(index + 1)</td>
+                                <td>@Display(activity.Task == "Other task" ? activity.OtherTask : activity.Task)</td>
+                                <td>@Display(activity.StartTime) – @Display(activity.EndTime)</td>
+                                <td>@Display(activity.Frequency) / @Display(activity.Volume)</td>
+                                <td>@Display(activity.DurationHours)</td>
+                                <td>@Display(activity.WaitingHours)</td>
+                                <td>@Display(activity.DelayCause)@(string.IsNullOrWhiteSpace(activity.OtherDelayCause) ? string.Empty : $": {activity.OtherDelayCause}")</td>
+                                <td>@Display(activity.ActiveHours)</td>
+                                <td>@Display(activity.SystemUsed)</td>
+                                <td>@Display(activity.WorkMode)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section class="records-card">
+        <h2>End-of-day answers</h2>
+        <ol class="admin-answer-list">
+            @for (var index = 0; index < EmployeeFormDataViewModel.Questions.Length; index++)
+            {
+                <li>
+                    <p>@EmployeeFormDataViewModel.Questions[index]</p>
+                    <strong>@Display(index < employeeForm.Answers.Count ? employeeForm.Answers[index] : null)</strong>
+                </li>
+            }
+        </ol>
+    </section>
+}
+else if (validationForm is not null)
+{
+    <section class="records-card">
+        <h2>Validation details</h2>
+        <div class="admin-entry-grid">
+            <div><span class="admin-muted">Submitted by</span><strong>@Display(validationForm.SupervisorName)</strong></div>
+            <div><span class="admin-muted">Department / team</span><strong>@Display(validationForm.Department)</strong></div>
+            <div><span class="admin-muted">Position / role</span><strong>@Display(validationForm.Position)</strong></div>
+            <div><span class="admin-muted">Headcount</span><strong>@validationForm.Headcount.ToString("0.##", CultureInfo.InvariantCulture)</strong></div>
+            <div><span class="admin-muted">Employees covered</span><strong>@validationForm.EmployeeCount</strong></div>
+            <div><span class="admin-muted">Study date</span><strong>@(validationForm.StudyDate?.ToString("yyyy-MM-dd") ?? "—")</strong></div>
+        </div>
+    </section>
+
+    <section class="records-card">
+        <h2>Task rows (@validationForm.Rows.Count row(s))</h2>
+        @if (validationForm.Rows.Count == 0)
+        {
+            <p class="records-empty">No task rows were recorded.</p>
+        }
+        else
+        {
+            <div class="records-table-wrap">
+                <table class="records-table admin-entry-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">#</th>
+                            <th scope="col">Task</th>
+                            <th scope="col">Task %</th>
+                            <th scope="col">Frequency</th>
+                            <th scope="col">Volume / day</th>
+                            <th scope="col">Average minutes</th>
+                            <th scope="col">Time</th>
+                            <th scope="col">Team %</th>
+                            <th scope="col">Log match</th>
+                            <th scope="col">Waiting cause</th>
+                            <th scope="col">Rework %</th>
+                            <th scope="col">Work mode / basis</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var index = 0; index < validationForm.Rows.Count; index++)
+                        {
+                            var row = validationForm.Rows[index];
+                            <tr>
+                                <td>@(index + 1)</td>
+                                <td>@Display(row.Task == "Other task" && !string.IsNullOrWhiteSpace(row.OtherTask) ? row.OtherTask : row.Task)</td>
+                                <td>@row.TaskPercentage.ToString("0.#", CultureInfo.InvariantCulture)%</td>
+                                <td>@Display(row.Frequency)</td>
+                                <td>@row.VolumePerDay</td>
+                                <td>@row.AverageMinutes</td>
+                                <td>@TimeDisplay(row.StartTime) – @TimeDisplay(row.EndTime)</td>
+                                <td>@row.TeamPercentage.ToString("0.#", CultureInfo.InvariantCulture)%</td>
+                                <td>@Display(row.LogMatch)</td>
+                                <td>@Display(row.WaitingCause)@(string.IsNullOrWhiteSpace(row.OtherCause) ? string.Empty : $": {row.OtherCause}")</td>
+                                <td>@row.ReworkPercentage.ToString("0.#", CultureInfo.InvariantCulture)%</td>
+                                <td>@Display(row.WorkMode) / @Display(row.Basis)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section class="records-card">
+        <h2>Validation answers</h2>
+        <ol class="admin-answer-list">
+            @for (var index = 0; index < ValidationFormViewModel.Questions.Length; index++)
+            {
+                <li>
+                    <p>@ValidationFormViewModel.Questions[index]</p>
+                    <strong>@Display(index < validationForm.Answers.Count ? validationForm.Answers[index].Response : null)</strong>
+                </li>
+            }
+        </ol>
+    </section>
+}
+else
+{
+    <section class="records-card">
+        <p class="records-empty">The saved form data for this entry could not be read.</p>
+    </section>
+}

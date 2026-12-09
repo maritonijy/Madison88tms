@@ -3,8 +3,9 @@
 }
 <nav class="admin-nav" aria-label="Administrator sections">
     <a asp-route="AdminDashboardPage" aria-current="@(currentAction == "Dashboard" ? "page" : null)">Dashboard</a>
-    <a asp-route="AdminEmployeesPage" aria-current="@(currentAction == "Employees" ? "page" : null)">Employees</a>
-    <a asp-route="AdminDepartmentsPage" aria-current="@(currentAction == "Departments" ? "page" : null)">Department Reports</a>
-    <a asp-route="AdminAuditPage" aria-current="@(currentAction == "Audit" ? "page" : null)">Audit Log</a>
+    <a asp-route="AdminUserMaintenancePage" aria-current="@(currentAction == "UserMaintenance" ? "page" : null)">User Maintenance</a>
+    <a asp-route="AdminReportsPage" aria-current="@(currentAction == "Reports" ? "page" : null)">Reports</a>
+    <a asp-route="AdminAuditPage" aria-current="@(currentAction == "Audit" ? "page" : null)">Audit Logs</a>
+    <a asp-route="AdminSettingsPage" aria-current="@(currentAction == "Settings" ? "page" : null)">Settings</a>
 </nav>
 <script src="~/js/admin-theme.js" asp-append-version="true"></script>

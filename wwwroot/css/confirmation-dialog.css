@@ -1,0 +1,141 @@
+/* Shared confirmation dialog, used by wwwroot/js/confirmation-dialog.js on every page. */
+
+.confirmation-dialog {
+    width: min(680px, calc(100% - 32px));
+    max-width: none;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 16px;
+    background: var(--role-surface, var(--surface, #fbfcfc));
+    color: var(--ink, #33454f);
+    box-shadow: 0 26px 70px rgba(24, 45, 60, .18);
+}
+
+.confirmation-dialog::backdrop {
+    background: rgba(28, 42, 53, .28);
+    backdrop-filter: blur(4px);
+}
+
+.confirmation-dialog-content {
+    padding: 42px 46px 38px;
+}
+
+.confirmation-dialog-title {
+    margin: 0;
+    color: var(--navy, #2d556e);
+    font: 700 30px/1.15 Georgia, "Times New Roman", serif;
+    letter-spacing: -.02em;
+}
+
+.confirmation-dialog-message {
+    margin: 12px 0 0;
+    color: var(--muted, #5c6e7a);
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.confirmation-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 34px;
+}
+
+.confirmation-dialog-cancel,
+.confirmation-dialog-confirm {
+    min-width: 132px;
+    min-height: 52px;
+    padding: 12px 30px;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: .01em;
+}
+
+.confirmation-dialog-cancel {
+    border: 1px solid var(--role-control-border, #cbd7df);
+    background: var(--role-control, #fbfcfc);
+    color: var(--navy, #2d556e);
+}
+
+.confirmation-dialog-cancel:hover {
+    background: var(--role-step-hover, #e7eff3);
+}
+
+.confirmation-dialog-confirm {
+    border: 1px solid var(--role-action, #33637c);
+    background: var(--role-action, #33637c);
+    color: var(--role-on-action, #fbfcfc);
+}
+
+.confirmation-dialog-confirm:hover {
+    border-color: var(--role-action-hover, #2a5367);
+    background: var(--role-action-hover, #2a5367);
+}
+
+html[data-theme="dark"] .confirmation-dialog {
+    border: 0;
+    background: var(--role-surface, #202d36);
+    box-shadow: 0 26px 70px rgba(0, 0, 0, .45);
+}
+
+html[data-theme="dark"] .confirmation-dialog-cancel {
+    border-color: var(--role-control-border, #4c5c66);
+    background: var(--role-control-muted, #222f38);
+    color: var(--ink, #d6dde2);
+}
+
+html[data-theme="dark"] .confirmation-dialog-cancel:hover {
+    background: var(--role-step-hover, #2b3d47);
+}
+
+@media (prefers-color-scheme: dark) {
+    html:not([data-theme]) .confirmation-dialog {
+        border: 0;
+        background: #202d36;
+        color: #d6dde2;
+        box-shadow: 0 26px 70px rgba(0, 0, 0, .45);
+    }
+
+    html:not([data-theme]) .confirmation-dialog-cancel {
+        border-color: #4c5c66;
+        background: #222f38;
+        color: #d6dde2;
+    }
+
+    html:not([data-theme]) .confirmation-dialog-cancel:hover {
+        background: #2b3d47;
+    }
+}
+
+@media (max-width: 560px) {
+    .confirmation-dialog {
+        width: calc(100% - 24px);
+    }
+
+    .confirmation-dialog-content {
+        padding: 28px 22px 24px;
+    }
+
+    .confirmation-dialog-title {
+        font-size: 24px;
+    }
+
+    .confirmation-dialog-message {
+        margin-top: 10px;
+        font-size: 13px;
+    }
+
+    .confirmation-dialog-actions {
+        margin-top: 24px;
+    }
+
+    .confirmation-dialog-cancel,
+    .confirmation-dialog-confirm {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 12px 18px;
+    }
+}

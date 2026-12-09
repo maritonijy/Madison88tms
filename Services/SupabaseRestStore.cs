@@ -7,9 +7,9 @@ using SupervisorValidation.Models;
 namespace SupervisorValidation.Services;
 
 /// <summary>
-/// Thin PostgREST helper used by the administrator tables when no PostgreSQL connection
-/// string is configured. Requests carry the service role key so server-side code can read
-/// and write these tables regardless of row level security.
+/// Thin PostgREST helper used by the administrator tables as the configured Supabase
+/// project's system of record. Requests carry the service role key so server-side code
+/// can read and write these tables regardless of row level security.
 /// </summary>
 public sealed class SupabaseRestStore(IHttpClientFactory httpFactory, IOptions<SupabaseOptions> options)
 {
@@ -43,7 +43,8 @@ public sealed class SupabaseRestStore(IHttpClientFactory httpFactory, IOptions<S
     {
         var request = new HttpRequestMessage(method, new Uri(new Uri(_settings.Url), $"/rest/v1/{tableAndQuery}"));
         request.Headers.Add("apikey", _settings.ServiceRoleKey);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _settings.ServiceRoleKey);
+        if (!_settings.ServiceRoleKey.StartsWith("sb_", StringComparison.OrdinalIgnoreCase))
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _settings.ServiceRoleKey);
         if (payload is not null) request.Content = JsonContent.Create(payload);
         if (!string.IsNullOrWhiteSpace(prefer)) request.Headers.TryAddWithoutValidation("Prefer", prefer);
 

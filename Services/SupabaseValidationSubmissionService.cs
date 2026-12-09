@@ -252,7 +252,8 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
     {
         var request = new HttpRequestMessage(method, uri);
         request.Headers.Add("apikey", _settings.ServiceRoleKey);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _settings.ServiceRoleKey);
+        if (!_settings.ServiceRoleKey.StartsWith("sb_", StringComparison.OrdinalIgnoreCase))
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _settings.ServiceRoleKey);
         if (rangeStart.HasValue && rangeEnd.HasValue)
         {
             // PostgREST uses the non-byte "items" range unit. Add the raw range without

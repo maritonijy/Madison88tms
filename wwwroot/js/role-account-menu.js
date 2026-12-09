@@ -5,7 +5,7 @@
     const logoutButton = document.querySelector("[data-logout]");
     const logoutForm = document.getElementById("logoutForm");
 
-    if (!menuToggle || !menuPanel || !themeToggle) return;
+    if (!themeToggle) return;
 
     const storageKey = "madison88-theme";
     let storedTheme;
@@ -18,17 +18,21 @@
 
     function applyTheme(theme) {
         document.documentElement.dataset.theme = theme;
-        themeToggle.textContent = theme === "dark" ? "Light Theme" : "Dark Theme";
+        const themeLabel = themeToggle.querySelector("[data-theme-label]");
+        if (themeLabel) themeLabel.textContent = theme === "dark" ? "Light theme" : "Dark theme";
+        else themeToggle.textContent = theme === "dark" ? "Light Theme" : "Dark Theme";
         themeToggle.setAttribute("aria-label", `Switch to ${theme === "dark" ? "light" : "dark"} theme`);
     }
 
     applyTheme(storedTheme === "light" || storedTheme === "dark" ? storedTheme : systemTheme);
 
-    menuToggle.addEventListener("click", () => {
-        const isOpen = !menuPanel.hidden;
-        menuPanel.hidden = isOpen;
-        menuToggle.setAttribute("aria-expanded", String(!isOpen));
-    });
+    if (menuToggle && menuPanel) {
+        menuToggle.addEventListener("click", () => {
+            const isOpen = !menuPanel.hidden;
+            menuPanel.hidden = isOpen;
+            menuToggle.setAttribute("aria-expanded", String(!isOpen));
+        });
+    }
 
     themeToggle.addEventListener("click", () => {
         const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
@@ -57,8 +61,10 @@
                 confirmFirst: true
             });
             if (confirmed) {
-                menuPanel.hidden = true;
-                menuToggle.setAttribute("aria-expanded", "false");
+                if (menuPanel && menuToggle) {
+                    menuPanel.hidden = true;
+                    menuToggle.setAttribute("aria-expanded", "false");
+                }
                 if (typeof logoutForm.requestSubmit === "function") logoutForm.requestSubmit();
                 else HTMLFormElement.prototype.submit.call(logoutForm);
             }
@@ -70,14 +76,14 @@
     });
 
     document.addEventListener("click", event => {
-        if (event.target instanceof Node && !menuPanel.contains(event.target) && !menuToggle.contains(event.target)) {
+        if (menuPanel && menuToggle && event.target instanceof Node && !menuPanel.contains(event.target) && !menuToggle.contains(event.target)) {
             menuPanel.hidden = true;
             menuToggle.setAttribute("aria-expanded", "false");
         }
     });
 
     document.addEventListener("keydown", event => {
-        if (event.key === "Escape" && !menuPanel.hidden) {
+        if (menuToggle && menuPanel && event.key === "Escape" && !menuPanel.hidden) {
             menuPanel.hidden = true;
             menuToggle.setAttribute("aria-expanded", "false");
             menuToggle.focus();

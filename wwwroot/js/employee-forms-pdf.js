@@ -1,9 +1,8 @@
 (() => {
     const list = document.getElementById("employeePdfForms");
     const search = document.getElementById("pdfSearch");
-    const searchButton = document.getElementById("pdfSearchButton");
-    const column = document.getElementById("pdfOrderColumn");
-    const direction = document.getElementById("pdfOrderDirection");
+    const column = document.getElementById("pdfSortColumn");
+    const direction = document.getElementById("pdfSortDirection");
     if (!list || !search || !column || !direction) return;
 
     const cards = [...list.querySelectorAll(".employee-pdf-record")];
@@ -24,7 +23,6 @@
         }
     };
     search.addEventListener("input", filterAndSort);
-    searchButton?.addEventListener("click", filterAndSort);
     column.addEventListener("change", filterAndSort);
     direction.addEventListener("change", filterAndSort);
     filterAndSort();

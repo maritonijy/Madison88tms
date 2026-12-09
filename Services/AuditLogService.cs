@@ -40,7 +40,10 @@ public sealed record AuditLogQuery(
     DateTime? FromUtc = null,
     DateTime? ToUtc = null,
     int Page = 1,
-    int PageSize = 50);
+    int PageSize = 50,
+    string AccountType = "",
+    string Department = "",
+    string Search = "");
 
 /// <summary>
 /// Persists a server-side trail of user actions in the application's PostgreSQL database.
@@ -85,11 +88,14 @@ public sealed class AuditLogService : IAuditLogService
         // connection only when one exists; otherwise prefer the already configured
         // Supabase REST credentials over the generic EF connection string.
         var explicitAuditConnection = configuration["Audit:ConnectionString"]?.Trim();
-        var rawConnectionString = !string.IsNullOrWhiteSpace(explicitAuditConnection)
-            ? explicitAuditConnection
-            : !_rest.IsConfigured
-                ? configuration.GetConnectionString("DefaultConnection")?.Trim() ?? string.Empty
-                : string.Empty;
+        // Audit records must follow the configured Supabase project. A direct
+        // PostgreSQL connection is retained only as a fallback when Supabase
+        // REST is not configured at all.
+        var rawConnectionString = _rest.IsConfigured
+            ? string.Empty
+            : !string.IsNullOrWhiteSpace(explicitAuditConnection)
+                ? explicitAuditConnection
+                : configuration.GetConnectionString("DefaultConnection")?.Trim() ?? string.Empty;
 
         _connectionString = WithShortTimeouts(rawConnectionString);
         _useSupabase = string.IsNullOrWhiteSpace(_connectionString) && _rest.IsConfigured;
@@ -119,7 +125,7 @@ public sealed class AuditLogService : IAuditLogService
 
     public string? ConfigurationWarning => IsConfigured
         ? null
-        : "Audit log storage is not configured. Set Supabase:Url and Supabase:ServiceRoleKey (or a PostgreSQL ConnectionStrings:DefaultConnection) so employee and administrator actions can be recorded.";
+        : "Audit log storage is not configured. Set Supabase:Url and Supabase:ServiceRoleKey (or a PostgreSQL ConnectionStrings:DefaultConnection) so employee, supervisor, manager, and administrator actions can be recorded.";
 
     public string? AvailabilityWarning => !IsConfigured || _initialized
         ? null
@@ -304,6 +310,22 @@ public sealed class AuditLogService : IAuditLogService
             filters.Add("action = @action");
             parameters.Add(new NpgsqlParameter("@action", query.Action.Trim()));
         }
+        // An empty account type means every role: employees, supervisors, managers, and administrators.
+        if (!string.IsNullOrWhiteSpace(query.AccountType))
+        {
+            filters.Add("account_type = @account_type");
+            parameters.Add(new NpgsqlParameter("@account_type", query.AccountType.Trim()));
+        }
+        if (!string.IsNullOrWhiteSpace(query.Department))
+        {
+            filters.Add("department = @department");
+            parameters.Add(new NpgsqlParameter("@department", query.Department.Trim()));
+        }
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            filters.Add("(email ilike @search or category ilike @search or action ilike @search or entity_type ilike @search or details ilike @search)");
+            parameters.Add(new NpgsqlParameter("@search", $"%{query.Search.Trim()}%"));
+        }
         if (query.FromUtc.HasValue)
         {
             filters.Add("occurred_at >= @from");
@@ -389,6 +411,15 @@ public sealed class AuditLogService : IAuditLogService
                 parts.Add($"category=eq.{Uri.EscapeDataString(query.Category.Trim())}");
             if (!string.IsNullOrWhiteSpace(query.Action))
                 parts.Add($"action=eq.{Uri.EscapeDataString(query.Action.Trim())}");
+            if (!string.IsNullOrWhiteSpace(query.AccountType))
+                parts.Add($"account_type=eq.{Uri.EscapeDataString(query.AccountType.Trim())}");
+            if (!string.IsNullOrWhiteSpace(query.Department))
+                parts.Add($"department=eq.{Uri.EscapeDataString(query.Department.Trim())}");
+            if (!string.IsNullOrWhiteSpace(query.Search))
+            {
+                var escaped = Uri.EscapeDataString($"*{query.Search.Trim()}*");
+                parts.Add($"or=(email.ilike.{escaped},category.ilike.{escaped},action.ilike.{escaped},entity_type.ilike.{escaped},details.ilike.{escaped})");
+            }
             if (query.FromUtc.HasValue)
                 parts.Add($"occurred_at=gte.{Uri.EscapeDataString(SupabaseRestStore.Iso(new DateTimeOffset(DateTime.SpecifyKind(query.FromUtc.Value, DateTimeKind.Utc))))}");
             if (query.ToUtc.HasValue)
@@ -459,7 +490,7 @@ public sealed class AuditLogService : IAuditLogService
     public async Task<IReadOnlyList<string>> ListDistinctAsync(string column, CancellationToken cancellationToken = default)
     {
         if (!IsConfigured) return [];
-        if (column is not ("action" or "category")) throw new ArgumentException("Unsupported audit column.", nameof(column));
+        if (column is not ("action" or "category" or "account_type" or "department")) throw new ArgumentException("Unsupported audit column.", nameof(column));
 
         await InitializeAsync(cancellationToken);
         if (!_initialized) return [];

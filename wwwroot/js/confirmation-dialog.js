@@ -64,7 +64,7 @@
         return dialog;
     }
 
-    window.confirmAction = ({ title = "Confirm action", message, confirmFirst = false } = {}) => {
+    window.confirmAction = ({ title = "Confirm action", message, confirmFirst = true } = {}) => {
         if (!message) return Promise.reject(new Error("A confirmation message is required."));
         if (activeConfirmation) return Promise.resolve(false);
 

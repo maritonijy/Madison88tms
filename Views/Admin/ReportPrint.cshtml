@@ -1,0 +1,162 @@
+@model SupervisorValidation.Models.AdminReportPrintViewModel
+@{
+    Layout = null;
+}
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@Model.Title | Madison88</title>
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 20px 24px 32px;
+            background: #fff;
+            color: #233347;
+            font: 12px/1.45 "Segoe UI", Arial, sans-serif;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        .report-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            margin: 0 0 18px;
+            padding: 12px 14px;
+            border: 1px solid #dbe4ee;
+            border-radius: 10px;
+            background: #f7fafc;
+        }
+
+        .report-toolbar button {
+            padding: 9px 16px;
+            border: 0;
+            border-radius: 8px;
+            background: #2d556e;
+            color: #fff;
+            cursor: pointer;
+            font: inherit;
+            font-weight: 700;
+        }
+
+        .report-toolbar span { color: #52616f; font-size: 11.5px; }
+
+        header.report-header {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 18px;
+            padding-bottom: 10px;
+            margin-bottom: 14px;
+            border-bottom: 2px solid #2d556e;
+        }
+
+        .report-header h1 {
+            margin: 0 0 3px;
+            color: #2d556e;
+            font: 600 20px/1.2 Georgia, "Times New Roman", serif;
+        }
+
+        .report-header p { margin: 0; color: #52616f; font-size: 11.5px; }
+        .report-meta { text-align: right; color: #52616f; font-size: 11px; white-space: nowrap; }
+        .report-meta strong { display: block; color: #2d556e; font-size: 13px; letter-spacing: .02em; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 9.2px; }
+
+        thead { display: table-header-group; }
+
+        th {
+            padding: 5px 6px;
+            border: 0.5pt solid #c3d1dc;
+            background: #eef3f7;
+            color: #2d556e;
+            font-size: 8.6px;
+            line-height: 1.28;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        td {
+            padding: 4px 6px;
+            border: 0.5pt solid #c9d5e0;
+            vertical-align: top;
+            overflow-wrap: anywhere;
+        }
+
+        tbody tr:nth-child(even) td { background: #f7fafc; }
+        tr { break-inside: avoid; }
+
+        .report-empty { padding: 12px; color: #52616f; }
+
+        @@page { size: 8.5in 14in; margin: 8mm; }
+
+        @@media print {
+            body { padding: 0; }
+            .report-toolbar { display: none; }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="report-toolbar">
+        <button type="button" onclick="window.print()">Save As PDF</button>
+        <span>Choose “Save as PDF” in the print dialog and turn off “Headers and footers”.</span>
+    </div>
+
+    <header class="report-header">
+        <div>
+            <h1>@Model.Title</h1>
+            <p>@Model.Description</p>
+        </div>
+        <div class="report-meta">
+            <strong>Madison88</strong>
+            Time &amp; Motion Study<br />
+            Generated @Model.GeneratedAt.ToLocalTime().ToString("yyyy-MM-dd h:mm tt")<br />
+            @Model.Rows.Count row(s)
+        </div>
+    </header>
+
+    <table>
+        <thead>
+            <tr>
+                @foreach (var column in Model.Columns)
+                {
+                    <th>@column</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model.Rows.Count == 0)
+            {
+                <tr>
+                    <td class="report-empty" colspan="@Model.Columns.Count">No records are available for this report.</td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var row in Model.Rows)
+                {
+                    <tr>
+                        @foreach (var cell in row)
+                        {
+                            <td>@cell</td>
+                        }
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+
+    <script>
+        window.addEventListener("load", () => setTimeout(() => { window.focus(); window.print(); }, 250));
+    </script>
+<script src="~/js/auto-dismiss.js" asp-append-version="true"></script>
+</body>
+
+</html>

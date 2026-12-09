@@ -104,12 +104,17 @@ public sealed class SupabaseAuthService(HttpClient http, IOptions<SupabaseOption
                                 ? profileDepartmentValue.GetString()!.Trim()
                                 : string.Empty;
 
+                var bannedUntil = ReadTimestamp(user, "banned_until");
                 accounts.Add(new SupabaseAccountRecord
                 {
                     Id = userId,
                     Email = emailValue.GetString()!.Trim(),
                     AccountType = accountType,
                     Department = department,
+                    FirstName = ReadMetadataString(userMetadata, "first_name"),
+                    LastName = ReadMetadataString(userMetadata, "last_name"),
+                    Position = ReadMetadataString(userMetadata, "position"),
+                    IsActive = bannedUntil is null || bannedUntil <= DateTimeOffset.UtcNow,
                     CreatedAt = ReadTimestamp(user, "created_at"),
                     LastSignInAt = ReadTimestamp(user, "last_sign_in_at")
                 });
@@ -237,6 +242,163 @@ public sealed class SupabaseAuthService(HttpClient http, IOptions<SupabaseOption
                 ? createdUserId
                 : Guid.Empty;
     }
+
+    public async Task<Guid> CreateManagedAccountAsync(
+        string email,
+        string password,
+        string role,
+        string department,
+        string position,
+        string firstName,
+        string lastName,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureConfigured();
+        EnsureServiceRoleConfigured();
+
+        if (role is not ("Employee" or "Supervisor" or "Manager"))
+            throw new ArgumentException("Choose Employee, Supervisor, or Manager.", nameof(role));
+        if (!ValidationFormViewModel.DepartmentRoles.ContainsKey(department))
+            throw new ArgumentException("Choose a valid department.", nameof(department));
+
+        using var request = CreateRequest(HttpMethod.Post, "/auth/v1/admin/users", new
+        {
+            email = email.Trim(),
+            password,
+            email_confirm = true,
+            app_metadata = new { account_type = role, department },
+            user_metadata = new
+            {
+                first_name = firstName.Trim(),
+                last_name = lastName.Trim(),
+                department,
+                position = position.Trim()
+            }
+        }, _settings.ServiceRoleKey);
+        using var response = await http.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        using var json = await JsonDocument.ParseAsync(
+            await response.Content.ReadAsStreamAsync(cancellationToken),
+            cancellationToken: cancellationToken);
+        return json.RootElement.TryGetProperty("id", out var idValue)
+            && Guid.TryParse(idValue.GetString(), out var createdUserId)
+                ? createdUserId
+                : Guid.Empty;
+    }
+
+    public async Task UpdateManagedAccountAsync(
+        Guid userId,
+        string role,
+        string department,
+        string position,
+        string firstName,
+        string lastName,
+        bool isActive,
+        string? password,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureConfigured();
+        EnsureServiceRoleConfigured();
+
+        if (userId == Guid.Empty)
+            throw new ArgumentException("Choose a valid account.", nameof(userId));
+        if (role is not ("Employee" or "Supervisor" or "Manager"))
+            throw new ArgumentException("Choose Employee, Supervisor, or Manager.", nameof(role));
+
+        // Access is stored in Supabase Auth: the app_metadata blocks a disabled
+        // account from signing in, and user_metadata keeps the profile fields used
+        // by the employee and validation forms.
+        var payload = new Dictionary<string, object?>
+        {
+            ["app_metadata"] = new { account_type = role, department },
+            ["user_metadata"] = new
+            {
+                first_name = firstName.Trim(),
+                last_name = lastName.Trim(),
+                department,
+                position = position.Trim()
+            },
+            ["ban_duration"] = isActive ? "none" : "876000h"
+        };
+        if (!string.IsNullOrWhiteSpace(password)) payload["password"] = password;
+
+        using var request = CreateRequest(
+            HttpMethod.Put, $"/auth/v1/admin/users/{userId}", payload, _settings.ServiceRoleKey);
+        using var response = await http.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public async Task SyncEmployeeProfileAsync(
+        Guid userId,
+        string department,
+        string position,
+        string firstName,
+        string lastName,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureConfigured();
+        EnsureServiceRoleConfigured();
+        if (userId == Guid.Empty) throw new ArgumentException("A valid employee account is required.", nameof(userId));
+
+        using var request = CreateRequest(
+            HttpMethod.Put,
+            $"/auth/v1/admin/users/{userId}",
+            new
+            {
+                user_metadata = new
+                {
+                    first_name = firstName.Trim(),
+                    last_name = lastName.Trim(),
+                    department = department.Trim(),
+                    position = position.Trim()
+                }
+            },
+            _settings.ServiceRoleKey);
+        using var response = await http.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public async Task<SupabaseAccountState?> GetAccountStateAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        EnsureConfigured();
+        EnsureServiceRoleConfigured();
+        if (userId == Guid.Empty) return null;
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            new Uri(new Uri(_settings.Url.TrimEnd('/') + "/"), $"auth/v1/admin/users/{userId}"));
+        AddHeaders(request, _settings.ServiceRoleKey);
+        using var response = await http.SendAsync(request, cancellationToken);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+        await EnsureSuccessAsync(response, cancellationToken);
+
+        using var json = await JsonDocument.ParseAsync(
+            await response.Content.ReadAsStreamAsync(cancellationToken),
+            cancellationToken: cancellationToken);
+        var user = json.RootElement;
+
+        var appMetadata = user.TryGetProperty("app_metadata", out var appMetadataValue)
+            && appMetadataValue.ValueKind == JsonValueKind.Object ? appMetadataValue : default;
+        var userMetadata = user.TryGetProperty("user_metadata", out var userMetadataValue)
+            && userMetadataValue.ValueKind == JsonValueKind.Object ? userMetadataValue : default;
+        var bannedUntil = ReadTimestamp(user, "banned_until");
+        return new SupabaseAccountState(
+            userId,
+            user.TryGetProperty("email", out var emailValue) ? emailValue.GetString() ?? string.Empty : string.Empty,
+            ReadMetadataString(appMetadata, "account_type"),
+            ReadMetadataString(appMetadata, "department"),
+            ReadMetadataString(userMetadata, "first_name"),
+            ReadMetadataString(userMetadata, "last_name"),
+            ReadMetadataString(userMetadata, "position"),
+            bannedUntil is null || bannedUntil <= DateTimeOffset.UtcNow);
+    }
+
+    private static string ReadMetadataString(JsonElement metadata, string name) =>
+        metadata.ValueKind == JsonValueKind.Object
+        && metadata.TryGetProperty(name, out var value)
+        && value.ValueKind == JsonValueKind.String
+            ? value.GetString()?.Trim() ?? string.Empty
+            : string.Empty;
 
     public async Task<SupabaseUserSession> SignInWithPasswordAsync(string email, string password, CancellationToken cancellationToken = default)
     {
@@ -392,7 +554,11 @@ public sealed class SupabaseAuthService(HttpClient http, IOptions<SupabaseOption
     private static void AddHeaders(HttpRequestMessage request, string apiKey)
     {
         request.Headers.Add("apikey", apiKey);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+        // New Supabase publishable/secret keys are opaque sb_* API keys, not JWTs.
+        // Sending them as Bearer credentials can make the gateway reject the request
+        // as an invalid JWT. Keep the Bearer header only for legacy JWT keys.
+        if (!apiKey.StartsWith("sb_", StringComparison.OrdinalIgnoreCase))
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
     }
 

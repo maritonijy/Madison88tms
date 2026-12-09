@@ -1,14 +1,54 @@
-<div class="role-account-menu">
-    <button class="role-account-menu-toggle" type="button" aria-label="Open account menu"
-            aria-expanded="false" aria-controls="roleAccountMenu">
-        <span class="role-account-menu-icon" aria-hidden="true">
-            <span></span>
-            <span></span>
-            <span></span>
-        </span>
-    </button>
-    <div class="role-account-menu-panel" id="roleAccountMenu" hidden>
-        <button class="role-account-menu-item" type="button" data-theme-toggle>Dark Theme</button>
-        <button class="role-account-menu-item role-account-menu-logout" type="button" data-logout>Logout</button>
+@using System.Security.Claims
+@{
+    var isAdmin = string.Equals(User.FindFirstValue("account_type"), "Admin", StringComparison.OrdinalIgnoreCase);
+}
+
+@if (isAdmin)
+{
+    <div class="admin-standalone-account" aria-label="Administrator account controls">
+        <div class="admin-standalone-account-identity">
+            <span class="admin-standalone-account-avatar" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="9.2" />
+                    <circle cx="12" cy="9.4" r="3.1" />
+                    <path d="M6.8 18.8c.8-2.9 2.8-4.6 5.2-4.6s4.4 1.7 5.2 4.6" />
+                </svg>
+            </span>
+            <span class="admin-standalone-account-text">
+                <strong>Madison88</strong>
+                <span>@User.FindFirstValue(ClaimTypes.Email)</span>
+            </span>
+        </div>
+        <button class="admin-standalone-account-theme" type="button" data-theme-toggle
+                aria-label="Switch to dark theme">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 14.2A8.4 8.4 0 0 1 9.8 4a8.6 8.6 0 1 0 10.2 10.2Z" />
+            </svg>
+            <span class="visually-hidden" data-theme-label>Dark theme</span>
+        </button>
+        <button class="admin-standalone-account-logout" type="button" data-logout>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M14.5 8V5.5h-9v13h9V16" />
+                <path d="M11 12h9.5M17.6 8.8 20.8 12l-3.2 3.2" />
+            </svg>
+            <span>Log out</span>
+        </button>
     </div>
-</div>
+}
+else
+{
+    <div class="role-account-menu">
+        <button class="role-account-menu-toggle" type="button" aria-label="Open account menu"
+                aria-expanded="false" aria-controls="roleAccountMenu">
+            <span class="role-account-menu-icon" aria-hidden="true">
+                <span></span>
+                <span></span>
+                <span></span>
+            </span>
+        </button>
+        <div class="role-account-menu-panel" id="roleAccountMenu" hidden>
+            <button class="role-account-menu-item" type="button" data-theme-toggle>Dark Theme</button>
+            <button class="role-account-menu-item role-account-menu-logout" type="button" data-logout>Logout</button>
+        </div>
+    </div>
+}

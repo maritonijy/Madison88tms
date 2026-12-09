@@ -1,40 +1,39 @@
 @model SupervisorValidation.Models.AdminDashboardViewModel
 @{
-    Layout = null;
+    Layout = "_AdminLayout";
     ViewData["Title"] = "Admin Dashboard";
     var failureCount = Model.RecentAudit.Count(entry => !entry.Succeeded);
+    var selectedDashboard = Model.DashboardMode;
+    var dashboardDays = Model.IsGeneralDashboard ? Model.DailyVolume : Model.DashboardDailyVolume;
+    var recentItems = Model.IsGeneralDashboard ? Model.RecentSubmissions : Model.DashboardRecentSubmissions;
+    var recentItemsTitle = Model.IsEmployeeDashboard
+        ? "Latest employee submissions"
+        : Model.IsValidationDashboard
+            ? "Latest validation submissions"
+            : "Latest employee submissions";
 }
-<!doctype html>
-<html lang="en">
 
-<head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Admin Dashboard | Madison88</title>
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/role-theme.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/role-account-menu.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
-</head>
+@section PageActions {
+    <nav class="admin-dashboard-switcher" aria-label="Dashboard view">
+        <a class="@(selectedDashboard == "general" ? "is-selected" : null)" asp-route="AdminDashboardPage"
+           asp-route-dashboard="general">General</a>
+        <a class="@(selectedDashboard == "employee" ? "is-selected" : null)" asp-route="AdminDashboardPage"
+           asp-route-dashboard="employee">Employee</a>
+        <a class="@(selectedDashboard == "supervisor" ? "is-selected" : null)" asp-route="AdminDashboardPage"
+           asp-route-dashboard="supervisor">Supervisor</a>
+        <a class="@(selectedDashboard == "manager" ? "is-selected" : null)" asp-route="AdminDashboardPage"
+           asp-route-dashboard="manager">Manager</a>
+    </nav>
+}
 
-<body>
-    <partial name="_RoleAccountMenu" />
-    <main class="records-page admin-page">
+<div class="records-page admin-page">
         <header class="records-header">
             <div>
                 <p class="eyebrow">ADMINISTRATOR WORKSPACE</p>
-                <h1>Time &amp; Motion Study Overview</h1>
-                <p>Company-wide statistics for employee submissions, departments, and system activity.</p>
-            </div>
-            <div class="records-header-actions">
-                <partial name="_M88Logo" />
-                <nav class="records-nav" aria-label="Administrator exports">
-                    <a class="button button-primary" asp-route="AdminExportEmployees">Export All To Excel</a>
-                </nav>
+                <h1>@Model.DashboardTitle</h1>
+                <p>@Model.DashboardDescription</p>
             </div>
         </header>
-
-        <partial name="_AdminNav" />
 
         @if (Model.DataWarning is string dataWarning)
         {
@@ -43,122 +42,314 @@
         @if (!Model.AuditConfigured)
         {
             <p class="admin-notice" role="status">@(Model.AuditWarning ??
-                "Audit log storage is not configured, so the activity trail is unavailable. Set the database connection string so employee and administrator actions can be recorded.")</p>
+                "Audit log storage is not configured, so the activity trail is unavailable. Set the database connection string so employee, supervisor, manager, and administrator actions can be recorded.")</p>
+        }
+        @if (Model.IsGeneralDashboard)
+        {
+            <p class="admin-notice admin-notice-info" role="status"><strong>Data scope: By Employee.</strong> Response, waiting, and activity charts use saved employee form submissions. Accounts and supervisor/manager validations are counted separately.</p>
         }
 
-        <section class="admin-stat-grid" aria-label="Key statistics">
-            <article class="admin-stat">
-                <p class="admin-stat-label">Employee accounts</p>
-                <p class="admin-stat-value">@Model.EmployeeAccounts</p>
-                <p class="admin-stat-hint">@Model.SupervisorAccounts supervisor · @Model.ManagerAccounts manager ·
-                    @Model.TotalAccounts total accounts</p>
-            </article>
-            <article class="admin-stat">
-                <p class="admin-stat-label">Responses submitted</p>
-                <p class="admin-stat-value">@Model.TotalEmployeeSubmissions</p>
-                <p class="admin-stat-hint">@Model.DistinctEmployeesWithSubmissions employee(s) with at least one
-                    response</p>
-            </article>
-            <article class="admin-stat">
-                <p class="admin-stat-label">Departments with data</p>
-                <p class="admin-stat-value">@Model.DepartmentsWithData</p>
-                <p class="admin-stat-hint">@Model.TotalSupervisorSubmissions supervisor/manager validation form(s)</p>
-            </article>
-            <article class="admin-stat">
-                <p class="admin-stat-label">Submitted today</p>
-                <p class="admin-stat-value">@Model.SubmissionsToday</p>
-                <p class="admin-stat-hint">@Model.SubmissionsLast7Days in the last 7 days</p>
-            </article>
-            <article class="admin-stat">
-                <p class="admin-stat-label">Average active time</p>
-                <p class="admin-stat-value">@Model.AverageActiveMinutes.ToString("0.#")<span
-                        style="font-size:15px;color:var(--muted)"> min</span></p>
-                    <p class="admin-stat-hint">Per task · @Model.AverageTasksPerResponse.ToString("0.#") tasks per
-                        response</p>
+        @if (Model.IsGeneralDashboard)
+        {
+            <section class="admin-stat-grid" aria-label="General key statistics">
+                <article class="admin-stat">
+                    <p class="admin-stat-label">Employee accounts</p>
+                    <p class="admin-stat-value">@Model.EmployeeAccounts</p>
+                    <p class="admin-stat-hint">@Model.SupervisorAccounts supervisor · @Model.ManagerAccounts manager ·
+                        @Model.TotalAccounts total accounts</p>
+                </article>
+                <article class="admin-stat">
+                    <p class="admin-stat-label">Responses submitted</p>
+                    <p class="admin-stat-value">@Model.TotalEmployeeSubmissions</p>
+                    <p class="admin-stat-hint">@Model.DistinctEmployeesWithSubmissions employee(s) with at least one response</p>
+                </article>
+                <article class="admin-stat">
+                    <p class="admin-stat-label">Departments with data</p>
+                    <p class="admin-stat-value">@Model.DepartmentsWithData</p>
+                    <p class="admin-stat-hint">@Model.TotalSupervisorSubmissions supervisor/manager validation form(s)</p>
+                </article>
+                <article class="admin-stat">
+                    <p class="admin-stat-label">Submitted today</p>
+                    <p class="admin-stat-value">@Model.SubmissionsToday</p>
+                    <p class="admin-stat-hint">@Model.SubmissionsLast7Days in the last 7 days</p>
+                </article>
+                <article class="admin-stat">
+                    <p class="admin-stat-label">Average active time</p>
+                    <p class="admin-stat-value">@Model.AverageActiveMinutes.ToString("0.#")<span style="font-size:15px;color:var(--muted)"> min</span></p>
+                    <p class="admin-stat-hint">Per task · @Model.AverageTasksPerResponse.ToString("0.#") tasks per response</p>
                 </article>
                 <article class="admin-stat">
                     <p class="admin-stat-label">Average waiting time</p>
-                    <p class="admin-stat-value">@Model.AverageWaitingMinutes.ToString("0.#")<span
-                            style="font-size:15px;color:var(--muted)"> min</span></p>
-                        <p class="admin-stat-hint">@Model.TotalWaitingHours.ToString("0.#") total waiting hours</p>
-                    </article>
-                </section>
+                    <p class="admin-stat-value">@Model.AverageWaitingMinutes.ToString("0.#")<span style="font-size:15px;color:var(--muted)"> min</span></p>
+                    <p class="admin-stat-hint">@Model.TotalWaitingHours.ToString("0.#") total waiting hours</p>
+                </article>
+            </section>
+        }
+        else
+        {
+            <section class="admin-stat-grid" aria-label="Role dashboard statistics">
+                <article class="admin-stat">
+                    <p class="admin-stat-label">@Model.DashboardMode accounts</p>
+                    <p class="admin-stat-value">@Model.DashboardAccountCount</p>
+                    <p class="admin-stat-hint">Active account records for this role</p>
+                </article>
+                <article class="admin-stat">
+                    <p class="admin-stat-label">@(Model.IsEmployeeDashboard ? "Employee responses" : "Validation submissions")</p>
+                    <p class="admin-stat-value">@Model.DashboardSubmissionCount</p>
+                    <p class="admin-stat-hint">Activity represented in this dashboard</p>
+                </article>
+                <article class="admin-stat">
+                    <p class="admin-stat-label">Employees covered</p>
+                    <p class="admin-stat-value">@Model.DashboardCoveredEmployees</p>
+                    <p class="admin-stat-hint">Distinct employees represented by the selected activity</p>
+                </article>
+                <article class="admin-stat">
+                    <p class="admin-stat-label">Departments involved</p>
+                    <p class="admin-stat-value">@Model.DashboardDepartmentCount</p>
+                    <p class="admin-stat-hint">Departments with activity for this role</p>
+                </article>
+                <article class="admin-stat">
+                    <p class="admin-stat-label">@Model.DashboardAverageLabel</p>
+                    <p class="admin-stat-value">@Model.DashboardAverageValue.ToString("0.#")<span style="font-size:15px;color:var(--muted)"> @(Model.IsEmployeeDashboard ? "min" : "employees")</span></p>
+                    <p class="admin-stat-hint">Average based on the selected dashboard records</p>
+                </article>
+            </section>
+        }
 
-                <section class="admin-split" aria-label="Department and delay breakdown">
-                    <div class="records-card">
-                        <h2>Responses by department</h2>
-                        @if (Model.Departments.Count == 0)
-                        {
-                            <p class="records-empty">No departments are configured yet.</p>
-                        }
-                        else
-                        {
-                            <div class="records-table-wrap">
-                                <table class="records-table">
-                                    <thead>
-                                        <tr>
-                                            <th scope="col">Department</th>
-                                            <th scope="col">Employees</th>
-                                            <th scope="col">Responses</th>
-                                            <th scope="col">Avg active</th>
-                                            <th scope="col">Delay rate</th>
-                                            <th scope="col">Export</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach (var department in Model.Departments)
-                                        {
+                @if (Model.IsValidationDashboard)
+                {
+                    <section class="admin-split" aria-label="Validation activity by department">
+                        <div class="records-card">
+                            <h2>Validations by department</h2>
+                            @if (Model.DashboardValidationDepartments.Count == 0)
+                            {
+                                <p class="records-empty">No validation submissions are available for this role yet.</p>
+                            }
+                            else
+                            {
+                                <div class="records-table-wrap">
+                                    <table class="records-table">
+                                        <thead>
                                             <tr>
-                                                <th scope="row">@department.Department</th>
-                                                <td class="admin-score">@department.Employees</td>
-                                                <td class="admin-score">@department.ResponseCount</td>
-                                                <td>@department.AverageActiveMinutes.ToString("0.#") min</td>
-                                                <td>@department.DelayRate.ToString("0.#")%</td>
-                                                <td>
-                                                    <a class="admin-badge" asp-route="AdminExportDepartment"
-                                                       asp-route-department="@department.Department">Excel</a>
-                                                </td>
+                                                <th scope="col">Department</th>
+                                                <th scope="col">Validations</th>
+                                                <th scope="col">Employees covered</th>
+                                                <th scope="col">Latest validation</th>
                                             </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            </div>
-                        }
-                    </div>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var department in Model.DashboardValidationDepartments)
+                                            {
+                                                <tr>
+                                                    <th scope="row">@department.Department</th>
+                                                    <td class="admin-score">@department.SubmissionCount</td>
+                                                    <td class="admin-score">@department.EmployeesCovered</td>
+                                                    <td>@(department.LastSubmissionAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "—")</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+                        </div>
 
-                    <div class="records-card">
-                        <h2>Why work waits (top delay causes)</h2>
-                        @if (Model.DelayCauses.Count == 0)
-                        {
-                            <p class="records-empty">No delays were reported in the submitted responses.</p>
-                        }
-                        else
-                        {
-                            <div class="admin-bars">
-                                @foreach (var cause in Model.DelayCauses)
-                                {
-                                    <div class="admin-bar-row">
-                                        <div class="admin-bar-head">
-                                            <span>@cause.Label</span>
-                                            <span>@cause.ValueText</span>
+                        <div class="records-card">
+                            <h2>Validation activity</h2>
+                            @if (Model.DashboardDailyVolume.All(item => item.Value == 0))
+                            {
+                                <p class="records-empty">No validation submissions were recorded in the last 14 days.</p>
+                            }
+                            else
+                            {
+                                <div class="admin-bars">
+                                    @foreach (var day in Model.DashboardDailyVolume)
+                                    {
+                                        <div class="admin-bar-row" tabindex="0"
+                                             data-admin-tooltip="@day.Label: @day.ValueText submission(s)"
+                                             aria-label="@day.Label: @day.ValueText submission(s)">
+                                            <div class="admin-bar-head">
+                                                <span>@day.Label</span>
+                                                <span>@day.ValueText</span>
+                                            </div>
+                                            <div class="admin-bar-track" role="presentation">
+                                                <div class="admin-bar-fill" style="width:@day.Percent.ToString("0.#")%"></div>
+                                            </div>
                                         </div>
-                                        <div class="admin-bar-track" role="presentation">
-                                            <div class="admin-bar-fill" style="width:@cause.Percent.ToString("0.#")%"></div>
-                                        </div>
-                                    </div>
-                                }
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </section>
+                }
+                else
+                {
+                    <section class="admin-chart-grid" aria-label="Department and delay charts">
+            <article class="records-card admin-chart-card">
+                                <h2 id="departmentChartTitle">Responses by department · By Employee</h2>
+                <div class="admin-chart-holder">
+                    <canvas id="departmentChart" role="img"
+                            aria-label="Bar chart of responses per department"></canvas>
+                </div>
+            </article>
+            <article class="records-card admin-chart-card">
+                                <h2>Why work waits · By Employee</h2>
+                <div class="admin-chart-holder">
+                    <canvas id="delayChart" role="img"
+                            aria-label="Doughnut chart of waiting causes"></canvas>
+                </div>
+                @if (Model.DelayCauses.Count > 0)
+                {
+                    <div class="admin-chart-key" aria-label="Waiting cause totals">
+                        @for (var index = 0; index < Model.DelayCauses.Count; index++)
+                        {
+                            var cause = Model.DelayCauses[index];
+                            var colorIndex = Math.Min(index + 1, 6);
+                            <div class="admin-chart-key-item">
+                                <span class="admin-chart-key-swatch" style="--chart-key-color:var(--chart-palette-@colorIndex)"></span>
+                                <span class="admin-chart-key-label">@cause.Label</span>
+                                <strong>@cause.ValueText</strong>
                             </div>
                         }
                     </div>
-                </section>
+                }
+            </article>
+        </section>
+
+        <section class="admin-chart-grid admin-chart-grid-secondary" aria-label="Submission and account charts">
+            <article class="records-card admin-chart-card">
+                                <h2>Submissions in the last 14 days · By Employee</h2>
+                <div class="admin-chart-holder">
+                    <canvas id="dailyChart" role="img"
+                            aria-label="Bar chart of submissions per day"></canvas>
+                </div>
+            </article>
+            <article class="records-card admin-chart-card">
+                <h2>Accounts by role</h2>
+                <div class="admin-chart-holder">
+                    <canvas id="roleChart" role="img"
+                            aria-label="Doughnut chart of accounts per role"></canvas>
+                </div>
+                <div class="admin-chart-key admin-chart-key-compact" aria-label="Account totals by role">
+                    <div class="admin-chart-key-item">
+                        <span class="admin-chart-key-swatch" style="--chart-key-color:var(--chart-palette-1)"></span>
+                        <span class="admin-chart-key-label">Employees</span>
+                        <strong>@Model.EmployeeAccounts</strong>
+                    </div>
+                    <div class="admin-chart-key-item">
+                        <span class="admin-chart-key-swatch" style="--chart-key-color:var(--chart-palette-2)"></span>
+                        <span class="admin-chart-key-label">Supervisors</span>
+                        <strong>@Model.SupervisorAccounts</strong>
+                    </div>
+                    <div class="admin-chart-key-item">
+                        <span class="admin-chart-key-swatch" style="--chart-key-color:var(--chart-palette-5)"></span>
+                        <span class="admin-chart-key-label">Managers</span>
+                        <strong>@Model.ManagerAccounts</strong>
+                    </div>
+                </div>
+            </article>
+        </section>
+
+        <section class="admin-split" aria-label="Department and delay breakdown">
+                        <div class="records-card">
+                            <h2>Responses by department</h2>
+                            @if (Model.Departments.Count == 0)
+                            {
+                                <p class="records-empty">No departments are configured yet.</p>
+                            }
+                            else
+                            {
+                                <div class="records-table-wrap">
+                                    <table class="records-table">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Department</th>
+                                                <th scope="col">Employees</th>
+                                                <th scope="col">Responses</th>
+                                                <th scope="col">Avg active</th>
+                                                <th scope="col">Delay rate</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var department in Model.Departments)
+                                            {
+                                                <tr>
+                                                    <th scope="row">@department.Department</th>
+                                                    <td class="admin-score">@department.Employees</td>
+                                                    <td class="admin-score">@department.ResponseCount</td>
+                                                    <td>@department.AverageActiveMinutes.ToString("0.#") min</td>
+                                                    <td>@department.DelayRate.ToString("0.#")%</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="records-card">
+                            <h2>Why work waits (top delay causes)</h2>
+                            @if (Model.DelayCauses.Count == 0)
+                            {
+                                <p class="records-empty">No employee delays were reported in saved employee responses.</p>
+                            }
+                            else
+                            {
+                                <div class="admin-bars">
+                                    @foreach (var cause in Model.DelayCauses)
+                                    {
+                                        <div class="admin-bar-row" tabindex="0"
+                                             data-admin-tooltip="@cause.Label: @cause.ValueText"
+                                             aria-label="@cause.Label: @cause.ValueText">
+                                            <div class="admin-bar-head">
+                                                <span>@cause.Label</span>
+                                                <span>@cause.ValueText</span>
+                                            </div>
+                                            <div class="admin-bar-track" role="presentation">
+                                                <div class="admin-bar-fill" style="width:@cause.Percent.ToString("0.#")%"></div>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </section>
+                }
 
                 <section class="records-card" aria-labelledby="daily-heading">
-                    <h2 id="daily-heading">Submissions in the last 14 days</h2>
-                    <div class="admin-columns" role="img" aria-label="Daily submission counts for the last 14 days">
-                        @foreach (var day in Model.DailyVolume)
+                    <div class="admin-chart-heading">
+                        <h2 id="daily-heading">@(Model.IsGeneralDashboard ? "Employee submissions in the last 14 days" : "Submissions in the last 14 days")</h2>
+                        <nav class="admin-chart-navigation" aria-label="Daily submission period navigation">
+                            <a class="admin-chart-nav-button" asp-route="AdminDashboardPage"
+                               asp-route-dashboard="@selectedDashboard"
+                               asp-route-auditPage="@Model.AuditPage"
+                               asp-route-dailyOffsetDays="@(Model.DailyWindowOffsetDays + 14)"
+                               aria-label="View the previous 14 days"
+                               title="Previous 14 days">&lsaquo;</a>
+                            <span class="admin-chart-range">
+                                @Model.DailyWindowStart.ToString("dd MMM yyyy") – @Model.DailyWindowEnd.ToString("dd MMM yyyy")
+                            </span>
+                            @if (Model.DailyWindowOffsetDays > 0)
+                            {
+                                <a class="admin-chart-nav-button" asp-route="AdminDashboardPage"
+                                   asp-route-dashboard="@selectedDashboard"
+                                   asp-route-auditPage="@Model.AuditPage"
+                                   asp-route-dailyOffsetDays="@(Model.DailyWindowOffsetDays - 14)"
+                                   aria-label="View the next 14 days"
+                                   title="Next 14 days">&rsaquo;</a>
+                            }
+                            else
+                            {
+                                <span class="admin-chart-nav-button is-disabled" aria-disabled="true" title="Already viewing the newest period">&rsaquo;</span>
+                            }
+                        </nav>
+                    </div>
+                    <div class="admin-columns" role="img" aria-label="Daily submission counts for the selected 14-day period">
+                        @foreach (var day in dashboardDays)
                         {
                             var barHeight = Math.Max(3, (int)Math.Round(day.Percent * 1.4));
-                            <div class="admin-column" title="@day.Label: @day.ValueText response(s)">
+                            <div class="admin-column" tabindex="0"
+                                 data-admin-tooltip="@day.Label: @day.ValueText response(s)"
+                                 aria-label="@day.Label: @day.ValueText response(s)">
                                 <span class="admin-column-value">@day.ValueText</span>
                                 <span class="admin-column-bar" style="height:@barHeight.ToString()px"></span>
                                 <span class="admin-column-label">@day.Label</span>
@@ -169,15 +360,17 @@
 
                 <section class="admin-split" aria-label="Recent activity">
                     <div class="records-card">
-                        <h2>Latest employee submissions</h2>
-                        @if (Model.RecentSubmissions.Count == 0)
+                        <h2>@recentItemsTitle</h2>
+                        @if (recentItems.Count == 0)
                         {
-                            <p class="records-empty">No employee responses have been submitted yet.</p>
+                            <p class="records-empty">@(Model.IsValidationDashboard
+                                ? "No validation submissions have been recorded for this dashboard yet."
+                                : "No employee submissions have been recorded for this dashboard yet.")</p>
                         }
                         else
                         {
                             <ul class="admin-activity">
-                                @foreach (var item in Model.RecentSubmissions)
+                                @foreach (var item in recentItems)
                                 {
                                     <li>
                                         <strong>@item.Title</strong>
@@ -194,7 +387,7 @@
                         <div class="employee-workbook-heading">
                             <div>
                                 <h2>Audit trail</h2>
-                                <p class="employee-workbook-description">Latest recorded user actions.</p>
+                            <p class="employee-workbook-description">Latest recorded actions from all user roles.</p>
                             </div>
                             <a class="admin-badge" asp-route="AdminAuditPage">View all</a>
                         </div>
@@ -229,10 +422,11 @@
                             {
                                 <div class="admin-pagination" aria-label="Audit trail pagination">
                                     <span>Page @Model.AuditPage of @Model.AuditPageCount</span>
-                                    <nav>
+                                    <nav aria-label="Audit trail pagination">
                                         @if (Model.AuditPage > 1)
                                         {
                                             <a asp-route="AdminDashboardPage"
+                                               asp-route-dashboard="@Model.DashboardMode"
                                                asp-route-auditPage="@(Model.AuditPage - 1)">Previous</a>
                                         }
                                         else
@@ -242,6 +436,7 @@
                                         @if (Model.AuditPage < Model.AuditPageCount)
                                         {
                                             <a asp-route="AdminDashboardPage"
+                                               asp-route-dashboard="@Model.DashboardMode"
                                                asp-route-auditPage="@(Model.AuditPage + 1)">Next</a>
                                         }
                                         else
@@ -254,11 +449,23 @@
                         }
                     </div>
                 </section>
-            </main>
+</div>
 
-            <form id="logoutForm" asp-route="LogoutPage" method="post" hidden>@Html.AntiForgeryToken()</form>
-            <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
-            <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
-        </body>
-
-    </html>
+        <script type="application/json" id="adminDashboardCharts">
+            @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new
+            {
+                mode = Model.DashboardMode,
+                departments = Model.Departments.Select(item => new { department = item.Department, responseCount = item.ResponseCount }),
+                validationDepartments = Model.DashboardValidationDepartments.Select(item => new { department = item.Department, submissionCount = item.SubmissionCount }),
+                daily = Model.DashboardDailyVolume.Select(item => new { label = item.Label, value = item.Value }),
+                delayCauses = Model.DelayCauses.Select(item => new { label = item.Label, value = item.Value }),
+                roles = new[]
+                {
+                    new { label = "Employees", value = Model.EmployeeAccounts },
+                    new { label = "Supervisors", value = Model.SupervisorAccounts },
+                    new { label = "Managers", value = Model.ManagerAccounts }
+                }
+            }))
+        </script>
+        <script src="~/js/chart.min.js" asp-append-version="true" defer></script>
+        <script src="~/js/admin-dashboard.js" asp-append-version="true" defer></script>

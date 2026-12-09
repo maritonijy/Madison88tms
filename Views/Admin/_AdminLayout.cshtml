@@ -1,0 +1,171 @@
+@using System.Security.Claims
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script>
+        (() => {
+            const root = document.documentElement;
+            let theme = null;
+            try {
+                theme = localStorage.getItem("madison88-theme");
+            } catch {
+                // Use the system preference when local storage is unavailable.
+            }
+
+            if (theme !== "light" && theme !== "dark") {
+                theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+            }
+
+            root.dataset.theme = theme;
+        })();
+    </script>
+    <title>@ViewData["Title"] | Madison88 Admin</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/role-theme.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/role-account-menu.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+    <link rel="icon" type="image/png" href="~/images/tms_favicon.png" asp-append-version="true" />
+</head>
+
+<body class="admin-shell-body">
+    @if (TempData["AdminReportEmpty"] is string emptyReportMessage)
+    {
+        <script>
+            window.addEventListener("load", () => window.alert(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(emptyReportMessage))));
+        </script>
+    }
+    @{
+        var currentAction = ViewContext.RouteData.Values["action"] as string ?? string.Empty;
+    }
+    <div class="admin-shell">
+        <aside class="admin-sidebar" id="adminSidebar">
+            <div class="admin-sidebar-brand">
+                <partial name="_M88Logo" />
+                <p class="admin-sidebar-product">Time &amp; Motion Study</p>
+                <p class="admin-sidebar-role">Administrator</p>
+            </div>
+
+            <nav class="admin-sidebar-nav" aria-label="Administrator sections">
+                <a class="admin-sidebar-link" asp-route="AdminDashboardPage" title="Dashboard"
+                   aria-current="@(currentAction == "Dashboard" ? "page" : null)">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                        <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                        <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                        <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                    </svg>
+                    <span>Dashboard</span>
+                </a>
+
+                <a class="admin-sidebar-link" asp-route="AdminUserMaintenancePage" title="User Maintenance"
+                   aria-current="@(currentAction == "UserMaintenance" ? "page" : null)">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="9" cy="8" r="3.4" />
+                        <path d="M3.5 20c0-3.2 2.5-5.4 5.5-5.4s5.5 2.2 5.5 5.4" />
+                        <path d="M16.5 5.2a3.4 3.4 0 0 1 0 6.4" />
+                        <path d="M18 14.9c1.7.7 2.8 2.3 2.8 4.4" />
+                    </svg>
+                    <span>User Maintenance</span>
+                </a>
+
+                <a class="admin-sidebar-link" asp-route="AdminReportsPage" title="Reports"
+                   aria-current="@(currentAction == "Reports" ? "page" : null)">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M5 3.5h9l5 5V20.5H5z" />
+                        <path d="M14 3.5v5h5M8.5 16v-3M12 16v-5M15.5 16v-7" />
+                    </svg>
+                    <span>Reports</span>
+                </a>
+
+                <a class="admin-sidebar-link" asp-route="AdminAuditPage" title="Audit Logs"
+                   aria-current="@(currentAction == "Audit" ? "page" : null)">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M5 4.5h14v15H5z" />
+                        <path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4" />
+                    </svg>
+                    <span>Audit Logs</span>
+                </a>
+
+                <a class="admin-sidebar-link" asp-route="AdminSettingsPage" title="Settings"
+                   aria-current="@(currentAction == "Settings" ? "page" : null)">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M3 12a1 1 0 0 1 1 1h12a1 1 0 0 1 0 2h-2a1 1 0 0 1-1-1H4a1 1 0 0 1-1-1zm0-6a1 1 0 0 1 1 1h12a1 1 0 0 1 0 2h-2a1 1 0 0 1-1-1H4a1 1 0 0 1-1-1zm6 12a1 1 0 0 1 1 1h4a1 1 0 0 1 0 2h-2a1 1 0 0 1-1-1H4a1 1 0 0 1-1-1zm-6-8a1 1 0 0 0-1 1v2h2V4a1 1 0 0 0-2 0zM7 4.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5z" />
+                    </svg>
+                    <span>Settings</span>
+                </a>
+            </nav>
+
+            <div class="admin-sidebar-footer">
+                <div class="admin-sidebar-account">
+                    <div class="admin-account-identity">
+                        <span class="admin-account-avatar" aria-hidden="true">
+                            <svg viewBox="0 0 24 24">
+                                <circle cx="12" cy="12" r="9.2" />
+                                <circle cx="12" cy="9.4" r="3.1" />
+                                <path d="M6.8 18.8c.8-2.9 2.8-4.6 5.2-4.6s4.4 1.7 5.2 4.6" />
+                            </svg>
+                        </span>
+                        <span class="admin-account-text">
+                            <span class="admin-account-name">Madison88</span>
+                            <span class="admin-account-email">@User.FindFirstValue(ClaimTypes.Email)</span>
+                        </span>
+                    </div>
+                </div>
+                <button class="admin-sidebar-control admin-account-theme" type="button" data-admin-theme-toggle
+                        aria-label="Switch to dark theme">
+                    <svg class="admin-account-icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M20 14.2A8.4 8.4 0 0 1 9.8 4a8.6 8.6 0 1 0 10.2 10.2Z" />
+                    </svg>
+                    <svg class="admin-account-icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4.2" />
+                        <path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4 17 7M7 17l-1.6 1.6" />
+                    </svg>
+                    <span>Theme</span>
+                </button>
+                <button class="admin-sidebar-control admin-account-logout" type="button" data-admin-logout>
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M14.5 8V5.5h-9v13h9V16" />
+                        <path d="M11 12h9.5M17.6 8.8 20.8 12l-3.2 3.2" />
+                    </svg>
+                    <span>Log out</span>
+                </button>
+            </div>
+        </aside>
+
+        <div class="admin-main">
+            <header class="admin-topbar">
+                <div class="admin-topbar-heading">
+                    <div>
+                        <h1>@ViewData["Title"]</h1>
+                        @if (ViewData["Subtitle"] is string subtitle && !string.IsNullOrWhiteSpace(subtitle))
+                        {
+                            <p>@subtitle</p>
+                        }
+                    </div>
+                </div>
+                <div class="admin-topbar-actions">
+                    @RenderSection("PageActions", required: false)
+                </div>
+            </header>
+
+            <main class="admin-content">
+                @RenderBody()
+            </main>
+        </div>
+    </div>
+
+    <form id="logoutForm" asp-route="LogoutPage" method="post" hidden>@Html.AntiForgeryToken()</form>
+    <link rel="stylesheet" href="~/css/confirmation-dialog.css" asp-append-version="true" />
+
+    <script src="~/js/confirmation-dialog.js" asp-append-version="true" defer></script>
+    <script src="~/js/auto-dismiss.js" asp-append-version="true" defer></script>
+    <script src="~/js/admin-account.js" asp-append-version="true" defer></script>
+    <script src="~/js/admin-sidebar.js" asp-append-version="true" defer></script>
+    <script src="~/js/admin-scroll-position.js" asp-append-version="true" defer></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+
+</html>

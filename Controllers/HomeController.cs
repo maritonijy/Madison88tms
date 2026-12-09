@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.IO.Compression;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
@@ -19,17 +19,20 @@ public class HomeController : Controller
     private readonly IValidationSubmissionService _submissions;
     private readonly ISupabaseAuthService _auth;
     private readonly IAuditLogService _audit;
+    private readonly IAdminSettingsStore _settings;
 
     public HomeController(
         ILogger<HomeController> logger,
         IValidationSubmissionService submissions,
         ISupabaseAuthService auth,
-        IAuditLogService audit)
+        IAuditLogService audit,
+        IAdminSettingsStore settings)
     {
         _logger = logger;
         _submissions = submissions;
         _auth = auth;
         _audit = audit;
+        _settings = settings;
     }
 
     [AllowAnonymous]
@@ -55,6 +58,7 @@ public class HomeController : Controller
             }
         }
         model.Department = GetAssignedFormDepartment();
+        model.EnsureNamePartsFromLegacy();
         ViewData["AccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
         var accountType = User.FindFirstValue("account_type");
         ViewData["AccountType"] = accountType;
@@ -66,6 +70,7 @@ public class HomeController : Controller
     [HttpGet("/employeeform", Name = "EmployeeFormPage")]
     public async Task<IActionResult> Employee(CancellationToken cancellationToken, [FromQuery] bool newForm = false)
     {
+        var settings = await _settings.GetAsync(cancellationToken);
         ViewData["EmployeeUserId"] = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
         ViewData["EmployeeAccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
         ViewData["EmployeeProfileDepartment"] = User.FindFirstValue("profile_department") ?? string.Empty;
@@ -83,6 +88,11 @@ public class HomeController : Controller
             }
         }
         ViewData["EmployeeDraft"] = draft;
+        ViewData["TmsFormOptions"] = new
+        {
+            frequencies = settings.Frequencies,
+            workModes = settings.WorkModes
+        };
         await AuditAsync("Employee Forms", "Opened employee form", "Form");
         return View();
     }
@@ -198,6 +208,40 @@ public class HomeController : Controller
         {
             _logger.LogError(exception, "Could not load employee forms for the department PDF view.");
             return Problem("Employee forms for this department could not be loaded. Try again.", statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+    }
+
+    [Authorize(Policy = "EmployeeFormsAccess")]
+    [HttpGet("/employeeforms-pdf/download", Name = "EmployeeFormsPdfDownload")]
+    public async Task<IActionResult> EmployeeFormsPdfDownload(CancellationToken cancellationToken)
+    {
+        var department = EmployeeFormsAuthorization.GetDepartment(User) ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(department))
+            return Forbid();
+
+        try
+        {
+            var submissions = await ListEmployeeSubmissionsForDepartmentAsync(department, cancellationToken);
+            var emails = await _auth.GetEmailsByUserIdsAsync(
+                submissions.Select(record => record.UserId).Distinct().ToArray(),
+                cancellationToken);
+            var records = submissions
+                .Select(record => ToDepartmentFormRecord(record, emails))
+                .OrderByDescending(record => record.CreatedAt)
+                .ToArray();
+            var bytes = EmployeeFormsPdfBuilder.Create(records, department);
+
+            await AuditAsync("Exports", "Downloaded department employee forms as PDF", "Department", department,
+                $"{records.Length} response(s) exported as legal landscape PDF.", department);
+            return File(
+                bytes,
+                "application/pdf",
+                $"EmployeeForms_{ExcelWorkbookBuilder.ExcelFileToken(department)}_{DateTimeOffset.UtcNow:yyyyMMdd}.pdf");
+        }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
+        {
+            _logger.LogError(exception, "Could not generate the department employee forms PDF.");
+            return Problem("Employee forms could not be exported as PDF. Try again.", statusCode: StatusCodes.Status503ServiceUnavailable);
         }
     }
 
@@ -347,12 +391,18 @@ public class HomeController : Controller
         {
             if (IsEmployeeAccount())
             {
+                var settings = await _settings.GetAsync(cancellationToken);
                 var record = await _submissions.GetEmployeeSubmissionAsync(userId, id, accessToken, cancellationToken);
                 if (record is null) return NotFound();
                 ViewData["EmployeeDraft"] = record.FormData;
                 ViewData["EmployeeSubmissionId"] = record.Id;
                 ViewData["EmployeeAccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
                 ViewData["EmployeeProfileDepartment"] = User.FindFirstValue("profile_department") ?? string.Empty;
+                ViewData["TmsFormOptions"] = new
+                {
+                    frequencies = settings.Frequencies,
+                    workModes = settings.WorkModes
+                };
                 return View("Employee");
             }
             if (IsSupervisorAccount())
@@ -362,6 +412,7 @@ public class HomeController : Controller
                 var model = record.FormData.Deserialize<ValidationFormViewModel>() ?? new ValidationFormViewModel();
                 model.SubmissionId = record.Id;
                 model.Department = GetAssignedFormDepartment();
+                model.EnsureNamePartsFromLegacy();
                 ViewData["AccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
                 ViewData["AccountType"] = User.FindFirstValue("account_type");
                 ViewData["FormRouteName"] = User.FindFirstValue("account_type") == "Manager" ? "ManagerFormPage" : "SupervisorFormPage";
@@ -476,6 +527,22 @@ public class HomeController : Controller
                 TempData["FormNotice"] = "Your form was submitted and saved to your account.";
             }
 
+            var nameParts = SplitEmployeeName(employeeName);
+            try
+            {
+                await _auth.SyncEmployeeProfileAsync(
+                    userId,
+                    department,
+                    position,
+                    nameParts.GivenNames,
+                    nameParts.Surname,
+                    cancellationToken);
+            }
+            catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
+            {
+                _logger.LogWarning(exception, "Employee form {SubmissionId} was saved, but the registered account profile could not be synchronized.", submission.Id);
+            }
+
             if (!id.HasValue)
             {
                 try
@@ -555,6 +622,10 @@ public class HomeController : Controller
             ModelState.Remove(nameof(model.Department));
         }
 
+        model.EnsureNamePartsFromLegacy();
+        model.CombineNameParts();
+        ModelState.Remove(nameof(model.SupervisorName));
+
         if (!ModelState.IsValid)
         {
             ViewData["AccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
@@ -605,6 +676,22 @@ public class HomeController : Controller
             return View("Index", model);
         }
 
+        var nameParts = SplitEmployeeName(model.SupervisorName);
+        try
+        {
+            await _auth.SyncEmployeeProfileAsync(
+                userId,
+                department,
+                model.Position,
+                nameParts.GivenNames,
+                nameParts.Surname,
+                cancellationToken);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
+        {
+            _logger.LogWarning(exception, "Validation submission {SubmissionId} was saved, but the registered account profile could not be synchronized.", submission.Id);
+        }
+
         if (!isEditSave && !model.SubmissionId.HasValue)
         {
             try
@@ -651,96 +738,147 @@ public class HomeController : Controller
     private static string BuildReport(ValidationFormViewModel model, string accountRole)
     {
         static string E(string? value) => WebUtility.HtmlEncode(value ?? string.Empty);
+        static string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value!;
+        static string Format(IFormattable value) => value.ToString("0.##", CultureInfo.InvariantCulture) ?? string.Empty;
 
-        var html = new StringBuilder("""
-            <!doctype html>
-            <html lang="en">
-            <head>
-              <meta charset="utf-8">
-              <meta name="viewport" content="width=device-width, initial-scale=1">
-              <title>Supervisor Validation Report</title>
-              <style>
-                @page{size:legal landscape;margin:12mm}
-                body{font:15px/1.5 "Segoe UI",Arial,sans-serif;color:#203044;background:#f2f5f9;margin:0;padding:32px}
-                main{max-width:1100px;margin:auto;background:#fff;padding:32px;border-radius:14px}
-                .brand{display:block;width:min(210px,52vw);height:auto;margin:0 auto 18px}
-                h1,h2{color:#163d63}h1{margin:0 0 8px}h2{margin-top:28px;border-bottom:1px solid #dbe4ed;padding-bottom:8px}
-                .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
-                .meta div,.answer{background:#f5f8fb;border:1px solid #e1e8f0;border-radius:8px;padding:12px}
-                .label{display:block;color:#536a82;font-size:12px;font-weight:700;text-transform:uppercase}
-                table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #dbe4ed;padding:8px;text-align:left;vertical-align:top}
-                th{background:#e9f0f7}pre{white-space:pre-wrap;font:inherit;margin:6px 0 0}@media print{body{background:#fff;padding:0}main{padding:0}.print-note{display:none}}
-              </style>
-            </head>
-            <body><main>
-            <img class="brand" src="/images/m88_logo.png" alt="Madison88">
-            <h1>Time and Motion Study - @(accountRole == "Manager" ? "Manager Validation Form" : "Supervisor Validation Form")</h1>
-            <h2>A. Manager/Supervisor Information</h2>
-            <div class="meta">
-            """);
-
-        void Meta(string label, string? value) =>
-            html.Append("<div><span class=\"label\">").Append(E(label)).Append("</span>")
-                .Append(E(value)).Append("</div>");
-
-        Meta("Manager/Supervisor", model.SupervisorName);
-        Meta("Department / Team", model.Department);
-        Meta("Position / Role", model.Position);
-        Meta("Team headcount (FTE)", model.Headcount.ToString("0.##"));
-        Meta("Employees included", model.EmployeeCount.ToString());
-        Meta("Study date", model.StudyDate?.ToString("yyyy-MM-dd"));
-        html.Append("</div><h2>B. Role / Process Validation</h2>");
+        var roleLabel = accountRole == "Manager" ? "Manager" : "Supervisor";
+        var generatedAt = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(8))
+            .ToString("yyyy-MM-dd h:mm tt", CultureInfo.InvariantCulture);
         var averageTaskPercentage = model.Rows.Count == 0 ? 0m : model.Rows.Average(row => row.TaskPercentage);
         var totalVolume = model.Rows.Sum(row => row.VolumePerDay);
         var totalAverageMinutes = model.Rows.Sum(row => row.AverageMinutes);
-        var totalTaskDurationMinutes = model.Rows.Sum(row =>
+        var totalTaskDurationHours = model.Rows.Sum(row =>
             row.StartTime.HasValue && row.EndTime.HasValue
-                ? (row.EndTime.Value.ToTimeSpan() - row.StartTime.Value.ToTimeSpan()).TotalMinutes
+                ? (row.EndTime.Value.ToTimeSpan() - row.StartTime.Value.ToTimeSpan()).TotalHours
                 : 0d);
-        var totalTaskDurationHours = totalTaskDurationMinutes / 60;
         var averageTeamPercentage = model.Rows.Count == 0 ? 0m : model.Rows.Average(row => row.TeamPercentage);
         var averageReworkPercentage = model.Rows.Count == 0 ? 0m : model.Rows.Average(row => row.ReworkPercentage);
-        html.Append("""
-            <table><thead><tr><th>Task / Process</th><th>Task Percentage</th><th>Frequency</th>
-            <th>Volume</th><th>Average Minutes/Instance</th><th>Start Time</th><th>End Time</th>
-            <th>Percentage of Team Performing</th><th>Consistent with Employee Log</th><th>Difference / Remarks</th><th>Main Waiting Cause</th>
-            <th>Rework (Approx. % of Transactions)</th><th>Work Mode</th><th>Basis</th></tr></thead><tbody>
-            """);
 
+        var fields = new StringBuilder();
+        void Field(string label, string? value) =>
+            fields.Append("<div class=\"field\"><label>").Append(E(label)).Append("</label><p class=\"field-value\">")
+                .Append(E(Display(value))).Append("</p></div>");
+        Field("Manager/supervisor name", model.SupervisorName);
+        Field("Department / team", model.Department);
+        Field("Position / role", model.Position);
+        Field("Team headcount (FTE)", Format(model.Headcount));
+        Field("Employees included", model.EmployeeCount.ToString(CultureInfo.InvariantCulture));
+        Field("Study date / period", model.StudyDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+
+        var rows = new StringBuilder();
+        if (model.Rows.Count == 0)
+        {
+            rows.Append("<tr><td colspan=\"14\">No task rows were entered in this form.</td></tr>");
+        }
         foreach (var row in model.Rows)
         {
-            html.Append("<tr><td>").Append(E(row.Task == "Other task" ? row.OtherTask : row.Task)).Append("</td><td>").Append(E(row.TaskPercentage.ToString("0.##"))).Append("%</td><td>")
-                .Append(E(row.Frequency)).Append("</td><td>").Append(E(row.VolumePerDay.ToString())).Append("</td><td>")
-                .Append(E(row.AverageMinutes.ToString(CultureInfo.InvariantCulture))).Append("</td><td>")
-                .Append(E(row.StartTime?.ToString("hh:mm tt", CultureInfo.InvariantCulture))).Append("</td><td>")
-                .Append(E(row.EndTime?.ToString("hh:mm tt", CultureInfo.InvariantCulture))).Append("</td><td>")
-                .Append(E(row.TeamPercentage.ToString("0.##"))).Append("%</td><td>").Append(E(row.LogMatch)).Append("</td><td>")
-                .Append(E(row.Difference)).Append("</td><td>").Append(E(row.WaitingCause))
+            var taskDisplay = string.Equals(row.Task, "Other task", StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(row.OtherTask)
+                    ? row.OtherTask
+                    : row.Task;
+            rows.Append("<tr><td>").Append(E(Display(taskDisplay))).Append("</td><td>")
+                .Append(E(Format(row.TaskPercentage))).Append("%</td><td>")
+                .Append(E(Display(row.Frequency))).Append("</td><td>")
+                .Append(E(Format(row.VolumePerDay))).Append("</td><td>")
+                .Append(E(Format(row.AverageMinutes))).Append("</td><td>")
+                .Append(E(row.StartTime?.ToString("hh:mm tt", CultureInfo.InvariantCulture) ?? "—")).Append("</td><td>")
+                .Append(E(row.EndTime?.ToString("hh:mm tt", CultureInfo.InvariantCulture) ?? "—")).Append("</td><td>")
+                .Append(E(Format(row.TeamPercentage))).Append("%</td><td>")
+                .Append(E(Display(row.LogMatch))).Append("</td><td>")
+                .Append(E(Display(row.Difference))).Append("</td><td>")
+                .Append(E(Display(row.WaitingCause)))
                 .Append(row.WaitingCause == "Other (Specify)" ? ": " + E(row.OtherCause) : string.Empty)
-                .Append("</td><td>").Append(E(row.ReworkPercentage.ToString("0.##"))).Append("%</td><td>")
-                .Append(E(row.WorkMode)).Append("</td><td>").Append(E(row.Basis)).Append("</td></tr>");
+                .Append("</td><td>").Append(E(Format(row.ReworkPercentage))).Append("%</td><td>")
+                .Append(E(Display(row.WorkMode))).Append("</td><td>")
+                .Append(E(Display(row.Basis))).Append("</td></tr>");
         }
 
-        html.Append("</tbody><tfoot><tr><th>Totals / Averages</th><td>")
-            .Append(E(averageTaskPercentage.ToString("0.##", CultureInfo.InvariantCulture))).Append("%</td><td>—</td><td>")
-            .Append(E(totalVolume.ToString(CultureInfo.InvariantCulture))).Append("</td><td>")
-            .Append(E(totalAverageMinutes.ToString(CultureInfo.InvariantCulture))).Append(" min (")
-            .Append((totalAverageMinutes / 60m).ToString("0.00", CultureInfo.InvariantCulture)).Append(" hours)</td><td colspan=\"2\">")
-            .Append(totalTaskDurationHours.ToString("0.00", CultureInfo.InvariantCulture)).Append(" hours</td><td>")
-            .Append(E(averageTeamPercentage.ToString("0.##", CultureInfo.InvariantCulture))).Append("%</td><td>—</td><td>—</td><td>—</td><td>")
-            .Append(E(averageReworkPercentage.ToString("0.##", CultureInfo.InvariantCulture))).Append("%</td><td colspan=\"2\">—</td></tr></tfoot></table>")
-            .Append("<h2>C. End-of-Day Questions</h2>");
+        var questions = new StringBuilder();
         for (var index = 0; index < ValidationFormViewModel.Questions.Length; index++)
         {
-            html.Append("<div class=\"answer\"><strong>").Append(index + 1).Append(". ")
-                .Append(E(ValidationFormViewModel.Questions[index])).Append("</strong><pre>")
-                .Append(E(model.Answers[index].Response)).Append("</pre></div>");
+            var response = index < model.Answers.Count ? model.Answers[index].Response : null;
+            questions.Append("<div class=\"question-item\"><span class=\"question-number\">").Append(index + 1)
+                .Append("</span><div class=\"question-content\"><label>")
+                .Append(E(ValidationFormViewModel.Questions[index]))
+                .Append("</label><p class=\"field-value field-value-multiline\">")
+                .Append(E(Display(response))).Append("</p></div></div>");
         }
 
-        html.Append("</main><p class=\"print-note\">Choose Save as PDF in the print dialog to save a PDF copy.</p>");
-        html.Append("<script>window.addEventListener('load',()=>window.print());</script></body></html>");
+        var html = new StringBuilder("""
+            <!doctype html>
+            <html lang="en" data-theme="light">
+            <head>
+              <meta charset="utf-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1">
+              <title>[[title]]</title>
+              <link rel="stylesheet" href="/css/site.css">
+              <link rel="stylesheet" href="/css/employee-form.css">
+              <link rel="stylesheet" href="/css/role-theme.css">
+            </head>
+            <body>
+            <main class="page-shell supervisor-print">
+            <header class="hero panel">
+              <div class="hero-mark" aria-hidden="true">SV</div>
+              <div class="hero-copy">
+                <p class="eyebrow">WORKFORCE REVIEW · VALIDATION</p>
+                <h1>[[heading]]</h1>
+                <p class="hero-description">Completed validation record · [[generated]]</p>
+              </div>
+              <div class="hero-side">
+                <div class="m88-page-brand"><img class="m88-logo m88-logo-light" src="/images/m88_logo.png" alt="Madison88"></div>
+              </div>
+            </header>
+            <section class="panel section-panel">
+              <div class="section-heading"><span class="section-number">A</span><div><p class="eyebrow">REVIEW OWNER</p><h2>[[role]] Information</h2></div></div>
+              <div class="field-grid">[[fields]]</div>
+            </section>
+            <section class="panel section-panel">
+              <div class="section-heading"><span class="section-number">B</span><div><p class="eyebrow">ACTIVITY LOG REVIEW</p><h2>Role / process validation</h2></div></div>
+              <div class="table-frame">
+                <table class="task-table form-detail-table">
+                  <thead><tr>
+                    <th scope="col">Task / Process</th><th scope="col">Task Percentage</th><th scope="col">Frequency</th>
+                    <th scope="col">Volume</th><th scope="col">Average Minutes/Instance</th><th scope="col">Start Time</th>
+                    <th scope="col">End Time</th><th scope="col">Percentage of Team Performing</th>
+                    <th scope="col">Consistent with Employee Log</th><th scope="col">Difference / Remarks</th>
+                    <th scope="col">Main Waiting Cause</th><th scope="col">Rework (Approx. % of Transactions)</th>
+                    <th scope="col">Work Mode</th><th scope="col">Basis</th>
+                  </tr></thead>
+                  <tbody>[[rows]]</tbody>
+                  <tfoot><tr>
+                    <th scope="row">Totals / Averages</th><td>[[avgTask]]%</td><td>—</td><td>[[totalVolume]]</td>
+                    <td>[[avgMinutes]] min</td><td colspan="2">[[totalHours]] hours</td><td>[[avgTeam]]%</td>
+                    <td>—</td><td>—</td><td>—</td><td>[[avgRework]]%</td><td colspan="2">—</td>
+                  </tr></tfoot>
+                </table>
+              </div>
+            </section>
+            <section class="panel section-panel">
+              <div class="section-heading"><span class="section-number section-c-number">C</span><div><p class="eyebrow">OBSERVATIONS</p><h2>Neutral validation questions</h2></div></div>
+              <div class="question-list">[[questions]]</div>
+            </section>
+            <p class="print-note">Choose “Save as PDF” in the print dialog and turn off “Headers and footers”.</p>
+            </main>
+            <script>window.addEventListener('load',()=>window.print());</script>
+            </body>
+            </html>
+            """);
+
         var reportTitle = $"TMS_{FileToken(model.Department)}_{FileToken(accountRole)}_{FileToken(Surname(model.SupervisorName))}_{SavedDateToken()}";
-        return html.ToString().Replace("<title>Supervisor Validation Report</title>", $"<title>{E(reportTitle)}</title>", StringComparison.Ordinal);
+        return html.ToString()
+            .Replace("[[title]]", E(reportTitle), StringComparison.Ordinal)
+            .Replace("[[heading]]", E($"Time and Motion Study - {roleLabel} Validation Form"), StringComparison.Ordinal)
+            .Replace("[[generated]]", E(generatedAt), StringComparison.Ordinal)
+            .Replace("[[role]]", E(roleLabel), StringComparison.Ordinal)
+            .Replace("[[fields]]", fields.ToString(), StringComparison.Ordinal)
+            .Replace("[[rows]]", rows.ToString(), StringComparison.Ordinal)
+            .Replace("[[avgTask]]", E(Format(averageTaskPercentage)), StringComparison.Ordinal)
+            .Replace("[[totalVolume]]", E(Format(totalVolume)), StringComparison.Ordinal)
+            .Replace("[[avgMinutes]]", E(Format(totalAverageMinutes)), StringComparison.Ordinal)
+            .Replace("[[totalHours]]", E(totalTaskDurationHours.ToString("0.00", CultureInfo.InvariantCulture)), StringComparison.Ordinal)
+            .Replace("[[avgTeam]]", E(Format(averageTeamPercentage)), StringComparison.Ordinal)
+            .Replace("[[avgRework]]", E(Format(averageReworkPercentage)), StringComparison.Ordinal)
+            .Replace("[[questions]]", questions.ToString(), StringComparison.Ordinal);
     }
 
     private static string FileToken(string value)
@@ -978,7 +1116,11 @@ public class HomeController : Controller
                 ? property.GetString()?.Trim() ?? string.Empty
                 : string.Empty;
 
+        var firstName = ReadText(fields, "employeeFirstName");
+        var lastName = ReadText(fields, "employeeLastName");
         employeeName = ReadText(fields, "employeeName");
+        if (string.IsNullOrWhiteSpace(employeeName))
+            employeeName = string.Join(' ', new[] { firstName, lastName }.Where(value => value.Length > 0));
         department = ReadText(fields, "departmentTeam");
         position = ReadText(fields, "positionRole");
         var immediateSupervisor = ReadText(fields, "immediateSupervisor");

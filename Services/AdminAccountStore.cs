@@ -57,12 +57,15 @@ public sealed class AdminAccountStore : IAdminAccountStore
         ILogger<AdminAccountStore> logger)
     {
         _logger = logger;
+        _rest = new SupabaseRestStore(httpFactory, supabaseOptions);
         var rawConnectionString = configuration["Admin:ConnectionString"]?.Trim() is { Length: > 0 } configured
             ? configured
             : configuration.GetConnectionString("DefaultConnection")?.Trim() ?? string.Empty;
-        _connectionString = WithShortTimeouts(rawConnectionString);
-        _rest = new SupabaseRestStore(httpFactory, supabaseOptions);
-        _useSupabase = string.IsNullOrWhiteSpace(_connectionString) && _rest.IsConfigured;
+        // The configured Supabase project is the system of record. Keep the
+        // PostgreSQL connection only as a fallback for environments without
+        // Supabase REST credentials, never as a competing data source.
+        _connectionString = _rest.IsConfigured ? string.Empty : WithShortTimeouts(rawConnectionString);
+        _useSupabase = _rest.IsConfigured;
     }
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(_connectionString) || _rest.IsConfigured;

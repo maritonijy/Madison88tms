@@ -2,6 +2,8 @@
 @{
     Layout = null;
     ViewData["Title"] = "Time and Motion Study - Employee Forms";
+    var isManager = User.HasClaim("account_type", "Manager");
+    var workspaceLabel = isManager ? "MANAGER WORKSPACE" : "SUPERVISOR WORKSPACE";
 }
 <!doctype html>
 <html lang="en">
@@ -9,6 +11,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/png" href="~/images/tms_favicon.png" asp-append-version="true" />
     <title>Time and Motion Study - Employee Forms | Madison88</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/role-theme.css" asp-append-version="true" />
@@ -20,7 +23,7 @@
     <main class="records-page">
         <header class="records-header">
             <div>
-                <p class="eyebrow">SUPERVISOR / MANAGER WORKSPACE</p>
+                <p class="eyebrow">@workspaceLabel</p>
                 <h1>Time and Motion Study - Employee Forms</h1>
                 <p>Review submitted employee responses for your assigned department, @Model.Department.</p>
             </div>
@@ -52,16 +55,24 @@
                     }
                     @if (Model.Records.Count > 0)
                     {
-                        <div class="records-table-controls">
+                        <div class="records-table-controls records-table-controls-wide">
                             <div class="records-search">
                                 <label for="employeeFormsSearch">Search responses</label>
                                 <input id="employeeFormsSearch" type="search" placeholder="Search employees, tasks, or answers"
                                        autocomplete="off" />
                             </div>
-                            <div class="records-order">
-                                <label for="employeeFormsOrderColumn">Sort by</label>
-                                <select id="employeeFormsOrderColumn" aria-label="Sort by column"></select>
-                                <select id="employeeFormsOrderDirection" aria-label="Sort direction">
+                            <div class="records-sort">
+                                <label for="employeeFormsMonth">Month</label>
+                                <input id="employeeFormsMonth" class="records-filter-month" type="month"
+                                       aria-label="Filter responses by month" />
+                                <label for="employeeFormsSortColumn">Sort by</label>
+                                <select id="employeeFormsSortColumn" aria-label="Sort by column">
+                                    <option value="date">Date</option>
+                                    <option value="email">Email</option>
+                                    <option value="employeeName">Employee Name</option>
+                                    <option value="position">Position</option>
+                                </select>
+                                <select id="employeeFormsSortDirection" aria-label="Sort direction">
                                     <option value="asc">Ascending</option>
                                     <option value="desc" selected>Descending</option>
                                 </select>
@@ -109,6 +120,7 @@
                     <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
                     <script src="~/js/employee-forms.js" asp-append-version="true"></script>
                     <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
+                <script src="~/js/auto-dismiss.js" asp-append-version="true"></script>
                 </body>
 
             </html>

@@ -1,59 +1,85 @@
 html[data-theme="light"] {
     color-scheme: light;
-    --navy: #153b5b;
-    --navy-deep: #102f4a;
-    --blue: #2d6b99;
-    --ink: #233347;
-    --muted: #596b7b;
-    --line: #dce5ee;
-    --soft: #f4f7fa;
-    --surface: #fff;
-    --red: #bd453d;
-    --role-surface: #fff;
-    --role-background: #f1f4f7;
-    --role-notice: #f6f9fc;
-    --role-table-head: #eaf1f7;
-    --role-table-foot: #f4f7fa;
-    --role-table-row: #fff;
-    --role-control: #fff;
-    --role-control-border: #cbd6e1;
-    --role-control-muted: #f4f7fa;
-    --role-placeholder: #596b7b;
-    --role-error: #8f2f29;
-    --role-error-surface: #fff1f0;
-    --role-warning: #75551c;
-    --role-warning-surface: #fff8e8;
-    --role-focus: rgba(45, 107, 153, .38);
-    --role-step-hover: #eaf1f7;
+    --navy: #2d556e;
+    --navy-deep: #254858;
+    --blue: #467f9c;
+    --ink: #33454f;
+    --muted: #5c6e7a;
+    --line: #d9e2e8;
+    --soft: #f2f5f7;
+    --surface: #fbfcfc;
+    --red: #a35a53;
+    --role-surface: #fbfcfc;
+    --role-background: #F3F5F7;
+    --role-notice: #f3f7f9;
+    --role-table-head: #e8eff3;
+    --role-table-foot: #f1f5f7;
+    --role-table-row: #fbfcfc;
+    --role-control: #fbfcfc;
+    --role-control-border: #cbd7df;
+    --role-control-muted: #f0f4f6;
+    --role-placeholder: #66757f;
+    --role-error: #994f4a;
+    --role-error-surface: #fff4f3;
+    --role-warning: #7a612c;
+    --role-warning-surface: #fff9ee;
+    --role-focus: rgba(70, 127, 156, .28);
+    --role-step-hover: #e7eff3;
+    --role-action: #33637c;
+    --role-action-hover: #2a5367;
+    --role-on-action: #fbfcfc;
+    --chart-grid: #d1dce3;
+    --chart-primary: #3f7f9e;
+    --chart-primary-hover: #b87900;
+    --chart-text: #33454f;
+    --chart-palette-1: #2d556e;
+    --chart-palette-2: #3f7f9e;
+    --chart-palette-3: #6aa6bf;
+    --chart-palette-4: #9fc8d8;
+    --chart-palette-5: #b87900;
+    --chart-palette-6: #d9922e;
 }
 
 html[data-theme="dark"] {
     color-scheme: dark;
-    --navy: #8fc5e8;
-    --navy-deep: #b0dcf4;
-    --blue: #83c9f0;
-    --ink: #e7edf3;
-    --muted: #c1ccd5;
-    --line: #344758;
-    --soft: #202d38;
-    --surface: #17222c;
-    --red: #ff9b91;
-    --role-surface: #17222c;
-    --role-background: #0f171e;
-    --role-notice: #1c2b37;
-    --role-table-head: #253744;
-    --role-table-foot: #202f3b;
-    --role-table-row: #17232d;
-    --role-control: #111b23;
-    --role-control-border: #4a5d6d;
-    --role-control-muted: #1d2a34;
-    --role-placeholder: #a9bac7;
-    --role-error: #ffb0a8;
-    --role-error-surface: #382624;
-    --role-warning: #f1d58c;
-    --role-warning-surface: #3a321e;
-    --role-focus: rgba(174, 184, 255, .72);
-    --role-step-hover: #2a4050;
+    --navy: #a3c3d4;
+    --navy-deep: #bcd4df;
+    --blue: #8fb4c5;
+    --ink: #d6dde2;
+    --muted: #a5b1ba;
+    --line: #3d4b55;
+    --soft: #26333c;
+    --surface: #202d36;
+    --red: #dfa098;
+    --role-surface: #202d36;
+    --role-background: #1a242b;
+    --role-notice: #25333c;
+    --role-table-head: #2a3b46;
+    --role-table-foot: #27373f;
+    --role-table-row: #222f38;
+    --role-control: #1e2b34;
+    --role-control-border: #4c5c66;
+    --role-control-muted: #222f38;
+    --role-placeholder: #9dabb4;
+    --role-error: #dfa098;
+    --role-error-surface: #3a2d2e;
+    --role-warning: #d3bd8b;
+    --role-warning-surface: #39342a;
+    --role-focus: rgba(155, 194, 210, .45);
+    --role-step-hover: #2b3d47;
+    --role-action: #3a748c;
+    --role-action-hover: #46849c;
+    --role-on-action: #f4f8fa;
+    --chart-grid: #526773;
+    --chart-primary: #8fbfd2;
+    --chart-primary-hover: #f4c65c;
+    --chart-text: #e8f0f4;
+    --chart-palette-1: #a9d8eb;
+    --chart-palette-2: #78b9d1;
+    --chart-palette-3: #5aa1bc;
+    --chart-palette-4: #c2dfe9;
+    --chart-palette-5: #f4c65c;
+    --chart-palette-6: #e8a64a;
 }
 
 /* Light theme uses the dark-blue logo, dark theme uses the white logo. */
@@ -68,6 +94,20 @@ html[data-theme="dark"] .m88-page-brand .m88-logo-dark { display: block; }
 html[data-theme] body {
     background: var(--role-background);
     color: var(--ink);
+    line-height: 1.62;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+}
+
+/* Match the reviewed desktop density; keep mobile and print/PDF layouts at normal scale. */
+@media screen and (min-width: 851px) {
+    html[data-theme] .page-shell,
+    html[data-theme] .employee-page,
+    html[data-theme] .records-page,
+    html[data-theme] .admin-content {
+        zoom: 1.1;
+    }
 }
 
 html[data-theme] .page-header,
@@ -78,7 +118,7 @@ html[data-theme] .records-header,
 html[data-theme] .records-card {
     border-color: var(--line);
     background: var(--role-surface);
-    box-shadow: 0 8px 26px rgba(21, 52, 78, .08);
+    box-shadow: 0 8px 24px rgba(36, 63, 79, .06);
 }
 
 html[data-theme] .page-shell {
@@ -141,7 +181,8 @@ html[data-theme] select,
 html[data-theme] textarea,
 html[data-theme] .input-suffix,
 html[data-theme] .records-search input,
-html[data-theme] .records-order select {
+html[data-theme] .records-sort select,
+html[data-theme] .records-sort input[type="month"] {
     border-color: var(--role-control-border);
     background: var(--role-control);
     color: var(--ink);
@@ -273,8 +314,8 @@ html[data-theme] .record-answer {
 
 html[data-theme] .section-title > span,
 html[data-theme] .section-number {
-    background: #17658c;
-    color: #fff;
+    background: var(--role-action);
+    color: var(--role-on-action);
 }
 
 html[data-theme] .remove-row,
@@ -309,53 +350,50 @@ html[data-theme] .employee-workbook-tab.is-active {
     color: var(--ink);
 }
 
-html[data-theme] .button-primary { background: #153b5b; color: #fff; }
-html[data-theme] .button-primary:hover { background: #102f4a; }
+html[data-theme] .button-primary { background: var(--role-action); color: var(--role-on-action); }
+html[data-theme] .button-primary:hover { background: var(--role-action-hover); }
 html[data-theme] .button-secondary,
 html[data-theme] .records-nav-link {
-    border-color: #cbd9e5;
-    background: #f2f6fa;
-    color: #153b5b;
+    border-color: var(--role-control-border);
+    background: var(--role-control-muted);
+    color: var(--navy);
 }
 
 html[data-theme] .button-secondary:hover,
-html[data-theme] .records-nav-link:hover { background: #e7eff6; }
+html[data-theme] .records-nav-link:hover { background: var(--role-step-hover); }
 
-html[data-theme="dark"] .button-primary { background: #1c587f; }
-html[data-theme="dark"] .button-primary:hover { background: #246b98; }
 html[data-theme="dark"] .button-secondary,
 html[data-theme="dark"] .records-nav-link {
-    border-color: #7892a4;
-    background: #263f4f;
-    color: #fff;
+    border-color: var(--role-control-border);
+    background: #2a3b46;
+    color: var(--ink);
 }
 
 html[data-theme="dark"] .button-secondary:hover,
-html[data-theme="dark"] .records-nav-link:hover { background: #29485a; }
+html[data-theme="dark"] .records-nav-link:hover { background: #32464f; }
 
 html[data-theme] .records-nav-link.button-my-forms {
-    border-color: #17658c;
-    background: #17658c;
-    color: #fff;
+    border-color: var(--role-action);
+    background: var(--role-action);
+    color: var(--role-on-action);
 }
 
 html[data-theme] .records-nav-link.button-my-forms:hover {
-    border-color: #104d6c;
-    background: #104d6c;
-    color: #fff;
+    border-color: var(--role-action-hover);
+    background: var(--role-action-hover);
+    color: var(--role-on-action);
 }
 
-html[data-theme] a { color: #464feb; }
-html[data-theme="light"] tr th { background-color: #f5f5f5; }
-html[data-theme="dark"] a { color: #aeb8ff; }
-html[data-theme="dark"] a:hover { color: #d0d4ff; }
+html[data-theme] a { color: var(--blue); }
+html[data-theme] a:hover { color: var(--navy-deep); }
+html[data-theme="light"] tr th { background-color: var(--role-table-head); }
 
 html[data-theme="dark"] .hero-mark,
 html[data-theme="dark"] .section-number,
 html[data-theme="dark"] .question-number {
-    border-color: #17658c;
-    background: #17658c;
-    color: #fff;
+    border-color: var(--role-action);
+    background: var(--role-action);
+    color: var(--role-on-action);
 }
 
 html[data-theme="dark"] tr th { background-color: var(--role-table-head); }

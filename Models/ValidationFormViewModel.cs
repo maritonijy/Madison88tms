@@ -8,8 +8,8 @@ public sealed class ValidationFormViewModel : IValidatableObject
     [JsonIgnore]
     public Guid? SubmissionId { get; set; }
 
-    public static readonly IReadOnlyDictionary<string, string[]> DepartmentRoles =
-        new Dictionary<string, string[]>
+    private static readonly Dictionary<string, string[]> _departmentRoles =
+        new(StringComparer.OrdinalIgnoreCase)
         {
             ["Accounting"] =
             [
@@ -66,7 +66,9 @@ public sealed class ValidationFormViewModel : IValidatableObject
             ]
         };
 
-    public static readonly string[] Questions =
+    public static IReadOnlyDictionary<string, string[]> DepartmentRoles => _departmentRoles;
+
+    private static string[] _questions =
     [
         "Does the activity log reasonably reflect the work performed for the role? If not, identify the specific difference and the reason.",
         "Are there recurring tasks or activities not captured in the employee log? If yes, list them.",
@@ -76,17 +78,18 @@ public sealed class ValidationFormViewModel : IValidatableObject
         "What constraints should be considered before changing the process? (e.g., approvals, controls, compliance, customer requirements, data quality, system limitations.)"
     ];
 
-    private static readonly string[] Frequencies = [
+    private static string[] _frequencies =
+    [
         "Daily",
         "Weekly",
         "Monthly",
         "Quarterly",
-        "Per Season(FS)",
-        "Per Season(SS)",
-        "Semi-Annual",
+        "Per season (FS)",
+        "Per season (SS)",
+        "Semi-annual",
         "Annually"
     ];
-    private static readonly string[] WaitingCauses =
+    private static string[] _waitingCauses =
     [
         "Approval",
         "Missing / Awaiting Information",
@@ -95,14 +98,80 @@ public sealed class ValidationFormViewModel : IValidatableObject
         "Other (Specify)",
         "None"
     ];
-    private static readonly string[] WorkModes = ["Manual", "System-assisted", "Both"];
-    private static readonly string[] BasisOptions = ["System Report", "Observed", "Estimate"];
+    private static string[] _workModes = ["Manual", "System-assisted", "Both"];
+    private static string[] _basisOptions = ["System Report", "Observed", "Estimate"];
+
+    public static string[] Questions => _questions;
+    public static string[] Frequencies => _frequencies;
+    public static string[] WaitingCauses => _waitingCauses;
+    public static string[] WorkModes => _workModes;
+    public static string[] BasisOptions => _basisOptions;
+
+    public static void ApplySettings(AdminSettingsDocument settings)
+    {
+        _departmentRoles.Clear();
+        foreach (var entry in settings.DepartmentPositions)
+        {
+            var department = entry.Key.Trim();
+            var positions = entry.Value
+                .Select(position => position.Trim())
+                .Where(position => position.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (department.Length > 0 && positions.Length > 0)
+                _departmentRoles[department] = positions;
+        }
+
+        _frequencies = NormalizeOptions(settings.Frequencies, _frequencies);
+        _workModes = NormalizeOptions(settings.WorkModes, _workModes);
+    }
+
+    private static string[] NormalizeOptions(IEnumerable<string> values, string[] fallback) =>
+        values.Select(value => value.Trim())
+            .Where(value => value.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray() is { Length: > 0 } normalized
+                ? normalized
+                : fallback;
+
+    [StringLength(120)]
+    public string SupervisorName { get; set; } = string.Empty;
 
     [Required]
-    [StringLength(120)]
+    [StringLength(60)]
     [RegularExpression(@"^[A-Z][A-Za-z]*(?:[ .'-][A-Z][A-Za-z]*)*$",
         ErrorMessage = "Use Title Case and letters only.")]
-    public string SupervisorName { get; set; } = string.Empty;
+    public string SupervisorFirstName { get; set; } = string.Empty;
+
+    [Required]
+    [StringLength(60)]
+    [RegularExpression(@"^[A-Z][A-Za-z]*(?:[ .'-][A-Z][A-Za-z]*)*$",
+        ErrorMessage = "Use Title Case and letters only.")]
+    public string SupervisorLastName { get; set; } = string.Empty;
+
+    public void EnsureNamePartsFromLegacy()
+    {
+        if ((!string.IsNullOrWhiteSpace(SupervisorFirstName) || !string.IsNullOrWhiteSpace(SupervisorLastName))
+            || string.IsNullOrWhiteSpace(SupervisorName))
+            return;
+
+        var name = SupervisorName.Trim();
+        var commaIndex = name.IndexOf(',');
+        if (commaIndex >= 0)
+        {
+            SupervisorLastName = name[..commaIndex].Trim();
+            SupervisorFirstName = name[(commaIndex + 1)..].Trim();
+            return;
+        }
+
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        SupervisorLastName = parts.Length > 1 ? parts[^1] : string.Empty;
+        SupervisorFirstName = parts.Length > 1 ? string.Join(' ', parts[..^1]) : name;
+    }
+
+    public void CombineNameParts() => SupervisorName = string.Join(' ',
+        new[] { SupervisorFirstName.Trim(), SupervisorLastName.Trim() }
+            .Where(value => value.Length > 0));
 
     [Required(ErrorMessage = "Select a department or team.")]
     public string Department { get; set; } = string.Empty;
@@ -162,17 +231,12 @@ public sealed class ValidationFormViewModel : IValidatableObject
             var row = Rows[index];
             var prefix = $"{nameof(Rows)}[{index}].";
 
-            if (row.Task == "Other task" && string.IsNullOrWhiteSpace(row.OtherTask))
-            {
-                yield return new ValidationResult("Specify the other task.", [prefix + nameof(row.OtherTask)]);
-            }
-
-            if (!Frequencies.Contains(row.Frequency))
+            if (!Frequencies.Contains(row.Frequency, StringComparer.OrdinalIgnoreCase))
             {
                 yield return new ValidationResult("Select a valid task frequency.", [prefix + nameof(row.Frequency)]);
             }
 
-            if (!WaitingCauses.Contains(row.WaitingCause))
+            if (!WaitingCauses.Contains(row.WaitingCause, StringComparer.OrdinalIgnoreCase))
             {
                 yield return new ValidationResult("Select a valid waiting cause.", [prefix + nameof(row.WaitingCause)]);
             }
@@ -182,17 +246,23 @@ public sealed class ValidationFormViewModel : IValidatableObject
                 yield return new ValidationResult("Specify the other waiting cause.", [prefix + nameof(row.OtherCause)]);
             }
 
-            if (!new[] { "Yes", "No" }.Contains(row.LogMatch))
+            if (!new[] { "Yes", "No" }.Contains(row.LogMatch, StringComparer.OrdinalIgnoreCase))
             {
                 yield return new ValidationResult("Select Yes or No.", [prefix + nameof(row.LogMatch)]);
             }
 
-            if (!WorkModes.Contains(row.WorkMode))
+            if (!WorkModes.Contains(row.WorkMode, StringComparer.OrdinalIgnoreCase))
             {
                 yield return new ValidationResult("Select a valid work mode.", [prefix + nameof(row.WorkMode)]);
             }
 
-            if (!BasisOptions.Contains(row.Basis))
+            if (string.Equals(row.Task, "Other task", StringComparison.OrdinalIgnoreCase)
+                && string.IsNullOrWhiteSpace(row.OtherTask))
+            {
+                yield return new ValidationResult("Describe the other task.", [prefix + nameof(row.OtherTask)]);
+            }
+
+            if (!BasisOptions.Contains(row.Basis, StringComparer.OrdinalIgnoreCase))
             {
                 yield return new ValidationResult("Select a valid basis.", [prefix + nameof(row.Basis)]);
             }
@@ -212,7 +282,7 @@ public sealed class ValidationTaskRow
     public string Task { get; set; } = string.Empty;
 
     [StringLength(1000)]
-    public string OtherTask { get; set; } = string.Empty;
+    public string? OtherTask { get; set; }
 
     [Required]
     [Range(typeof(decimal), "1", "100")]

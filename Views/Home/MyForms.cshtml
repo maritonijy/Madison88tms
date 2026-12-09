@@ -11,6 +11,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/png" href="~/images/tms_favicon.png" asp-append-version="true" />
     <title>My Forms | Madison88</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/role-theme.css" asp-append-version="true" />
@@ -32,11 +33,11 @@
                 <nav class="records-nav" aria-label="Form actions">
                     @if (accountType == "Employee")
                     {
-                        <a class="button button-primary" asp-route="EmployeeFormPage" asp-route-newForm="true">Add New Form</a>
+                        <a class="button button-primary" asp-route="EmployeeFormPage" asp-route-newForm="true">Add Another Response</a>
                     }
                     else
                     {
-                        <a class="button button-primary" asp-route="@(accountType == "Manager" ? "ManagerFormPage" : "SupervisorFormPage")" asp-route-newForm="true">Add New Form</a>
+                        <a class="button button-primary" asp-route="@(accountType == "Manager" ? "ManagerFormPage" : "SupervisorFormPage")" asp-route-newForm="true">Add Another Response</a>
                         <a class="button button-secondary" asp-route="EmployeeFormsPage">Employee Forms</a>
                     }
                 </nav>
@@ -77,9 +78,9 @@
                                 <input id="formsSearch" type="search" placeholder="Search by form, department, or position" autocomplete="off" />
                             }
                         </div>
-                        <div class="records-order">
-                            <label for="formsOrder">Order by</label>
-                            <select id="formsOrder">
+                        <div class="records-sort">
+                            <label for="formsSort">Sort by</label>
+                            <select id="formsSort">
                                 <option value="desc" selected>Newest first</option>
                                 <option value="asc">Oldest first</option>
                             </select>
@@ -152,6 +153,7 @@
         <script src="~/js/my-forms.js" asp-append-version="true"></script>
         <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
         <script src="~/js/button-feedback.js" asp-append-version="true"></script>
+    <script src="~/js/auto-dismiss.js" asp-append-version="true"></script>
     </body>
 
 </html>

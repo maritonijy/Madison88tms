@@ -5,9 +5,8 @@
     const email = form?.querySelector('input[type="email"]');
     const code = document.getElementById("reset-otp-code");
     const sendButton = document.getElementById("send-password-reset-otp");
-    const resendButton = document.getElementById("resend-password-reset-otp");
     const verifyButton = document.getElementById("verify-password-reset-otp");
-    if (!form || !status || !otpSection || !email || !code || !sendButton || !resendButton || !verifyButton) return;
+    if (!form || !status || !otpSection || !email || !code || !sendButton || !verifyButton) return;
 
     let emailAtCodeRequest = "";
     let cooldownTimer;
@@ -15,8 +14,11 @@
     email.addEventListener("input", () => {
         if (emailAtCodeRequest && email.value.trim().toLowerCase() !== emailAtCodeRequest) {
             emailAtCodeRequest = "";
+            window.clearInterval(cooldownTimer);
             otpSection.hidden = true;
             code.value = "";
+            sendButton.disabled = false;
+            sendButton.textContent = "Send OTP";
             verifyButton.disabled = true;
             showStatus("Email changed. Request a new OTP for this address.", false);
         }
@@ -28,7 +30,6 @@
     });
 
     sendButton.addEventListener("click", () => sendOtp(sendButton));
-    resendButton.addEventListener("click", () => sendOtp(resendButton));
     verifyButton.addEventListener("click", verifyOtp);
     form.addEventListener("submit", event => {
         event.preventDefault();
@@ -53,7 +54,8 @@
                     showStatus("Too many requests. Please wait before requesting another OTP.", false);
                     startCooldown(Number(result.retryAfterSeconds) || 60);
                 } else {
-                    showStatus(result.message || "The OTP could not be sent. Try again later.", false);
+                    const smtpStatus = result.smtpStatus ? ` (SMTP status: ${result.smtpStatus})` : "";
+                    showStatus((result.message || "The OTP could not be sent. Try again later.") + smtpStatus, false);
                     button.disabled = false;
                 }
                 return;
@@ -64,7 +66,7 @@
             code.value = "";
             verifyButton.disabled = true;
             code.focus();
-            showStatus(result.message || "If an account exists for this email, an OTP has been sent.", true);
+            showStatus(result.message || "Email sent. Check your inbox for your password reset code.", true);
             startCooldown(Number(result.retryAfterSeconds) || 60);
         } catch {
             showStatus("Could not connect to the password recovery service. Check your connection and try again.", false);
@@ -136,23 +138,18 @@
 
     function startCooldown(seconds) {
         window.clearInterval(cooldownTimer);
-        const buttons = [sendButton, resendButton];
-        buttons.forEach(button => { button.disabled = true; });
+        sendButton.disabled = true;
         let remaining = seconds;
-        sendButton.textContent = `Send OTP in ${remaining}s`;
-        resendButton.textContent = `Resend OTP in ${remaining}s`;
+        sendButton.textContent = `Resend OTP in ${remaining}s`;
         cooldownTimer = window.setInterval(() => {
             remaining--;
             if (remaining <= 0) {
                 window.clearInterval(cooldownTimer);
                 sendButton.disabled = false;
-                resendButton.disabled = false;
-                sendButton.textContent = "Send OTP";
-                resendButton.textContent = "Resend OTP";
+                sendButton.textContent = "Resend OTP";
                 return;
             }
-            sendButton.textContent = `Send OTP in ${remaining}s`;
-            resendButton.textContent = `Resend OTP in ${remaining}s`;
+            sendButton.textContent = `Resend OTP in ${remaining}s`;
         }, 1000);
     }
 

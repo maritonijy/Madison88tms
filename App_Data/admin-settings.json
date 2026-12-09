@@ -1,0 +1,76 @@
+{
+  "companyName": "Madison88",
+  "acceptedEmailDomains": [
+    "@madison88.com",
+    ".madison88@outlook.com"
+  ],
+  "timeZone": "Asia/Manila",
+  "dateTimeFormat": "MMM d, yyyy, hh:mm tt",
+  "defaultPageSize": 10,
+  "revokeInactiveAccess": true,
+  "requireTemporaryPasswordChange": true,
+  "sessionTimeoutMinutes": 60,
+  "departmentPositions": {
+    "Accounting": [
+      "Accounting Associate",
+      "Senior Accounting Supervisor",
+      "Lead Sr. Accounting Supervisor"
+    ],
+    "Costing": [
+      "Costing Supervisor",
+      "Supply Chain Assistant",
+      "Asia Merchandising Manager"
+    ],
+    "Human Resources \u0026 Administration": [
+      "HR Business Partner and Manager",
+      "HR and Admin Specialist",
+      "HR and Admin Coordinator",
+      "HR \u0026 Admin Associate"
+    ],
+    "Information Technology": [
+      "System Administrator",
+      "Associate Software Engineer",
+      "IT Systems Manager"
+    ],
+    "Logistic": [
+      "Global Logistics Specialist",
+      "Logistics Coordinator",
+      "Supply Chain Coordinator",
+      "Logistics Supervisor",
+      "Associate Logistics Manager"
+    ],
+    "Planning": [
+      "Planning Manager",
+      "Associate Operations Manager \u0026 Lead Process Improvement",
+      "Production Planning Supervisor",
+      "Supply Chain Coordinator",
+      "Production Planner I",
+      "Supply Chain Assistant",
+      "Planning Associate"
+    ],
+    "Purchasing": [
+      "Supply Chain Coordinator",
+      "Global Purchasing Specialist",
+      "Purchasing Assistant",
+      "Supply Chain Assistant",
+      "Supply Chain / HR \u0026 Admin Assistant",
+      "Purchasing Coordinator",
+      "Associate Purchasing Manager"
+    ]
+  },
+  "frequencies": [
+    "Daily",
+    "Weekly",
+    "Monthly",
+    "Quarterly",
+    "Per season (FS)",
+    "Per season (SS)",
+    "Semi-annual",
+    "Annually"
+  ],
+  "workModes": [
+    "Manual",
+    "System-assisted",
+    "Both"
+  ]
+}

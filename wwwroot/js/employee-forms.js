@@ -2,14 +2,15 @@
     const dataElement = document.getElementById("employeeFormsData");
     const table = document.getElementById("employeeFormsTable");
     const search = document.getElementById("employeeFormsSearch");
-    const orderColumn = document.getElementById("employeeFormsOrderColumn");
-    const orderDirection = document.getElementById("employeeFormsOrderDirection");
+    const monthFilter = document.getElementById("employeeFormsMonth");
+    const sortColumn = document.getElementById("employeeFormsSortColumn");
+    const sortDirection = document.getElementById("employeeFormsSortDirection");
     const exportButton = document.getElementById("exportDepartmentCsv");
     const sheetDescription = document.getElementById("employeeSheetDescription");
     const searchEmpty = document.getElementById("employeeSearchEmpty");
     const responsePanel = document.getElementById("employeeResponsesPanel");
     const sheetTabs = [...document.querySelectorAll(".employee-workbook-tab")];
-    if (!dataElement || !table || !search || !orderColumn || !orderDirection) return;
+    if (!dataElement || !table || !search || !monthFilter || !sortColumn || !sortDirection) return;
 
     const get = (object, key) => {
         if (!object || typeof object !== "object") return undefined;
@@ -109,10 +110,6 @@
             `C - ${index + 1}. ${questions[index] || `Answer ${index + 1}`}`),
         "Action"
     ];
-    const columnIndexes = [
-        ["Date and Time the Form Was Saved/Completed", 0],
-        ...allHeaders.slice(1, -1).map((label, index) => [label, index + 1])
-    ];
     const head = table.tHead;
     const headerRow = head.insertRow();
     for (const label of allHeaders) {
@@ -121,16 +118,9 @@
         cell.textContent = label;
         headerRow.append(cell);
     }
-    for (const [label, index] of columnIndexes) {
-        const option = document.createElement("option");
-        option.value = String(index);
-        option.textContent = label;
-        orderColumn.append(option);
-    }
-    orderColumn.value = "0";
-
     const valueRows = rows.flatMap(({ record, formData, activities, answers }) => {
         const fields = get(formData, "fields") || {};
+        const studyDate = get(fields, "studyDate") || get(record, "StudyDate");
         const submissionData = [
             dateTime(get(record, "CreatedAt")),
             "Time and Motion Study - Employee Forms",
@@ -140,7 +130,7 @@
             get(fields, "positionRole") || get(record, "Position"),
             "Submitted",
             get(fields, "immediateSupervisor"),
-            dateOnly(get(fields, "studyDate") || get(record, "StudyDate")),
+            dateOnly(studyDate),
             get(fields, "totalWorkingHours")
         ].map(text);
         const submissionActivities = activities.length ? activities : [null];
@@ -151,6 +141,10 @@
                 record,
                 values: [...submissionData, ...taskValues, ...answerValues],
                 timestamp: new Date(get(record, "CreatedAt")).getTime(),
+                email: text(get(record, "Email")),
+                employeeName: text(get(fields, "employeeName") || get(record, "EmployeeName")),
+                position: text(get(fields, "positionRole") || get(record, "Position")),
+                studyMonth: String(studyDate || "").slice(0, 7),
                 taskIndex
             };
         });
@@ -159,15 +153,16 @@
     let activeUserId = "";
     const render = () => {
         const query = search.value.trim().toLocaleLowerCase();
-        const columnIndex = Number(orderColumn.value) || 0;
-        const direction = orderDirection.value === "asc" ? 1 : -1;
+        const sortKey = sortColumn.value || "date";
+        const direction = sortDirection.value === "asc" ? 1 : -1;
         const filtered = valueRows.filter(row =>
             (!activeUserId || String(get(row.record, "UserId")) === activeUserId)
+            && (!monthFilter.value || row.studyMonth === monthFilter.value)
             && row.values.join(" ").toLocaleLowerCase().includes(query));
         filtered.sort((left, right) => {
-            if (columnIndex === 0) return (left.timestamp - right.timestamp) * direction || left.taskIndex - right.taskIndex;
-            const leftText = left.values[columnIndex] || "";
-            const rightText = right.values[columnIndex] || "";
+            if (sortKey === "date") return (left.timestamp - right.timestamp) * direction || left.taskIndex - right.taskIndex;
+            const leftText = left[sortKey] || "";
+            const rightText = right[sortKey] || "";
             const leftNumber = Number(leftText);
             const rightNumber = Number(rightText);
             if (leftText && rightText && Number.isFinite(leftNumber) && Number.isFinite(rightNumber))
@@ -192,8 +187,9 @@
         return filtered;
     };
     search.addEventListener("input", render);
-    orderColumn.addEventListener("change", render);
-    orderDirection.addEventListener("change", render);
+    monthFilter.addEventListener("change", render);
+    sortColumn.addEventListener("change", render);
+    sortDirection.addEventListener("change", render);
     sheetTabs.forEach(tab => tab.addEventListener("click", () => {
         activeUserId = tab.dataset.sheetUserId || "";
         sheetTabs.forEach(item => {

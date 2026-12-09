@@ -89,6 +89,12 @@ public sealed class EmployeeFormFieldsViewModel
     [JsonPropertyName("employeeName")]
     public string EmployeeName { get; init; } = string.Empty;
 
+    [JsonPropertyName("employeeFirstName")]
+    public string EmployeeFirstName { get; init; } = string.Empty;
+
+    [JsonPropertyName("employeeLastName")]
+    public string EmployeeLastName { get; init; } = string.Empty;
+
     [JsonPropertyName("departmentTeam")]
     public string DepartmentTeam { get; init; } = string.Empty;
 

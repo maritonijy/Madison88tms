@@ -125,12 +125,27 @@ builder.Services.AddRateLimiter(options =>
             cancellationToken);
     };
 });
-builder.Services.AddHttpClient<ISupabaseAuthService, SupabaseAuthService>();
-builder.Services.AddHttpClient<IValidationSubmissionService, SupabaseValidationSubmissionService>();
+builder.Services.AddHttpClient(nameof(SupabaseRestStore), client =>
+{
+    // A failed reporting/audit dependency must not leave the admin page waiting
+    // for the default long HttpClient timeout.
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
+builder.Services.AddHttpClient<ISupabaseAuthService, SupabaseAuthService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
+builder.Services.AddHttpClient<IValidationSubmissionService, SupabaseValidationSubmissionService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
 builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 builder.Services.AddScoped<IAdminAccountStore, AdminAccountStore>();
+builder.Services.AddScoped<IAccountAccessGuard, AccountAccessGuard>();
+builder.Services.AddSingleton<IAdminSettingsStore, AdminSettingsStore>();
 builder.Services.AddScoped<IUserSignupStore, UserSignupStore>();
 builder.Services.AddHostedService<AdminAccountBootstrapService>();
+builder.Services.AddHostedService<AdminSettingsBootstrapService>();
 builder.Services.AddAuthentication("SupervisorCookie")
     .AddCookie("SupervisorCookie", options =>
     {
@@ -143,6 +158,22 @@ builder.Services.AddAuthentication("SupervisorCookie")
             ? CookieSecurePolicy.SameAsRequest
             : CookieSecurePolicy.Always;
         options.ExpireTimeSpan = TimeSpan.FromHours(1);
+        // A deactivated account loses access immediately: the cookie is rejected
+        // as soon as the account no longer reports as active in Supabase Auth.
+        options.Events = new Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationEvents
+        {
+            OnValidatePrincipal = async context =>
+            {
+                var identifier = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (!Guid.TryParse(identifier, out var userId)) return;
+
+                var guard = context.HttpContext.RequestServices.GetRequiredService<IAccountAccessGuard>();
+                if (await guard.IsActiveAsync(userId, context.HttpContext.RequestAborted)) return;
+
+                context.RejectPrincipal();
+                await Microsoft.AspNetCore.Authentication.AuthenticationHttpContextExtensions.SignOutAsync(context.HttpContext, "SupervisorCookie");
+            }
+        };
     });
 builder.Services.AddAuthorization(options =>
 {
@@ -168,6 +199,11 @@ app.Logger.LogInformation(
         && !string.IsNullOrWhiteSpace(builder.Configuration["Brevo:SmtpPassword"]),
     !string.IsNullOrWhiteSpace(builder.Configuration["EmailSettings:Email"])
         && !string.IsNullOrWhiteSpace(builder.Configuration["EmailSettings:Password"]));
+app.Logger.LogInformation(
+    "Supabase data source: {SupabaseUrl}; REST credentials loaded: {SupabaseReady}",
+    builder.Configuration["Supabase:Url"] ?? "(not configured)",
+    !string.IsNullOrWhiteSpace(builder.Configuration["Supabase:AnonKey"])
+        && !string.IsNullOrWhiteSpace(builder.Configuration["Supabase:ServiceRoleKey"]));
 
 
 // Configure the HTTP request pipeline.

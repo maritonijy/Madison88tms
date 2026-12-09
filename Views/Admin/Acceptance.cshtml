@@ -1,0 +1,97 @@
+@model SupervisorValidation.Models.AdminAcceptanceViewModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Acceptance Checks";
+}
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/png" href="~/images/tms_favicon.png" asp-append-version="true" />
+    <title>Acceptance Checks | Madison88 Admin</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/role-theme.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/role-account-menu.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+</head>
+
+<body>
+    <partial name="_RoleAccountMenu" />
+    <main class="records-page admin-page">
+        <header class="records-header">
+            <div>
+                <p class="eyebrow">ADMINISTRATOR WORKSPACE</p>
+                <h1>Acceptance Checks</h1>
+                <p>Module checks verified on this build, with the result recorded for each one.</p>
+            </div>
+            <div class="records-header-actions">
+                <partial name="_M88Logo" />
+            </div>
+        </header>
+
+        <partial name="_AdminNav" />
+
+        <section class="admin-stat-grid" aria-label="Acceptance summary">
+            <article class="admin-stat">
+                <p class="admin-stat-label">Checks</p>
+                <p class="admin-stat-value">@Model.TotalCount</p>
+                <p class="admin-stat-hint">Modules covered by this checklist</p>
+            </article>
+            <article class="admin-stat">
+                <p class="admin-stat-label">Passed</p>
+                <p class="admin-stat-value">@Model.PassedCount</p>
+                <p class="admin-stat-hint">@(Model.TotalCount == 0 ? "No checks recorded"
+                    : $"{Model.PassedCount * 100.0 / Model.TotalCount:0.#}% of the checklist")</p>
+            </article>
+            <article class="admin-stat">
+                <p class="admin-stat-label">Failed</p>
+                <p class="admin-stat-value">@Model.FailedCount</p>
+                <p class="admin-stat-hint">Items requiring a fix</p>
+            </article>
+        </section>
+
+        <section class="records-card">
+            <h2>Module checklist</h2>
+            @if (Model.Checks.Count == 0)
+            {
+                <p class="records-empty">No acceptance checks are configured.</p>
+            }
+            else
+            {
+                <div class="records-table-wrap">
+                    <table class="records-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">#</th>
+                                <th scope="col">Check</th>
+                                <th scope="col">Result</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var index = 0; index < Model.Checks.Count; index++)
+                            {
+                                var check = Model.Checks[index];
+                                <tr>
+                                    <td class="admin-muted">@(index + 1)</td>
+                                    <th scope="row">@check.Name</th>
+                                    <td>
+                                        <span
+                                            class="admin-result @(check.Passed ? "admin-result-ok" : "admin-result-fail")">@check.Status</span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    </main>
+
+    <form id="logoutForm" asp-route="LogoutPage" method="post" hidden>@Html.AntiForgeryToken()</form>
+    <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
+    <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
+</body>
+
+</html>

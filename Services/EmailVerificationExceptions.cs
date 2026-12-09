@@ -1,5 +1,3 @@
-using System.Net.Mail;
-
 namespace SupervisorValidation.Services;
 
 public sealed class OtpRateLimitException(string message, int retryAfterSeconds) : Exception(message)
@@ -9,8 +7,8 @@ public sealed class OtpRateLimitException(string message, int retryAfterSeconds)
 
 public sealed class EmailDeliveryException(
     string message,
-    SmtpStatusCode smtpStatusCode,
+    string smtpStatusCode,
     Exception innerException) : Exception(message, innerException)
 {
-    public SmtpStatusCode SmtpStatusCode { get; } = smtpStatusCode;
+    public string SmtpStatusCode { get; } = smtpStatusCode;
 }

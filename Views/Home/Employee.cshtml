@@ -7,6 +7,11 @@
         ? savedDraft
         : JsonSerializer.SerializeToElement<object?>(null);
     var questions = EmployeeFormDataViewModel.Questions;
+    var formOptions = ViewData["TmsFormOptions"] ?? new
+    {
+        frequencies = ValidationFormViewModel.Frequencies,
+        workModes = ValidationFormViewModel.WorkModes
+    };
 }
 <!doctype html>
 <html lang="en">
@@ -15,7 +20,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#153b5b" />
+    <link rel="icon" type="image/png" href="~/images/tms_favicon.png" asp-append-version="true" />
     <title>@ViewData["Title"] | Madison88</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/employee-form.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/role-theme.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/role-account-menu.css" asp-append-version="true" />
@@ -74,13 +81,14 @@
                             <section class="form-card" aria-labelledby="employee-info-heading">
                                 <div class="section-title"><span>A</span>
                                     <div>
-                                        <p class="eyebrow">EMPLOYEE DETAILS</p>
                                         <h2 id="employee-info-heading">Employee Information</h2>
                                     </div>
                                 </div>
                                 <div class="field-grid">
-                                        <div class="field"><label for="employeeName">Employee Name <b>*</b></label><input id="employeeName"
-                                                                                                                          name="employeeName" autocomplete="name" placeholder="Enter your full name" required /></div>
+                                        <div class="field"><label for="employeeFirstName">First Name <b>*</b></label><input id="employeeFirstName"
+                                                                                                                          name="employeeFirstName" autocomplete="given-name" placeholder="First Name" required /></div>
+                                        <div class="field"><label for="employeeLastName">Last Name <b>*</b></label><input id="employeeLastName"
+                                                                                                                          name="employeeLastName" autocomplete="family-name" placeholder="Last Name" required /></div>
                                         <div class="field"><label for="departmentTeam">Department / Team <b>*</b></label><select
                                             id="departmentTeam" name="departmentTeam" required disabled aria-readonly="true">
                                             @if (string.IsNullOrWhiteSpace(ViewData["EmployeeProfileDepartment"] as string))
@@ -113,7 +121,6 @@
                                     <section class="form-card" aria-labelledby="activity-heading">
                                         <div class="section-title"><span>B</span>
                                             <div>
-                                                <p class="eyebrow">ONE-DAY ACTIVITY LOG</p>
                                                 <h2 id="activity-heading">Activity Log</h2>
                                             </div>
                                         </div>
@@ -160,7 +167,6 @@
                                             <section class="form-card" aria-labelledby="questions-heading">
                                                 <div class="section-title"><span>C</span>
                                                     <div>
-                                                        <p class="eyebrow">END-OF-DAY REFLECTION</p>
                                                         <h2 id="questions-heading">End-of-Day Questions</h2>
                                                     </div>
                                                 </div>
@@ -198,10 +204,13 @@
                                                     type="application/json">@Html.Raw(JsonSerializer.Serialize(ValidationFormViewModel.DepartmentRoles))</script>
                                             <script id="saved-employee-draft"
                                                     type="application/json">@Html.Raw(JsonSerializer.Serialize(employeeDraft))</script>
+                                            <script id="tms-form-options"
+                                                    type="application/json">@Html.Raw(JsonSerializer.Serialize(formOptions))</script>
                                             <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
                                             <script src="~/js/employee-form.js" asp-append-version="true"></script>
                                             <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
                                             <script src="~/js/button-feedback.js" asp-append-version="true"></script>
+                                        <script src="~/js/auto-dismiss.js" asp-append-version="true"></script>
                                         </body>
 
                                     </html>

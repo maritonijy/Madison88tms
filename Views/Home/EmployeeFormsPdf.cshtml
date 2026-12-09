@@ -36,6 +36,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/png" href="~/images/tms_favicon.png" asp-append-version="true" />
     <title>Time and Motion Study - Employee Forms | Madison88</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/role-theme.css" asp-append-version="true" />
@@ -48,7 +49,7 @@
             <div>
                 <p class="eyebrow">@Model.Department</p>
                 <h1>Time and Motion Study - Employee Forms</h1>
-                <p>Search and order responses, then use Print to save the forms as PDF.</p>
+                <p>Search and sort responses, then choose Save As PDF to save the forms.</p>
             </div>
             <div class="records-header-actions">
                 <partial name="_M88Logo" />
@@ -56,23 +57,22 @@
                     <div class="records-search">
                         <label for="pdfSearch">Search responses</label>
                         <input id="pdfSearch" type="search" placeholder="Enter a keyword" />
-                        <button class="button button-secondary" id="pdfSearchButton" type="button">Search</button>
                     </div>
-                    <div class="records-order">
-                        <label for="pdfOrderColumn">Order By:</label>
-                        <select id="pdfOrderColumn">
+                    <div class="records-sort">
+                        <label for="pdfSortColumn">Sort By:</label>
+                        <select id="pdfSortColumn">
                             <option value="date">YYYY/MM/DD - HH:MM:SS</option>
                             <option value="name">Employee Name</option>
                             <option value="department">Department/Team</option>
                             <option value="position">Position/Role</option>
                             <option value="study-date">Study Date</option>
                         </select>
-                        <select id="pdfOrderDirection" aria-label="Sort direction">
+                        <select id="pdfSortDirection" aria-label="Sort direction">
                             <option value="asc">Ascending</option>
                             <option value="desc" selected>Descending</option>
                         </select>
                     </div>
-                    <button class="button button-primary" type="button" onclick="window.print()">Print / Save as PDF</button>
+                    <a class="button button-primary" asp-route="EmployeeFormsPdfDownload">Save As PDF</a>
                 </div>
             </div>
         </header>
@@ -151,5 +151,6 @@
     <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
     <script src="~/js/employee-forms-pdf.js" asp-append-version="true"></script>
     <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
+<script src="~/js/auto-dismiss.js" asp-append-version="true"></script>
 </body>
 </html>
