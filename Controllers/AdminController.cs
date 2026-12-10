@@ -3,7 +3,6 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 using SupervisorValidation.Models;
 using SupervisorValidation.Services;
 
@@ -41,7 +40,8 @@ public sealed class AdminController(
         [FromQuery] string? departmentSource = "employee",
         [FromQuery] string? department = null,
         [FromQuery] int auditPage = 1,
-        [FromQuery] int dailyOffsetDays = 0,
+        [FromQuery] int? dailyOffsetDays = null,
+        [FromQuery] DateTime? dailyEndDate = null,
         CancellationToken cancellationToken = default)
     {
         // Storage availability is tracked per request scope, so confirm it before
@@ -219,7 +219,11 @@ public sealed class AdminController(
             ? validationRecords.Select(record => (CreatedAt: record.CreatedAt, Department: record.Department)).ToArray()
             : records.Select(record => (CreatedAt: record.CreatedAt, Department: record.Department)).ToArray();
         var todayUtc = DateTime.UtcNow.Date;
-        var dailyWindowOffsetDays = Math.Max(0, dailyOffsetDays);
+        var dailyWindowOffsetDays = dailyOffsetDays.HasValue
+            ? Math.Max(0, dailyOffsetDays.Value)
+            : dailyEndDate.HasValue
+                ? Math.Max(0, (todayUtc - dailyEndDate.Value.Date).Days)
+                : 0;
         dailyWindowOffsetDays -= dailyWindowOffsetDays % 14;
         var dailyWindowEnd = todayUtc.AddDays(-dailyWindowOffsetDays);
         var dailyWindowStart = dailyWindowEnd.AddDays(-13);
@@ -496,7 +500,6 @@ public sealed class AdminController(
 
     [HttpPost("/admin/employees/add", Name = "AdminCreateEmployee")]
     [ValidateAntiForgeryToken]
-    [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> CreateEmployee(
         AdminCreateEmployeeViewModel model,
         CancellationToken cancellationToken)
@@ -837,7 +840,6 @@ public sealed class AdminController(
 
     [HttpPost("/admin/settings/save", Name = "AdminSaveSettings")]
     [ValidateAntiForgeryToken]
-    [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> SaveSettings(AdminSettingsPostModel model, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
@@ -867,7 +869,6 @@ public sealed class AdminController(
 
     [HttpPost("/admin/settings/section-save", Name = "AdminSaveSettingsSection")]
     [ValidateAntiForgeryToken]
-    [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> SaveSettingsSection(
         AdminSettingsSectionPostModel model,
         CancellationToken cancellationToken)
@@ -924,7 +925,6 @@ public sealed class AdminController(
 
     [HttpPost("/admin/user-maintenance/add", Name = "AdminCreateManagedUser")]
     [ValidateAntiForgeryToken]
-    [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> CreateManagedUser(
         AdminManagedUserFormModel model,
         CancellationToken cancellationToken)
@@ -1008,7 +1008,6 @@ public sealed class AdminController(
 
     [HttpPost("/admin/user-maintenance/update", Name = "AdminUpdateManagedUser")]
     [ValidateAntiForgeryToken]
-    [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> UpdateManagedUser(
         AdminManagedUserFormModel model,
         CancellationToken cancellationToken)

@@ -2,7 +2,6 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using SupervisorValidation.Models;
 using SupervisorValidation.Services;
@@ -35,7 +34,6 @@ public sealed class AuthController(
 
     [HttpPost("/login")]
     [ValidateAntiForgeryToken]
-    [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> Landing(LoginViewModel model, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid) return View(model);
@@ -141,7 +139,6 @@ public sealed class AuthController(
 
     [HttpPost("/forgotpassword", Name = "PasswordResetOtpRequest")]
     [ValidateAntiForgeryToken]
-    [EnableRateLimiting("password-recovery-request")]
     public async Task<IActionResult> SendPasswordResetOtp([FromForm] RegistrationCodeRequest model, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
@@ -205,7 +202,6 @@ public sealed class AuthController(
 
     [HttpPost("/forgotpassword/verify", Name = "PasswordResetOtpVerify")]
     [ValidateAntiForgeryToken]
-    [EnableRateLimiting("password-reset")]
     public async Task<IActionResult> VerifyPasswordResetOtp([FromForm] PasswordResetOtpVerificationViewModel model, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
@@ -274,7 +270,6 @@ public sealed class AuthController(
 
     [HttpPost("/resetpassword")]
     [ValidateAntiForgeryToken]
-    [EnableRateLimiting("password-reset")]
     public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model, CancellationToken cancellationToken)
     {
         SetPasswordResetSecurityHeaders();
@@ -345,7 +340,6 @@ public sealed class AuthController(
 
     [HttpPost("/registration/check-email", Name = "RegistrationEmailCheck")]
     [ValidateAntiForgeryToken]
-    [EnableRateLimiting("otp")]
     public async Task<IActionResult> CheckRegistrationEmail([FromForm] RegistrationCodeRequest model, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
@@ -378,7 +372,6 @@ public sealed class AuthController(
 
     [HttpPost("/registration/send-code", Name = "RegistrationCodeSend")]
     [ValidateAntiForgeryToken]
-    [EnableRateLimiting("otp")]
     public async Task<IActionResult> SendRegistrationCode([FromForm] RegistrationCodeRequest model, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
@@ -415,7 +408,6 @@ public sealed class AuthController(
 
     [HttpPost("/registration")]
     [ValidateAntiForgeryToken]
-    [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> Register(RegistrationViewModel model, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid) return View(model);
@@ -475,7 +467,6 @@ public sealed class AuthController(
 
     [HttpPost("/logout", Name = "LogoutPage")]
     [ValidateAntiForgeryToken]
-    [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> Logout()
     {
         await auditLog.RecordAsync(new AuditLogEvent(

@@ -57,7 +57,7 @@ public sealed class AdminDashboardViewModel
         "employee" => "Employee accounts, completed workday forms, and activity trends.",
         "supervisor" => "Supervisor validation activity and employees covered by submitted reviews.",
         "manager" => "Manager validation activity and employees covered by submitted reviews.",
-        _ => "Company-wide statistics for employee submissions, departments, and system activity."
+        _ => "Company-wide view of employee responses, supervisor and manager validations, account totals, departments, and system activity."
     };
     public string SelectedDepartment { get; init; } = string.Empty;
     public IReadOnlyList<string> DepartmentOptions { get; init; } = [];

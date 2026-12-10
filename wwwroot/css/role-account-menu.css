@@ -129,15 +129,15 @@
 .admin-standalone-account-logout:hover { background: var(--role-action-hover, var(--navy-deep)); }
 
 html[data-theme="dark"] .role-account-menu-toggle {
-    border-color: #4c5c66;
-    background: #2a3b46;
-    color: #d9e3e9;
+    border-color: var(--role-control-border);
+    background: var(--role-control-muted);
+    color: var(--ink);
 }
 
 html[data-theme="dark"] .role-account-menu-toggle:hover,
-html[data-theme="dark"] .role-account-menu-item:hover { background: #32464f; }
+html[data-theme="dark"] .role-account-menu-item:hover { background: var(--role-step-hover); }
 
-html[data-theme="dark"] .role-account-menu-logout { color: #9fc3d6; }
+html[data-theme="dark"] .role-account-menu-logout { color: var(--blue); }
 
 html[data-theme="dark"] .admin-standalone-account {
     border-color: var(--line);
@@ -153,33 +153,33 @@ html[data-theme="dark"] .admin-standalone-account-theme {
 
 @media (prefers-color-scheme: dark) {
     html:not([data-theme]) .role-account-menu-panel {
-        border-color: #3d4b55;
-        background: #202d36;
-        color: #d6dde2;
+        border-color: var(--line);
+        background: var(--surface);
+        color: var(--ink);
     }
 
     html:not([data-theme]) .role-account-menu-toggle {
-        border-color: #4c5c66;
-        background: #2a3b46;
-        color: #d9e3e9;
+        border-color: var(--line);
+        background: var(--soft);
+        color: var(--ink);
     }
 
     html:not([data-theme]) .role-account-menu-toggle:hover,
-    html:not([data-theme]) .role-account-menu-item:hover { background: #32464f; }
+    html:not([data-theme]) .role-account-menu-item:hover { background: var(--soft); }
 
-    html:not([data-theme]) .role-account-menu-item { color: #d6dde2; }
-    html:not([data-theme]) .role-account-menu-logout { color: #9fc3d6; }
+    html:not([data-theme]) .role-account-menu-item { color: var(--ink); }
+    html:not([data-theme]) .role-account-menu-logout { color: var(--blue); }
 
     html:not([data-theme]) .admin-standalone-account {
-        border-color: #3d4b55;
-        background: #202d36;
+        border-color: var(--line);
+        background: var(--surface);
         box-shadow: 0 10px 28px rgba(0, 0, 0, .24);
     }
 
     html:not([data-theme]) .admin-standalone-account-theme {
-        border-color: #4c5c66;
-        background: #222f38;
-        color: #d6dde2;
+        border-color: var(--line);
+        background: var(--soft);
+        color: var(--ink);
     }
 }
 

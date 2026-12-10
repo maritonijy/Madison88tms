@@ -54,7 +54,7 @@
         }
         @if (Model.IsGeneralDashboard)
         {
-            <p class="admin-notice admin-notice-info" role="status"><strong>Data scope: By Employee.</strong> Response, waiting, and activity charts use saved employee form submissions. Accounts and supervisor/manager validations are counted separately.</p>
+            <p class="admin-notice admin-notice-info" role="status"><strong>Data scope: Company-wide.</strong> This dashboard combines employee responses, supervisor and manager validation submissions, account totals, department activity, waiting-time metrics, and audit activity. Use the filters on individual visuals to focus the data.</p>
         }
 
         @if (Model.IsGeneralDashboard)
@@ -420,21 +420,32 @@
                 <section class="records-card admin-daily-dashboard" aria-labelledby="daily-heading">
                     <div class="admin-chart-heading">
                         <h2 id="daily-heading">@(Model.IsGeneralDashboard ? "Employee submissions in the last 14 days" : "Submissions in the last 14 days")</h2>
-                        <form class="admin-chart-slicer" data-admin-filter-form asp-route="AdminDashboardPage" method="get">
-                            <input type="hidden" name="dashboard" value="@selectedDashboard" />
-                            <input type="hidden" name="departmentSource" value="@Model.DepartmentChartSource" />
-                            <input type="hidden" name="dailyOffsetDays" value="@Model.DailyWindowOffsetDays" />
-                            <label for="dailyDepartment">Department</label>
-                            <select id="dailyDepartment" name="department" aria-label="Choose department"
-                                    onchange="this.form.submit()">
-                                <option value="" selected="@(string.IsNullOrWhiteSpace(Model.SelectedDepartment) ? "selected" : null)">All departments</option>
-                                @foreach (var option in Model.DepartmentOptions)
-                                {
-                                    <option value="@option" selected="@(string.Equals(Model.SelectedDepartment, option, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">@option</option>
-                                }
-                            </select>
-                        </form>
                         <nav class="admin-chart-navigation" aria-label="Daily submission period navigation">
+                            <form class="admin-chart-slicer" data-admin-filter-form asp-route="AdminDashboardPage" method="get">
+                                <input type="hidden" name="dashboard" value="@selectedDashboard" />
+                                <input type="hidden" name="departmentSource" value="@Model.DepartmentChartSource" />
+                                <input type="hidden" name="dailyOffsetDays" value="@Model.DailyWindowOffsetDays" />
+                                <label for="dailyDepartment">Department</label>
+                                <select id="dailyDepartment" name="department" aria-label="Choose department"
+                                        onchange="this.form.submit()">
+                                    <option value="" selected="@(string.IsNullOrWhiteSpace(Model.SelectedDepartment) ? "selected" : null)">All departments</option>
+                                    @foreach (var option in Model.DepartmentOptions)
+                                    {
+                                        <option value="@option" selected="@(string.Equals(Model.SelectedDepartment, option, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">@option</option>
+                                    }
+                                </select>
+                            </form>
+                            <form class="admin-chart-date-picker" data-admin-filter-form asp-route="AdminDashboardPage" method="get">
+                                <input type="hidden" name="dashboard" value="@selectedDashboard" />
+                                <input type="hidden" name="departmentSource" value="@Model.DepartmentChartSource" />
+                                <input type="hidden" name="department" value="@Model.SelectedDepartment" />
+                                <label for="dailyEndDate">Period ending</label>
+                                <input id="dailyEndDate" name="dailyEndDate" type="date"
+                                       value="@Model.DailyWindowEnd.ToString("yyyy-MM-dd")"
+                                       max="@DateTime.UtcNow.ToString("yyyy-MM-dd")"
+                                       aria-label="Choose the last day in the 14-day period"
+                                       onchange="this.form.submit()" />
+                            </form>
                             <a class="admin-chart-nav-button" asp-route="AdminDashboardPage"
                                asp-route-dashboard="@selectedDashboard"
                                asp-route-auditPage="@Model.AuditPage"

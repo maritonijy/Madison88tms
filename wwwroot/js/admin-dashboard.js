@@ -1,6 +1,63 @@
 (() => {
     "use strict";
 
+    function installDailyPeriodNavigation() {
+        if (window.__adminDailyPeriodNavigationInstalled) return;
+        window.__adminDailyPeriodNavigationInstalled = true;
+
+        document.addEventListener("click", async event => {
+            const target = event.target;
+            const link = target instanceof Element
+                ? target.closest(".admin-daily-dashboard .admin-chart-nav-button[href]")
+                : null;
+            if (!link || event.defaultPrevented || event.button > 0
+                || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                return;
+            }
+
+            const currentSection = document.querySelector(".admin-daily-dashboard");
+            if (!currentSection) return;
+            if (currentSection.getAttribute("aria-busy") === "true") {
+                event.preventDefault();
+                return;
+            }
+
+            event.preventDefault();
+            currentSection.setAttribute("aria-busy", "true");
+            currentSection.classList.add("is-period-updating");
+
+            try {
+                const response = await fetch(link.href, {
+                    credentials: "same-origin",
+                    headers: {
+                        "Accept": "text/html",
+                        "X-Requested-With": "XMLHttpRequest"
+                    }
+                });
+                if (!response.ok) throw new Error(`Dashboard navigation failed (${response.status}).`);
+
+                const html = await response.text();
+                const documentFragment = new DOMParser().parseFromString(html, "text/html");
+                const nextSection = documentFragment.querySelector(".admin-daily-dashboard");
+                if (!nextSection) throw new Error("The refreshed dashboard section was not found.");
+
+                nextSection.classList.add("is-period-updating");
+                currentSection.replaceWith(nextSection);
+                window.history.pushState({ dailyPeriod: true }, "", link.href);
+                window.requestAnimationFrame(() => {
+                    window.requestAnimationFrame(() => nextSection.classList.remove("is-period-updating"));
+                });
+            } catch (error) {
+                console.error("The dashboard period could not be updated without a refresh.", error);
+                window.location.assign(link.href);
+            }
+        }, true);
+
+        window.addEventListener("popstate", () => window.location.reload());
+    }
+
+    installDailyPeriodNavigation();
+
     const holder = document.getElementById("adminDashboardCharts");
     if (!holder || typeof Chart === "undefined") {
         if (document.querySelector("[data-admin-tooltip]")) {

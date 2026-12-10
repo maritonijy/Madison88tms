@@ -7,7 +7,6 @@ using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Globalization;
-using Microsoft.AspNetCore.RateLimiting;
 using SupervisorValidation.Models;
 using SupervisorValidation.Services;
 
@@ -430,7 +429,6 @@ public class HomeController : Controller
     [HttpPost("/deleteform/{id:guid}", Name = "DeleteFormPage")]
     [Authorize]
     [ValidateAntiForgeryToken]
-    [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> DeleteForm(Guid id, CancellationToken cancellationToken)
     {
         if (!GetIdentity(out var userId, out var accessToken)) return Challenge();
@@ -486,7 +484,6 @@ public class HomeController : Controller
     [HttpPost("/employeeform/submit", Name = "EmployeeSubmissionSave")]
     [Authorize(Policy = "EmployeeOnly")]
     [ValidateAntiForgeryToken]
-    [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> SaveEmployeeSubmission([FromBody] JsonElement formData, Guid? id, CancellationToken cancellationToken)
     {
         if (formData.ValueKind != JsonValueKind.Object || !GetIdentity(out var userId, out var accessToken))
@@ -604,7 +601,6 @@ public class HomeController : Controller
     [HttpPost("/managerform")]
     [Authorize(Policy = "SupervisorOnly")]
     [ValidateAntiForgeryToken]
-    [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> Save(ValidationFormViewModel model, string saveMode = "saveAs", CancellationToken cancellationToken = default)
     {
         if (saveMode is not ("save" or "saveAs" or "submit")) return BadRequest();

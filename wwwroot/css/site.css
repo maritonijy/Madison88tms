@@ -1,16 +1,16 @@
 :root {
     color-scheme: light dark;
-    --navy: #2d556e;
-    --navy-deep: #254858;
-    --blue: #467f9c;
-    --ink: #33454f;
-    --muted: #5c6e7a;
-    --line: #d9e2e8;
-    --soft: #f2f5f7;
-    --surface: #fbfcfc;
+    --navy: #1d4f70;
+    --navy-deep: #163d57;
+    --blue: #2f7898;
+    --ink: #233b4a;
+    --muted: #567080;
+    --line: #c8d9e3;
+    --soft: #e8f0f4;
+    --surface: #f9fbfc;
     --red: #a35a53;
     --green: #4f927b;
-    --shadow: 0 10px 30px rgba(36, 63, 79, .06);
+    --shadow: 0 10px 28px rgba(24, 61, 87, .08);
     font-family: "Segoe UI", Arial, sans-serif;
     font-size: 14px;
 }
@@ -36,7 +36,7 @@ body {
     margin: 0;
     background:
         radial-gradient(ellipse at 8% 0%, rgba(190, 211, 224, .2), transparent 34rem),
-        #F3F5F7;
+        var(--role-background, #edf3f6);
     color: var(--ink);
     line-height: 1.62;
     -webkit-font-smoothing: antialiased;
@@ -1104,23 +1104,23 @@ body.auth-landing {
 /* Follow the operating system's appearance without requiring a separate theme toggle. */
 @media (prefers-color-scheme: dark) {
     :root {
-        --navy: #a3c3d4;
-        --navy-deep: #bcd4df;
-        --blue: #8fb4c5;
-        --ink: #d6dde2;
-        --muted: #a5b1ba;
-        --line: #3d4b55;
-        --soft: #26333c;
-        --surface: #202d36;
-        --red: #dfa098;
-        --green: #8fc7b1;
-        --shadow: 0 10px 30px rgba(0, 0, 0, .2);
+        --navy: #b6d8e7;
+        --navy-deep: #d1e7ef;
+        --blue: #86c0d5;
+        --ink: #e1edf2;
+        --muted: #a9c0cb;
+        --line: #3c5968;
+        --soft: #233b47;
+        --surface: #1c303c;
+        --red: #e3a49c;
+        --green: #8fd0b2;
+        --shadow: 0 12px 30px rgba(0, 0, 0, .24);
     }
 
     body {
         background:
             radial-gradient(ellipse at 8% 0%, rgba(63, 120, 152, .1), transparent 34rem),
-            #1a242b;
+            #14232d;
     }
 
     .panel,
@@ -1340,5 +1340,134 @@ html[data-theme="dark"] .confirmation-dialog-cancel:hover {
         flex: 1 1 0;
         min-width: 0;
         padding: 12px 18px;
+    }
+}
+
+/* Final login hero alignment and typography. */
+.auth-landing.auth-login .auth-login-message {
+    width: min(100%, 640px);
+    margin: 0;
+    padding: 0;
+    align-self: center;
+    justify-self: start;
+    text-align: left;
+}
+
+.auth-landing.auth-login .auth-login-message-kicker {
+    margin: 0 0 18px;
+    color: #b9dced;
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-size: clamp(17px, 1.55vw, 25px);
+    font-weight: 750;
+    letter-spacing: .18em;
+    line-height: 1.25;
+}
+
+.auth-landing.auth-login .auth-login-message h2 {
+    max-width: 640px;
+    margin: 0;
+    color: #fff;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(46px, 4.8vw, 76px);
+    font-weight: 700;
+    letter-spacing: -.045em;
+    line-height: .99;
+    text-wrap: balance;
+}
+
+.auth-landing.auth-login .auth-login-message-description {
+    max-width: 580px;
+    margin: 24px 0 26px;
+    color: rgba(255, 255, 255, .92);
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-size: clamp(15px, 1.25vw, 18px);
+    line-height: 1.55;
+    text-shadow: 0 2px 16px rgba(4, 22, 34, .28);
+}
+
+.auth-landing.auth-login .auth-login-benefits {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    margin: 0;
+    padding: 18px 0 0;
+    border-top: 1px solid rgba(139, 207, 238, .62);
+    list-style: none;
+}
+
+.auth-landing.auth-login .auth-login-benefits li {
+    display: flex;
+    min-width: 0;
+    min-height: 38px;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 0 16px;
+    color: #f5fbfd;
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-size: 13px;
+    line-height: 1.35;
+    white-space: normal;
+}
+
+.auth-landing.auth-login .auth-login-benefits li:first-child { padding-left: 0; }
+.auth-landing.auth-login .auth-login-benefits li + li { border-left: 1px solid rgba(139, 207, 238, .62); }
+.auth-landing.auth-login .auth-login-benefits svg {
+    width: 25px;
+    height: 25px;
+    flex: 0 0 25px;
+    fill: none;
+    stroke: #8dd2ef;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
+
+@media (min-width: 1101px) {
+    .auth-landing.auth-login .auth-stage {
+        grid-template-columns: minmax(390px, 470px) minmax(520px, 640px);
+        gap: clamp(56px, 6vw, 96px);
+        padding: 112px clamp(34px, 5vw, 84px) 76px;
+    }
+}
+
+@media (max-width: 1100px) {
+    .auth-landing.auth-login .auth-login-benefits {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .auth-landing.auth-login .auth-login-benefits li {
+        padding: 0 10px;
+        font-size: 12px;
+    }
+
+    .auth-landing.auth-login .auth-login-benefits li:first-child { padding-left: 0; }
+}
+
+@media (max-width: 800px) {
+    .auth-landing.auth-login .auth-login-message {
+        width: min(100%, 500px);
+    }
+
+    .auth-landing.auth-login .auth-login-message h2 {
+        font-size: clamp(42px, 8vw, 58px);
+    }
+}
+
+@media (max-width: 560px) {
+    .auth-landing.auth-login .auth-login-benefits {
+        grid-template-columns: 1fr;
+        gap: 11px;
+    }
+
+    .auth-landing.auth-login .auth-login-benefits li,
+    .auth-landing.auth-login .auth-login-benefits li:first-child {
+        padding: 0;
+    }
+
+    .auth-landing.auth-login .auth-login-benefits li + li {
+        border-top: 1px solid rgba(139, 207, 238, .45);
+        border-left: 0;
+        padding-top: 11px;
     }
 }
