@@ -1,0 +1,31 @@
+html,
+body {
+    overflow-anchor: none;
+}
+
+html.scroll-state-updating > body > :not(script):not(style):not(dialog),
+body.scroll-state-updating > :not(script):not(style):not(dialog) {
+    filter: blur(2px);
+    opacity: .82;
+    transition: filter 220ms ease, opacity 220ms ease;
+}
+
+/* Confirmation and admin dialogs already blur their backdrop. Do not stack
+   the page transition blur underneath an open dialog. */
+body.scroll-state-updating:has(dialog[open]) > :not(script):not(style):not(dialog) {
+    filter: none;
+    opacity: 1;
+}
+
+html.scroll-state-updating,
+body.scroll-state-updating {
+    transition: background-color 220ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html.scroll-state-updating > body > :not(script):not(style):not(dialog),
+    body.scroll-state-updating > :not(script):not(style):not(dialog) {
+        filter: none;
+        transition: opacity 120ms ease;
+    }
+}

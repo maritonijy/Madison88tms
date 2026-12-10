@@ -292,7 +292,7 @@
         setRowPlaceholders(rows.lastElementChild);
         updateTaskChoices();
         updateTotals();
-        rows.lastElementChild.querySelector(".core-task").focus();
+        rows.lastElementChild.querySelector(".core-task").focus({ preventScroll: true });
     });
 
     rows.addEventListener("click", async event => {
@@ -372,7 +372,7 @@
             event.preventDefault();
             const fields = [...form.querySelectorAll("input:not([type=hidden]):not([type=button]):not([type=submit]), select, textarea")]
                 .filter(item => !item.disabled && !item.hidden && item.offsetParent !== null);
-            fields[fields.indexOf(field) + 1]?.focus();
+            fields[fields.indexOf(field) + 1]?.focus({ preventScroll: true });
             return;
         }
         if (field.type === "number" &&
@@ -446,7 +446,7 @@
             event.preventDefault();
             const summary = form.querySelector(".validation-summary");
             showSaveMessage("Please fill all fields");
-            summary.focus();
+            summary.focus({ preventScroll: true });
             return;
         }
         if (wasConfirmationApproved) {

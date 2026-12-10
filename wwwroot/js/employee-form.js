@@ -436,7 +436,7 @@
         invalidFields.forEach(field => field.classList.add("invalid-field"));
         if (invalidFields.length) {
             message.textContent = "Please complete all required fields and correct the highlighted values.";
-            invalidFields[0].focus();
+            invalidFields[0].focus({ preventScroll: true });
             return false;
         }
         updateTotals();
@@ -510,7 +510,7 @@
         const textboxes = [...form.querySelectorAll("input:not([type='hidden']):not(:disabled):not([readonly])")]
             .filter(field => !field.hidden && field.getClientRects().length > 0);
         const next = textboxes[textboxes.indexOf(event.target) + 1];
-        next?.focus();
+        next?.focus({ preventScroll: true });
     });
     form.addEventListener("focusout", event => {
         const field = event.target;

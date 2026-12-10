@@ -214,7 +214,7 @@
         else if (event.key === "End") nextIndex = sheetTabs.length - 1;
         else return;
         event.preventDefault();
-        sheetTabs[nextIndex].focus();
+                sheetTabs[nextIndex].focus({ preventScroll: true });
         sheetTabs[nextIndex].click();
     }));
     render();

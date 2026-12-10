@@ -39,7 +39,7 @@
     async function sendOtp(button) {
         if (button.disabled) return;
         if (!email.reportValidity()) {
-            email.focus();
+            email.focus({ preventScroll: true });
             return;
         }
 
@@ -65,7 +65,7 @@
             otpSection.hidden = false;
             code.value = "";
             verifyButton.disabled = true;
-            code.focus();
+            code.focus({ preventScroll: true });
             showStatus(result.message || "Email sent. Check your inbox for your password reset code.", true);
             startCooldown(Number(result.retryAfterSeconds) || 60);
         } catch {

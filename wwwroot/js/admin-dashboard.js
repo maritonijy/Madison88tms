@@ -23,10 +23,7 @@
             }
 
             event.preventDefault();
-            const scrollPosition = {
-                left: window.scrollX,
-                top: window.scrollY
-            };
+            const scrollState = window.M88ScrollState?.begin();
             currentSection.setAttribute("aria-busy", "true");
 
             try {
@@ -48,18 +45,13 @@
                 // anchoring does not jump to the top when the period changes.
                 currentSection.innerHTML = nextSection.innerHTML;
                 window.history.pushState({ dailyPeriod: true }, "", link.href);
-                window.requestAnimationFrame(() => {
-                    window.requestAnimationFrame(() => window.scrollTo({
-                        left: scrollPosition.left,
-                        top: scrollPosition.top,
-                        behavior: "auto"
-                    }));
-                });
+                window.M88ScrollState?.restore(scrollState);
             } catch (error) {
                 console.error("The dashboard period could not be updated without a refresh.", error);
                 window.location.assign(link.href);
             } finally {
                 currentSection.removeAttribute("aria-busy");
+                window.M88ScrollState?.finish();
             }
         }, true);
 

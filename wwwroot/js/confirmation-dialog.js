@@ -90,7 +90,7 @@
                 activeConfirmation = null;
                 throw error;
             }
-            cancelButton.focus();
+            cancelButton.focus({ preventScroll: true });
         });
 
         return activeConfirmation;

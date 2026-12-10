@@ -102,12 +102,12 @@
     let cooldownTimer;
     sendButton.addEventListener("click", async () => {
         if (!validateRegistrationPasswords(true)) {
-            registrationConfirmPassword?.focus();
+            registrationConfirmPassword?.focus({ preventScroll: true });
             return;
         }
 
         if (!email.reportValidity()) {
-            email.focus();
+            email.focus({ preventScroll: true });
             return;
         }
 

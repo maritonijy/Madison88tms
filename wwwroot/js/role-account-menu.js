@@ -91,7 +91,7 @@
         if (menuToggle && menuPanel && event.key === "Escape" && !menuPanel.hidden) {
             menuPanel.hidden = true;
             menuToggle.setAttribute("aria-expanded", "false");
-            menuToggle.focus();
+            menuToggle.focus({ preventScroll: true });
         }
     });
 })();
