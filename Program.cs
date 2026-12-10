@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SupervisorValidation.Models;
 using SupervisorValidation.Services;
 using SupervisorValidation.Data;
@@ -143,6 +144,17 @@ using (var startupScope = app.Services.CreateScope())
         app.Logger.LogWarning("{UserSignupWarning}", userSignupWarning);
     else
         await userSignups.InitializeAsync();
+
+    var submissions = startupScope.ServiceProvider.GetRequiredService<IValidationSubmissionService>();
+    try
+    {
+        var normalizedCount = await submissions.NormalizeExistingTimeValuesAsync();
+        app.Logger.LogInformation("Existing form time data normalized: {NormalizedCount} record(s).", normalizedCount);
+    }
+    catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException or TaskCanceledException)
+    {
+        app.Logger.LogWarning(exception, "Existing form time data could not be normalized at startup. New and displayed values remain protected by the form conversion logic.");
+    }
 }
 
 if (!app.Environment.IsDevelopment())

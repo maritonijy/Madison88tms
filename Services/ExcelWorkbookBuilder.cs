@@ -40,11 +40,11 @@ public static class ExcelWorkbookBuilder
             "B - Start-End Time",
             "B - Frequency (Periodic Tasks)",
             "B - Volume (No. of Transactions)",
-            "B - Duration (Minutes)",
-            "B - Waiting/Delay (Minutes)",
+            "B - Duration (Decimal Hours)",
+            "B - Waiting/Delay (Decimal Hours)",
             "B - Delay Cause",
-            "B - Active Time (Duration-Waiting)",
-            "B - Average Time/Transaction (Active Time ÷ Volume)",
+            "B - Active Time (Decimal Hours)",
+            "B - Average Time/Transaction (Decimal Hours)",
             "B - System/Tools Used",
             "B - Work Mode"
         };
@@ -86,13 +86,13 @@ public static class ExcelWorkbookBuilder
                     activity is null ? string.Empty : $"{ExcelTime(activity.StartTime)} - {ExcelTime(activity.EndTime)}",
                     activity?.Frequency,
                     activity?.Volume,
-                    activity is null ? string.Empty : activity.DurationMinutes.ToString("0.##", CultureInfo.InvariantCulture),
-                    activity is null ? string.Empty : activity.WaitingMinutes.ToString("0.##", CultureInfo.InvariantCulture),
+                    activity is null ? string.Empty : (activity.DurationMinutes / 60m).ToString("0.00", CultureInfo.InvariantCulture),
+                    activity is null ? string.Empty : (activity.WaitingMinutes / 60m).ToString("0.00", CultureInfo.InvariantCulture),
                     activity is null
                         ? string.Empty
                         : DisplayEmployeeDelayCause(activity.DelayCause, activity.OtherDelayCause),
-                    activity is null ? string.Empty : activity.ActiveMinutes.ToString("0.##", CultureInfo.InvariantCulture),
-                    activity is null ? string.Empty : activity.AverageActiveMinutes.ToString("0.##", CultureInfo.InvariantCulture),
+                    activity is null ? string.Empty : (activity.ActiveMinutes / 60m).ToString("0.00", CultureInfo.InvariantCulture),
+                    activity is null ? string.Empty : (activity.AverageActiveMinutes / 60m).ToString("0.00", CultureInfo.InvariantCulture),
                     activity?.SystemUsed,
                     activity?.WorkMode
                 };

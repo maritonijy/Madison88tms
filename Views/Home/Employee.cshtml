@@ -1,4 +1,5 @@
 @using System.Text.Json
+@using System.Globalization
 @using SupervisorValidation.Models
 @{
     Layout = null;
@@ -10,7 +11,9 @@
     var formOptions = ViewData["TmsFormOptions"] ?? new
     {
         frequencies = ValidationFormViewModel.Frequencies,
-        workModes = ValidationFormViewModel.WorkModes
+        workModes = ValidationFormViewModel.WorkModes,
+        waitingCauses = ValidationFormViewModel.WaitingCauseOptions
+            .Select(option => new { value = option.Value, label = option.Label })
     };
 }
 <!doctype html>
@@ -114,7 +117,7 @@
                                                 <div class="field"><label for="totalWorkingHours">Total Working Hours (8–12) <b>*</b></label><select
                                                     id="totalWorkingHours" name="totalWorkingHours" required>
                                                     <option value="" disabled selected hidden>Choose total working hours</option>@for (var hour = 8; hour <= 12; hour++) {
-                                                    <option value="@hour">@hour hour@(hour == 1 ? "" : "s")</option>
+                                                    <option value="@hour.ToString("0.00", CultureInfo.InvariantCulture)">@hour.ToString("0.00", CultureInfo.InvariantCulture) hours</option>
                                                 }
                                             </select></div>
                                         </div>
@@ -128,6 +131,7 @@
                                         </div>
                                         <p class="section-description">Choose a core task for your position. Use “Other task” when the activity
                                             is not listed.</p>
+                                        <p class="section-description time-format-notice">Note: The time you enter may be automatically adjusted by the system to match our required time format.</p>
                                             <div class="table-scroll">
                                                 <table class="activity-table">
                                                     <thead>
@@ -137,11 +141,11 @@
                                                             <th>End Time</th>
                                                             <th>Frequency<br><span>(Periodic Tasks)</span></th>
                                                             <th>Volume<br><span>(No. of Transactions)</span></th>
-                                                            <th>Duration (Minutes)</th>
-                                                            <th>Waiting / Delay (Minutes)</th>
+                                                            <th>Duration (In Minutes)</th>
+                                                            <th>Waiting / Delay (In Minutes)</th>
                                                             <th>Delay Cause</th>
-                                                            <th>Active Time (Duration – Waiting)</th>
-                                                            <th>Average Time / Transaction (Active Time ÷ Volume)</th>
+                                                            <th>Active Time (In Minutes)</th>
+                                                            <th>Average Time / Transaction (In Minutes)</th>
                                                             <th>System / Tool Used</th>
                                                             <th>Work Mode</th>
                                                             <th><span class="visually-hidden">Actions</span></th>
@@ -152,11 +156,11 @@
                                                         <tr>
                                                             <th colspan="4">Totals / Averages</th>
                                                             <td id="totalVolume">0</td>
-                                                            <td id="totalDuration">0 minutes (0.00 hours)</td>
-                                                            <td id="totalWaiting">0 minutes (0.00 hours)</td>
+                                                            <td id="totalDuration"></td>
+                                                            <td id="totalWaiting"></td>
                                                             <td></td>
-                                                            <td id="totalActive">0 minutes (0.00 hours)</td>
-                                                            <td id="totalAverage">0 minutes (0.00 hours)</td>
+                                                            <td id="totalActive"></td>
+                                                            <td id="totalAverage"></td>
                                                             <td colspan="3"></td>
                                                         </tr>
                                                     </tfoot>

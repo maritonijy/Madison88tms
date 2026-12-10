@@ -13,6 +13,19 @@
     const configuredWorkModes = Array.isArray(formOptions.workModes) && formOptions.workModes.length
         ? formOptions.workModes
         : ["Manual", "System-assisted", "Both"];
+    const configuredDelayCauses = Array.isArray(formOptions.waitingCauses) && formOptions.waitingCauses.length
+        ? formOptions.waitingCauses.map(option => ({
+            value: option.value ?? option,
+            label: option.label ?? option.value ?? option
+        }))
+        : [
+            { value: "A", label: "Approval" },
+            { value: "B", label: "Missing / awaiting information" },
+            { value: "C", label: "System issue or response" },
+            { value: "D", label: "External party (customer / vendor)" },
+            { value: "E", label: "Other (specify)" },
+            { value: "N", label: "None" }
+        ];
     const message = document.getElementById("formMessage");
     const activityMessage = document.getElementById("activityMessage");
     const draftStatus = document.getElementById("draftStatus");
@@ -42,18 +55,11 @@
     const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, character => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
     })[character]);
-    const hoursToMinutes = value => {
-        const minutes = Number(value) * 60;
-        return Number.isFinite(minutes) ? String(Number(minutes.toFixed(3))) : "";
+    const decimalHours = value => {
+        const hours = Number(value);
+        return Number.isFinite(hours) ? hours.toFixed(2) : "";
     };
-    const delayCauseLabels = {
-        A: "Approval",
-        B: "Missing / awaiting information",
-        C: "System issue or response",
-        D: "External party (customer / vendor)",
-        E: "Other (specify)",
-        N: "None"
-    };
+    const delayCauseLabels = Object.fromEntries(configuredDelayCauses.map(option => [option.value, option.label]));
     const formatTime12Hour = value => {
         const match = /^(\d{1,2}):(\d{2})/.exec(String(value || ""));
         if (!match) return value || "";
@@ -66,6 +72,9 @@
         return fileToken(surname.charAt(0).toUpperCase() + surname.slice(1).toLowerCase());
     };
     const selectOptions = (values, placeholder) => `<option value="" disabled hidden selected>${placeholder}</option>${values.map(value => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join("")}`;
+    const delayCauseOptions = () => configuredDelayCauses
+        .map(option => `<option value="${escapeHtml(option.value)}">${escapeHtml(option.label)}</option>`)
+        .join("");
     const savedDateToken = () => {
         const date = new Date();
         return `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}`;
@@ -131,11 +140,11 @@
             <td><input type="time" class="end-time" name="${prefix}.EndTime" placeholder="Select an end time" required aria-label="End time"></td>
             <td><select name="${prefix}.Frequency" required aria-label="Frequency">${selectOptions(configuredFrequencies, "Choose frequency")}</select></td>
             <td><input type="number" name="${prefix}.Volume" min="0" step="1" placeholder="Enter volume" required aria-label="Volume"></td>
-            <td><input type="number" class="duration-minutes" name="${prefix}.DurationMinutes" min="0" step="1" placeholder="Calculated from times" readonly required aria-label="Duration in minutes"></td>
-            <td><input type="number" class="waiting-minutes" name="${prefix}.WaitingMinutes" min="0" step="1" placeholder="Enter minutes" required aria-label="Waiting or delay in minutes"></td>
-            <td><select class="delay-cause" name="${prefix}.DelayCause" required aria-label="Delay cause"><option value="" disabled hidden selected>Choose cause</option><option value="A">Approval</option><option value="B">Missing / awaiting information</option><option value="C">System issue or response</option><option value="D">External party (customer / vendor)</option><option value="E">Other (specify)</option><option value="N">None</option></select><input class="other-delay" name="${prefix}.OtherDelayCause" placeholder="Specify other cause" aria-label="Specify other delay cause" hidden></td>
-            <td><input class="active-time" name="${prefix}.ActiveMinutes" placeholder="Calculated automatically" readonly aria-label="Active time in minutes"></td>
-            <td><input class="average-time" name="${prefix}.AverageActiveMinutes" placeholder="Calculated automatically" readonly aria-label="Average active time per transaction in minutes"></td>
+            <td><input type="number" class="duration-hours" name="${prefix}.DurationMinutes" min="0" step="0.01" placeholder="Calculated from times" readonly required aria-label="Duration in decimal hours"></td>
+            <td><input type="number" class="waiting-hours" name="${prefix}.WaitingMinutes" min="0" step="0.01" placeholder="Enter minutes; converts to hours" required aria-label="Waiting or delay in decimal hours"></td>
+            <td><select class="delay-cause" name="${prefix}.DelayCause" required aria-label="Delay cause"><option value="" disabled hidden selected>Choose cause</option>${delayCauseOptions()}</select><input class="other-delay" name="${prefix}.OtherDelayCause" placeholder="Specify other cause" aria-label="Specify other delay cause" hidden></td>
+            <td><input class="active-hours" name="${prefix}.ActiveMinutes" placeholder="Calculated automatically" readonly aria-label="Active time in decimal hours"></td>
+            <td><input class="average-hours" name="${prefix}.AverageActiveMinutes" placeholder="Calculated automatically" readonly aria-label="Average active time per transaction in decimal hours"></td>
             <td><input class="system-input" name="${prefix}.SystemUsed" required placeholder="N/A if none" aria-label="System or tool used"></td>
             <td><select name="${prefix}.WorkMode" required aria-label="Work mode">${selectOptions(configuredWorkModes, "Choose work mode")}</select></td>
             <td><button type="button" class="remove-activity" aria-label="Remove activity row">×</button></td>
@@ -148,16 +157,18 @@
         const row = rows.lastElementChild;
         for (const [key, selector] of Object.entries({
             startTime: ".start-time", endTime: ".end-time", frequency: '[name$=".Frequency"]',
-            volume: '[name$=".Volume"]', waitingHours: ".waiting-minutes", delayCause: ".delay-cause",
+            volume: '[name$=".Volume"]', waitingHours: ".waiting-hours", delayCause: ".delay-cause",
             otherDelayCause: ".other-delay", systemUsed: ".system-input", workMode: '[name$=".WorkMode"]'
         })) {
             const field = row.querySelector(selector);
             if (field && initial[key] !== undefined) {
                 field.value = key === "waitingHours" && initial[key] !== ""
-                    ? String(Math.round((Number(initial[key]) || 0) * 60))
+                    ? Number(initial[key] || 0).toFixed(2)
                     : initial[key];
             }
         }
+        if (initial.waitingHours !== undefined && initial.waitingHours !== "")
+            row.querySelector(".waiting-hours").dataset.decimalHours = "true";
         updateTaskChoices();
         const task = row.querySelector(".task-select");
         if (initial.task) task.dataset.savedTask = initial.task;
@@ -199,45 +210,70 @@
             if (elapsed < 0) elapsed += 24 * 60;
             durationMinutes = elapsed;
         }
-        const durationField = row.querySelector(".duration-minutes");
-        durationField.value = start && end ? String(durationMinutes) : "";
+        const durationField = row.querySelector(".duration-hours");
+        durationField.value = start && end ? (durationMinutes / 60).toFixed(2) : "";
+        durationField.dataset.minutes = String(durationMinutes);
         durationField.setCustomValidity(start && end && durationMinutes <= 0 ? "End time must be after start time." : "");
-        const waitingField = row.querySelector(".waiting-minutes");
-        const waiting = Number(waitingField.value) || 0;
+        const waitingField = row.querySelector(".waiting-hours");
+        const waiting = waitingMinutes(waitingField);
         const exceedsDuration = waitingField.value !== "" && waiting > durationMinutes;
         waitingField.setCustomValidity(exceedsDuration ? "Waiting time cannot exceed duration." : "");
         const active = Math.max(durationMinutes - waiting, 0);
-        row.querySelector(".active-time").value = durationField.value === "" ? "" : String(active);
+        const activeField = row.querySelector(".active-hours");
+        activeField.value = durationField.value === "" ? "" : (active / 60).toFixed(2);
+        activeField.dataset.minutes = String(active);
         const volume = Number(row.querySelector('[name$=".Volume"]').value) || 0;
-        row.querySelector(".average-time").value = durationField.value === "" ? "" : (volume ? active / volume : 0).toFixed(3);
+        const averageField = row.querySelector(".average-hours");
+        averageField.value = durationField.value === "" ? "" : (volume ? active / volume / 60 : 0).toFixed(2);
+        averageField.dataset.minutes = String(volume ? active / volume : 0);
         updateTotals();
         if (exceedsDuration) activityMessage.textContent = "Waiting / delay time cannot exceed the activity duration.";
-        else if (!allRows().some(item => item.querySelector(".waiting-minutes").validity.customError)) activityMessage.textContent = "";
+        else if (!allRows().some(item => item.querySelector(".waiting-hours").validity.customError)) activityMessage.textContent = "";
     }
 
     function formatTimeTotal(minutes) {
-        minutes = Number(Number(minutes).toFixed(3));
-        const minuteValue = String(minutes);
-        const hours = minutes / 60;
-        return `${minuteValue} ${minutes === 1 ? "minute" : "minutes"} (${hours.toFixed(2)} ${hours === 1 ? "hour" : "hours"})`;
+        return `${(Number(minutes || 0) / 60).toFixed(2)} hours`;
     }
 
     function updateTotals() {
-        const totals = { volume: 0, duration: 0, waiting: 0, active: 0 };
+        const totals = { volume: 0, duration: 0, waiting: 0, active: 0, hasDuration: false, hasWaiting: false, hasActive: false, hasAverage: false };
         for (const row of allRows()) {
             totals.volume += Number(row.querySelector('[name$=".Volume"]').value) || 0;
-            totals.duration += Number(row.querySelector(".duration-minutes").value) || 0;
-            totals.waiting += Number(row.querySelector(".waiting-minutes").value) || 0;
-            totals.active += Number(row.querySelector(".active-time").value) || 0;
+            const durationField = row.querySelector(".duration-hours");
+            const waitingField = row.querySelector(".waiting-hours");
+            const activeField = row.querySelector(".active-hours");
+            const averageField = row.querySelector(".average-hours");
+            totals.hasDuration ||= durationField.value !== "";
+            totals.hasWaiting ||= waitingField.value !== "";
+            totals.hasActive ||= activeField.value !== "";
+            totals.hasAverage ||= averageField.value !== "";
+            totals.duration += Number(durationField.dataset.minutes) || 0;
+            totals.waiting += waitingMinutes(waitingField);
+            totals.active += Number(activeField.dataset.minutes) || 0;
         }
         document.getElementById("totalVolume").textContent = String(totals.volume);
-        document.getElementById("totalDuration").textContent = formatTimeTotal(totals.duration);
-        document.getElementById("totalWaiting").textContent = formatTimeTotal(totals.waiting);
-        document.getElementById("totalActive").textContent = formatTimeTotal(totals.active);
-        document.getElementById("totalAverage").textContent = formatTimeTotal(totals.volume ? totals.active / totals.volume : 0);
-        if (!allRows().some(row => row.querySelector(".waiting-minutes").validity.customError))
+        document.getElementById("totalDuration").textContent = totals.hasDuration ? formatTimeTotal(totals.duration) : "";
+        document.getElementById("totalWaiting").textContent = totals.hasWaiting ? formatTimeTotal(totals.waiting) : "";
+        document.getElementById("totalActive").textContent = totals.hasActive ? formatTimeTotal(totals.active) : "";
+        document.getElementById("totalAverage").textContent = totals.hasAverage
+            ? formatTimeTotal(totals.volume ? totals.active / totals.volume : 0)
+            : "";
+        if (!allRows().some(row => row.querySelector(".waiting-hours").validity.customError))
             activityMessage.textContent = "";
         return totals;
+    }
+
+    function waitingMinutes(field) {
+        const value = Number(field?.value) || 0;
+        return field?.dataset.decimalHours === "true" ? value * 60 : value;
+    }
+
+    function convertWaitingToHours(field) {
+        if (!field || field.value === "" || field.dataset.decimalHours === "true") return;
+        const minutes = Number(field.value);
+        if (!Number.isFinite(minutes) || minutes < 0) return;
+        field.value = (minutes / 60).toFixed(2);
+        field.dataset.decimalHours = "true";
     }
 
     function collectData() {
@@ -255,11 +291,11 @@
             ["task", row.querySelector(".task-select").value], ["otherTask", row.querySelector(".other-task").value],
             ["startTime", row.querySelector(".start-time").value], ["endTime", row.querySelector(".end-time").value],
             ["frequency", row.querySelector('[name$=".Frequency"]').value], ["volume", row.querySelector('[name$=".Volume"]').value],
-            ["durationHours", (Number(row.querySelector(".duration-minutes").value) / 60 || 0).toFixed(6)],
-            ["waitingHours", (Number(row.querySelector(".waiting-minutes").value) / 60 || 0).toFixed(6)],
+            ["durationHours", ((Number(row.querySelector(".duration-hours").dataset.minutes) / 60) || 0).toFixed(2)],
+            ["waitingHours", ((waitingMinutes(row.querySelector(".waiting-hours")) / 60) || 0).toFixed(2)],
             ["delayCause", row.querySelector(".delay-cause").value], ["otherDelayCause", row.querySelector(".other-delay").value],
-            ["activeHours", (Number(row.querySelector(".active-time").value) / 60 || 0).toFixed(6)],
-            ["averageActiveHours", (Number(row.querySelector(".average-time").value) / 60 || 0).toFixed(6)],
+            ["activeHours", ((Number(row.querySelector(".active-hours").dataset.minutes) / 60) || 0).toFixed(2)],
+            ["averageActiveHours", ((Number(row.querySelector(".average-hours").dataset.minutes) / 60) || 0).toFixed(2)],
             ["systemUsed", row.querySelector(".system-input").value], ["workMode", row.querySelector('[name$=".WorkMode"]').value]
         ]));
         const answers = [...form.querySelectorAll('textarea[name="answers"]')].map(field => field.value);
@@ -272,7 +308,9 @@
             for (const [id, value] of Object.entries(saved.fields || {})) {
                 if (id === "departmentTeam") continue;
                 const field = document.getElementById(id);
-                if (field) field.value = value;
+                if (field) field.value = id === "totalWorkingHours" && value !== "" && Number.isFinite(Number(value))
+                    ? Number(value).toFixed(2)
+                    : value;
             }
             restoreLegacyName(saved.fields?.employeeName);
             rows.replaceChildren();
@@ -350,12 +388,12 @@
         ];
         const details = fields.map(([label, value]) =>
             `<div class="field"><label>${escapeHtml(label)}</label><p class="field-value">${escapeHtml(value || "—")}</p></div>`).join("");
-        const activities = data.activities.map(activity => `<tr><td>${escapeHtml(activity.task === "Other task" ? activity.otherTask : activity.task)}</td><td>${escapeHtml(formatTime12Hour(activity.startTime))}</td><td>${escapeHtml(formatTime12Hour(activity.endTime))}</td><td>${escapeHtml(activity.frequency)}</td><td>${escapeHtml(activity.volume)}</td><td>${escapeHtml(hoursToMinutes(activity.durationHours))}</td><td>${escapeHtml(hoursToMinutes(activity.waitingHours))}</td><td>${escapeHtml(activity.delayCause)}${activity.otherDelayCause ? `: ${escapeHtml(activity.otherDelayCause)}` : ""}</td><td>${escapeHtml(hoursToMinutes(activity.activeHours))}</td><td>${escapeHtml(hoursToMinutes(activity.averageActiveHours))}</td><td>${escapeHtml(activity.systemUsed)}</td><td>${escapeHtml(activity.workMode)}</td></tr>`).join("");
+        const activities = data.activities.map(activity => `<tr><td>${escapeHtml(activity.task === "Other task" ? activity.otherTask : activity.task)}</td><td>${escapeHtml(formatTime12Hour(activity.startTime))}</td><td>${escapeHtml(formatTime12Hour(activity.endTime))}</td><td>${escapeHtml(activity.frequency)}</td><td>${escapeHtml(activity.volume)}</td><td>${escapeHtml(decimalHours(activity.durationHours))}</td><td>${escapeHtml(decimalHours(activity.waitingHours))}</td><td>${escapeHtml(activity.delayCause)}${activity.otherDelayCause ? `: ${escapeHtml(activity.otherDelayCause)}` : ""}</td><td>${escapeHtml(decimalHours(activity.activeHours))}</td><td>${escapeHtml(decimalHours(activity.averageActiveHours))}</td><td>${escapeHtml(activity.systemUsed)}</td><td>${escapeHtml(activity.workMode)}</td></tr>`).join("");
         const questions = [...form.querySelectorAll('textarea[name="answers"]')].map((field, index) => {
             const label = field.labels?.[0]?.textContent?.replace("*", "").trim() || `Question ${index + 1}`;
             return `<div class="question-item"><span class="question-number">${index + 1}</span><div class="question-content"><label>${escapeHtml(label)}</label><p class="field-value field-value-multiline">${escapeHtml(field.value || "—").replaceAll("\n", "<br>")}</p></div></div>`;
         }).join("");
-        return `<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Time and Motion Study - Employee Forms</title><link rel="stylesheet" href="/css/site.css"><link rel="stylesheet" href="/css/employee-form.css"><link rel="stylesheet" href="/css/role-theme.css"></head><body><main class="employee-page"><header class="page-header"><div class="header-topline"><div><p class="eyebrow">TIME AND MOTION STUDY</p><h1>Time and Motion Study - Employee Forms</h1><p class="lead">Completed workday activity record.</p></div><div class="employee-header-actions"><div class="m88-page-brand"><img class="m88-logo m88-logo-light" src="/images/m88_logo.png" alt="Madison88"></div></div></div></header><section class="form-card"><div class="section-title"><span>A</span><div><p class="eyebrow">EMPLOYEE DETAILS</p><h2>Employee Information</h2></div></div><div class="field-grid">${details}</div></section><section class="form-card"><div class="section-title"><span>B</span><div><p class="eyebrow">ONE-DAY ACTIVITY LOG</p><h2>Activity Log</h2></div></div><div class="table-scroll"><table class="activity-table"><thead><tr><th>Core Task</th><th>Start Time</th><th>End Time</th><th>Frequency<br><span>(Periodic Tasks)</span></th><th>Volume<br><span>(No. of Transactions)</span></th><th>Duration (Minutes)</th><th>Waiting / Delay (Minutes)</th><th>Delay Cause</th><th>Active Time (Duration – Waiting)</th><th>Average Time / Transaction (Active Time ÷ Volume)</th><th>System / Tool Used</th><th>Work Mode</th></tr></thead><tbody>${activities}</tbody></table></div></section><section class="form-card"><div class="section-title"><span>C</span><div><p class="eyebrow">END-OF-DAY REFLECTION</p><h2>End-of-Day Questions</h2></div></div><div class="question-list">${questions}</div></section><p class="print-note">Choose “Save as PDF” in the print dialog and turn off “Headers and footers”.</p></main><script>window.addEventListener('load',()=>window.print())</script></body></html>`;
+        return `<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Time and Motion Study - Employee Forms</title><link rel="stylesheet" href="/css/site.css"><link rel="stylesheet" href="/css/employee-form.css"><link rel="stylesheet" href="/css/role-theme.css"></head><body><main class="employee-page"><header class="page-header"><div class="header-topline"><div><p class="eyebrow">TIME AND MOTION STUDY</p><h1>Time and Motion Study - Employee Forms</h1><p class="lead">Completed workday activity record.</p></div><div class="employee-header-actions"><div class="m88-page-brand"><img class="m88-logo m88-logo-light" src="/images/m88_logo.png" alt="Madison88"></div></div></div></header><section class="form-card"><div class="section-title"><span>A</span><div><p class="eyebrow">EMPLOYEE DETAILS</p><h2>Employee Information</h2></div></div><div class="field-grid">${details}</div></section><section class="form-card"><div class="section-title"><span>B</span><div><p class="eyebrow">ONE-DAY ACTIVITY LOG</p><h2>Activity Log</h2></div></div><div class="table-scroll"><table class="activity-table"><thead><tr><th>Core Task</th><th>Start Time</th><th>End Time</th><th>Frequency<br><span>(Periodic Tasks)</span></th><th>Volume<br><span>(No. of Transactions)</span></th><th>Duration (Decimal Hours)</th><th>Waiting / Delay (Decimal Hours)</th><th>Delay Cause</th><th>Active Time (Decimal Hours)</th><th>Average Time / Transaction (Decimal Hours)</th><th>System / Tool Used</th><th>Work Mode</th></tr></thead><tbody>${activities}</tbody></table></div></section><section class="form-card"><div class="section-title"><span>C</span><div><p class="eyebrow">END-OF-DAY REFLECTION</p><h2>End-of-Day Questions</h2></div></div><div class="question-list">${questions}</div></section><p class="print-note">Choose “Save as PDF” in the print dialog and turn off “Headers and footers”.</p></main><script>window.addEventListener('load',()=>window.print())</script></body></html>`;
     }
 
     function openPrintReport(printWindow) {
@@ -420,8 +458,16 @@
     });
     rows.addEventListener("input", event => {
         const row = event.target.closest(".activity-row");
+        if (event.target.matches(".waiting-hours")) delete event.target.dataset.decimalHours;
         if (row) recalculate(row);
         if (event.target.matches("input, select")) event.target.classList.remove("invalid-field");
+        scheduleDraft();
+    });
+    rows.addEventListener("focusout", event => {
+        if (!event.target.matches(".waiting-hours")) return;
+        convertWaitingToHours(event.target);
+        const row = event.target.closest(".activity-row");
+        if (row) recalculate(row);
         scheduleDraft();
     });
     rows.addEventListener("change", event => {

@@ -353,7 +353,12 @@ public sealed class AuthController(
     }
 
     [HttpGet("/registration", Name = "RegistrationPage")]
-    public IActionResult Register() => View(new RegistrationViewModel());
+    public async Task<IActionResult> Register(CancellationToken cancellationToken)
+    {
+        var settingsDocument = await adminSettings.GetAsync(cancellationToken);
+        SetRegistrationEmailHint(settingsDocument);
+        return View(new RegistrationViewModel());
+    }
 
     [HttpPost("/registration/check-email", Name = "RegistrationEmailCheck")]
     [ValidateAntiForgeryToken]
@@ -363,7 +368,7 @@ public sealed class AuthController(
             return BadRequest(new { message = "Enter a valid email address." });
 
         if (!await IsAcceptedEmailAsync(model.Email, cancellationToken))
-            return BadRequest(new { message = AcceptedEmailMessage });
+            return BadRequest(new { message = AcceptedEmailDomainPolicy.RejectionMessage });
 
         try
         {
@@ -398,7 +403,7 @@ public sealed class AuthController(
             return BadRequest(new { message = "Enter a valid email address before requesting a code." });
 
         if (!await IsAcceptedEmailAsync(model.Email, cancellationToken))
-            return BadRequest(new { message = AcceptedEmailMessage });
+            return BadRequest(new { message = AcceptedEmailDomainPolicy.RejectionMessage });
 
         try
         {
@@ -433,11 +438,13 @@ public sealed class AuthController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Register(RegistrationViewModel model, CancellationToken cancellationToken)
     {
+        var settingsDocument = await adminSettings.GetAsync(cancellationToken);
+        SetRegistrationEmailHint(settingsDocument);
         if (!ModelState.IsValid) return View(model);
 
-        if (!await IsAcceptedEmailAsync(model.Email, cancellationToken))
+        if (!AcceptedEmailDomainPolicy.IsAccepted(model.Email, settingsDocument.AcceptedEmailDomains))
         {
-            ModelState.AddModelError(nameof(model.Email), AcceptedEmailMessage);
+            ModelState.AddModelError(nameof(model.Email), AcceptedEmailDomainPolicy.RejectionMessage);
             return View(model);
         }
 
@@ -514,29 +521,15 @@ public sealed class AuthController(
         Response.Headers["Referrer-Policy"] = "no-referrer";
     }
 
-    private const string AcceptedEmailMessage =
-        "This email domain is not accepted. Use your company email address or contact your administrator.";
-
     private async Task<bool> IsAcceptedEmailAsync(string email, CancellationToken cancellationToken)
     {
         var configuredPatterns = (await adminSettings.GetAsync(cancellationToken)).AcceptedEmailDomains;
-        var normalizedEmail = email.Trim();
-        return configuredPatterns.Any(pattern => MatchesAcceptedEmailPattern(normalizedEmail, pattern));
+        return AcceptedEmailDomainPolicy.IsAccepted(email, configuredPatterns);
     }
 
-    private static bool MatchesAcceptedEmailPattern(string email, string pattern)
+    private void SetRegistrationEmailHint(AdminSettingsDocument settingsDocument)
     {
-        var normalizedEmail = email.Trim();
-        var normalizedPattern = pattern.Trim();
-        if (normalizedEmail.Length == 0 || normalizedPattern.Length == 0) return false;
-
-        if (normalizedPattern.StartsWith('@') || normalizedPattern.StartsWith('.'))
-            return normalizedEmail.EndsWith(normalizedPattern, StringComparison.OrdinalIgnoreCase);
-
-        if (normalizedPattern.Contains('@'))
-            return normalizedEmail.Equals(normalizedPattern, StringComparison.OrdinalIgnoreCase);
-
-        return normalizedEmail.EndsWith($"@{normalizedPattern}", StringComparison.OrdinalIgnoreCase);
+        ViewData["AcceptedEmailDomains"] = AcceptedEmailDomainPolicy.FormatPatterns(settingsDocument.AcceptedEmailDomains);
     }
 
     private static bool IsInactiveLoginError(SupabaseAuthException exception) =>

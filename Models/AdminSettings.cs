@@ -15,7 +15,9 @@ public sealed class AdminSettingsDocument
     public int SessionTimeoutMinutes { get; set; } = 60;
     public Dictionary<string, List<string>> DepartmentPositions { get; set; } = [];
     public List<string> Frequencies { get; set; } = [];
+    public List<AdminChoiceOption> WaitingCauses { get; set; } = [];
     public List<string> WorkModes { get; set; } = [];
+    public List<string> BasisOptions { get; set; } = [];
 
     public static AdminSettingsDocument CreateDefault() => new()
     {
@@ -31,8 +33,23 @@ public sealed class AdminSettingsDocument
         },
         AcceptedEmailDomains = ["@madison88.com", ".madison88@outlook.com"],
         Frequencies = ["Daily", "Weekly", "Monthly", "Quarterly", "Per season (FS)", "Per season (SS)", "Semi-annual", "Annually"],
-        WorkModes = ["Manual", "System-assisted", "Both"]
+        WaitingCauses = [
+            new("A", "Approval"),
+            new("B", "Missing / Awaiting Information"),
+            new("C", "System Issue or Response"),
+            new("D", "External Party (Customer / Vendor)"),
+            new("E", "Other (Specify)"),
+            new("N", "None")
+        ],
+        WorkModes = ["Manual", "System-assisted", "Both"],
+        BasisOptions = ["System Report", "Observed", "Estimate"]
     };
+}
+
+public sealed class AdminChoiceOption(string value, string label)
+{
+    public string Value { get; set; } = value;
+    public string Label { get; set; } = label;
 }
 
 public sealed class AdminSettingsViewModel
@@ -47,7 +64,9 @@ public sealed class AdminSettingsViewModel
     public int SessionTimeoutMinutes { get; init; } = 60;
     public string DepartmentPositionsText { get; init; } = string.Empty;
     public string FrequenciesText { get; init; } = string.Empty;
+    public string WaitingCausesText { get; init; } = string.Empty;
     public string WorkModesText { get; init; } = string.Empty;
+    public string BasisOptionsText { get; init; } = string.Empty;
     public bool IsStored { get; init; }
     public string? StorageWarning { get; init; }
 
@@ -64,7 +83,10 @@ public sealed class AdminSettingsViewModel
         DepartmentPositionsText = string.Join(Environment.NewLine,
             settings.DepartmentPositions.Select(entry => $"{entry.Key} | {string.Join(" | ", entry.Value)}")),
         FrequenciesText = string.Join(Environment.NewLine, settings.Frequencies),
+        WaitingCausesText = string.Join(Environment.NewLine,
+            settings.WaitingCauses.Select(option => $"{option.Value} | {option.Label}")),
         WorkModesText = string.Join(Environment.NewLine, settings.WorkModes),
+        BasisOptionsText = string.Join(Environment.NewLine, settings.BasisOptions),
         IsStored = isStored,
         StorageWarning = warning
     };
@@ -100,7 +122,13 @@ public sealed class AdminSettingsPostModel
     public string FrequenciesText { get; set; } = string.Empty;
 
     [Required]
+    public string WaitingCausesText { get; set; } = string.Empty;
+
+    [Required]
     public string WorkModesText { get; set; } = string.Empty;
+
+    [Required]
+    public string BasisOptionsText { get; set; } = string.Empty;
 
     public AdminSettingsDocument ToDocument()
     {
@@ -116,7 +144,9 @@ public sealed class AdminSettingsPostModel
             SessionTimeoutMinutes = Math.Clamp(SessionTimeoutMinutes, 5, 1440),
             DepartmentPositions = ParseDepartmentPositions(DepartmentPositionsText),
             Frequencies = ParseLines(FrequenciesText),
-            WorkModes = ParseLines(WorkModesText)
+            WaitingCauses = ParseChoiceOptions(WaitingCausesText),
+            WorkModes = ParseLines(WorkModesText),
+            BasisOptions = ParseLines(BasisOptionsText)
         };
 
         return settings;
@@ -142,6 +172,14 @@ public sealed class AdminSettingsPostModel
         }
         return result;
     }
+
+    internal static List<AdminChoiceOption> ParseChoiceOptions(string value) => value
+        .Split(["\r\n", "\n", "\r"], StringSplitOptions.RemoveEmptyEntries)
+        .Select(line => line.Split('|', 2, StringSplitOptions.TrimEntries))
+        .Where(parts => parts.Length == 2 && parts[0].Length > 0 && parts[1].Length > 0)
+        .GroupBy(parts => parts[0], StringComparer.OrdinalIgnoreCase)
+        .Select(group => new AdminChoiceOption(group.Key, group.First()[1]))
+        .ToList();
 }
 
 public sealed class AdminSettingsSectionPostModel
@@ -159,7 +197,9 @@ public sealed class AdminSettingsSectionPostModel
     public bool RequireTemporaryPasswordChange { get; set; }
     public string DepartmentPositionsText { get; set; } = string.Empty;
     public string FrequenciesText { get; set; } = string.Empty;
+    public string WaitingCausesText { get; set; } = string.Empty;
     public string WorkModesText { get; set; } = string.Empty;
+    public string BasisOptionsText { get; set; } = string.Empty;
 
     public void ApplyTo(AdminSettingsDocument settings)
     {
@@ -182,6 +222,10 @@ public sealed class AdminSettingsSectionPostModel
                 break;
             case "frequencies":
                 settings.Frequencies = AdminSettingsPostModel.ParseLines(FrequenciesText);
+                break;
+            case "form-choices":
+                settings.WaitingCauses = AdminSettingsPostModel.ParseChoiceOptions(WaitingCausesText);
+                settings.BasisOptions = AdminSettingsPostModel.ParseLines(BasisOptionsText);
                 break;
             case "work-modes":
                 settings.WorkModes = AdminSettingsPostModel.ParseLines(WorkModesText);

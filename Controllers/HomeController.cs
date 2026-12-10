@@ -43,6 +43,7 @@ public class HomeController : Controller
     [HttpGet("/managerform", Name = "ManagerFormPage")]
     public async Task<IActionResult> Index(CancellationToken cancellationToken, [FromQuery] bool newForm = false)
     {
+        var settings = await _settings.GetAsync(cancellationToken);
         var model = new ValidationFormViewModel();
         if (!newForm && GetIdentity(out var userId, out var accessToken))
         {
@@ -62,6 +63,13 @@ public class HomeController : Controller
         var accountType = User.FindFirstValue("account_type");
         ViewData["AccountType"] = accountType;
         ViewData["FormRouteName"] = accountType == "Manager" ? "ManagerFormPage" : "SupervisorFormPage";
+        ViewData["TmsFormOptions"] = new
+        {
+            frequencies = settings.Frequencies,
+            workModes = settings.WorkModes,
+            waitingCauses = settings.WaitingCauses.Select(option => new { value = option.Value, label = option.Label }),
+            basisOptions = settings.BasisOptions
+        };
         return View(model);
     }
 
@@ -90,7 +98,9 @@ public class HomeController : Controller
         ViewData["TmsFormOptions"] = new
         {
             frequencies = settings.Frequencies,
-            workModes = settings.WorkModes
+            workModes = settings.WorkModes,
+            waitingCauses = settings.WaitingCauses.Select(option => new { value = option.Value, label = option.Label }),
+            basisOptions = settings.BasisOptions
         };
         await AuditAsync("Employee Forms", "Opened employee form", "Form");
         return View();
@@ -400,7 +410,9 @@ public class HomeController : Controller
                 ViewData["TmsFormOptions"] = new
                 {
                     frequencies = settings.Frequencies,
-                    workModes = settings.WorkModes
+                    workModes = settings.WorkModes,
+                    waitingCauses = settings.WaitingCauses.Select(option => new { value = option.Value, label = option.Label }),
+                    basisOptions = settings.BasisOptions
                 };
                 return View("Employee");
             }
@@ -409,12 +421,21 @@ public class HomeController : Controller
                 var record = await _submissions.GetSupervisorSubmissionAsync(userId, id, accessToken, cancellationToken);
                 if (record is null) return NotFound();
                 var model = record.FormData.Deserialize<ValidationFormViewModel>() ?? new ValidationFormViewModel();
+                model.NormalizeTimeValues();
+                var settings = await _settings.GetAsync(cancellationToken);
                 model.SubmissionId = record.Id;
                 model.Department = GetAssignedFormDepartment();
                 model.EnsureNamePartsFromLegacy();
                 ViewData["AccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
                 ViewData["AccountType"] = User.FindFirstValue("account_type");
                 ViewData["FormRouteName"] = User.FindFirstValue("account_type") == "Manager" ? "ManagerFormPage" : "SupervisorFormPage";
+                ViewData["TmsFormOptions"] = new
+                {
+                    frequencies = settings.Frequencies,
+                    workModes = settings.WorkModes,
+                    waitingCauses = settings.WaitingCauses.Select(option => new { value = option.Value, label = option.Label }),
+                    basisOptions = settings.BasisOptions
+                };
                 return View("Index", model);
             }
             return Forbid();
@@ -462,6 +483,8 @@ public class HomeController : Controller
             return BadRequest(new { message = "Your account does not have a valid assigned department. Contact an administrator." });
         if (!TrySetEmployeeDepartment(formData, department, out var assignedFormData))
             return BadRequest(new { message = "The form data could not be read." });
+        if (FormTimeDataNormalizer.TryNormalizeEmployee(assignedFormData, out var normalizedDraft))
+            assignedFormData = normalizedDraft;
 
         try
         {
@@ -494,6 +517,8 @@ public class HomeController : Controller
             return BadRequest(new { message = "Your account does not have a valid assigned department. Contact an administrator." });
         if (!TrySetEmployeeDepartment(formData, department, out var assignedFormData))
             return BadRequest(new { message = "The form data could not be read." });
+        if (FormTimeDataNormalizer.TryNormalizeEmployee(assignedFormData, out var normalizedSubmission))
+            assignedFormData = normalizedSubmission;
 
         if (!TryGetEmployeeSummary(assignedFormData, out var employeeName, out _, out var position, out var studyDate))
             return BadRequest(new { message = "Please complete all required fields before saving." });
@@ -632,6 +657,8 @@ public class HomeController : Controller
 
         if (!GetIdentity(out var userId, out var accessToken)) return Challenge();
 
+        model.NormalizeTimeValues();
+
         var submission = new ValidationSubmission
         {
             Id = isEditSave ? model.SubmissionId!.Value : Guid.NewGuid(),
@@ -742,7 +769,7 @@ public class HomeController : Controller
             .ToString("yyyy-MM-dd h:mm tt", CultureInfo.InvariantCulture);
         var averageTaskPercentage = model.Rows.Count == 0 ? 0m : model.Rows.Average(row => row.TaskPercentage);
         var totalVolume = model.Rows.Sum(row => row.VolumePerDay);
-        var totalAverageMinutes = model.Rows.Sum(row => row.AverageMinutes);
+        var totalAverageHours = model.Rows.Sum(row => row.AverageDecimalHours);
         var totalTaskDurationHours = model.Rows.Sum(row =>
             row.StartTime.HasValue && row.EndTime.HasValue
                 ? (row.EndTime.Value.ToTimeSpan() - row.StartTime.Value.ToTimeSpan()).TotalHours
@@ -776,7 +803,7 @@ public class HomeController : Controller
                 .Append(E(Format(row.TaskPercentage))).Append("%</td><td>")
                 .Append(E(Display(row.Frequency))).Append("</td><td>")
                 .Append(E(Format(row.VolumePerDay))).Append("</td><td>")
-                .Append(E(Format(row.AverageMinutes))).Append("</td><td>")
+                .Append(E(Format(row.AverageDecimalHours))).Append(" hours</td><td>")
                 .Append(E(row.StartTime?.ToString("hh:mm tt", CultureInfo.InvariantCulture) ?? "—")).Append("</td><td>")
                 .Append(E(row.EndTime?.ToString("hh:mm tt", CultureInfo.InvariantCulture) ?? "—")).Append("</td><td>")
                 .Append(E(Format(row.TeamPercentage))).Append("%</td><td>")
@@ -834,7 +861,7 @@ public class HomeController : Controller
                 <table class="task-table form-detail-table">
                   <thead><tr>
                     <th scope="col">Task / Process</th><th scope="col">Task Percentage</th><th scope="col">Frequency</th>
-                    <th scope="col">Volume</th><th scope="col">Average Minutes/Instance</th><th scope="col">Start Time</th>
+                    <th scope="col">Volume</th><th scope="col">Average Decimal Hours/Instance</th><th scope="col">Start Time</th>
                     <th scope="col">End Time</th><th scope="col">Percentage of Team Performing</th>
                     <th scope="col">Consistent with Employee Log</th><th scope="col">Difference / Remarks</th>
                     <th scope="col">Main Waiting Cause</th><th scope="col">Rework (Approx. % of Transactions)</th>
@@ -843,7 +870,7 @@ public class HomeController : Controller
                   <tbody>[[rows]]</tbody>
                   <tfoot><tr>
                     <th scope="row">Totals / Averages</th><td>[[avgTask]]%</td><td>—</td><td>[[totalVolume]]</td>
-                    <td>[[avgMinutes]] min</td><td colspan="2">[[totalHours]] hours</td><td>[[avgTeam]]%</td>
+                    <td>[[avgMinutes]] hours</td><td colspan="2">[[totalHours]] hours</td><td>[[avgTeam]]%</td>
                     <td>—</td><td>—</td><td>—</td><td>[[avgRework]]%</td><td colspan="2">—</td>
                   </tr></tfoot>
                 </table>
@@ -870,7 +897,7 @@ public class HomeController : Controller
             .Replace("[[rows]]", rows.ToString(), StringComparison.Ordinal)
             .Replace("[[avgTask]]", E(Format(averageTaskPercentage)), StringComparison.Ordinal)
             .Replace("[[totalVolume]]", E(Format(totalVolume)), StringComparison.Ordinal)
-            .Replace("[[avgMinutes]]", E(Format(totalAverageMinutes)), StringComparison.Ordinal)
+            .Replace("[[avgMinutes]]", E(Format(totalAverageHours)), StringComparison.Ordinal)
             .Replace("[[totalHours]]", E(totalTaskDurationHours.ToString("0.00", CultureInfo.InvariantCulture)), StringComparison.Ordinal)
             .Replace("[[avgTeam]]", E(Format(averageTeamPercentage)), StringComparison.Ordinal)
             .Replace("[[avgRework]]", E(Format(averageReworkPercentage)), StringComparison.Ordinal)
@@ -1126,7 +1153,7 @@ public class HomeController : Controller
         studyDate = parsedDate;
         if (string.IsNullOrWhiteSpace(employeeName) || string.IsNullOrWhiteSpace(department) || string.IsNullOrWhiteSpace(position)
             || string.IsNullOrWhiteSpace(immediateSupervisor)
-            || !int.TryParse(workingHoursText, NumberStyles.None, CultureInfo.InvariantCulture, out var workingHours)
+            || !decimal.TryParse(workingHoursText, NumberStyles.Number, CultureInfo.InvariantCulture, out var workingHours)
             || workingHours is < 8 or > 12) return false;
         if (!ValidationFormViewModel.DepartmentRoles.TryGetValue(department, out var validPositions) || !validPositions.Contains(position, StringComparer.Ordinal)) return false;
         if (!formData.TryGetProperty("activities", out var activities) || activities.ValueKind != JsonValueKind.Array || activities.GetArrayLength() == 0) return false;

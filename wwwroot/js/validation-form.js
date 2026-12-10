@@ -4,6 +4,19 @@
     const position = document.getElementById("Position");
     const rows = document.getElementById("taskRows");
     const roleMap = JSON.parse(document.getElementById("department-roles").textContent);
+    const formOptions = JSON.parse(document.getElementById("tms-form-options")?.textContent || "{}");
+    const configuredFrequencies = Array.isArray(formOptions.frequencies) && formOptions.frequencies.length
+        ? formOptions.frequencies.map(value => [value, value])
+        : [["Daily", "Daily"], ["Weekly", "Weekly"], ["Monthly", "Monthly"], ["Quarterly", "Quarterly"], ["Per season (FS)", "Per season (FS)"], ["Per season (SS)", "Per season (SS)"], ["Semi-annual", "Semi-annual"], ["Annually", "Annually"]];
+    const configuredWaitingCauses = Array.isArray(formOptions.waitingCauses) && formOptions.waitingCauses.length
+        ? formOptions.waitingCauses.map(option => [option.label ?? option.value ?? option, option.value ?? option])
+        : [["Approval", "A"], ["Missing / Awaiting Information", "B"], ["System Issue or Response", "C"], ["External Party (Customer / Vendor)", "D"], ["Other (Specify)", "E"], ["None", "N"]];
+    const configuredWorkModes = Array.isArray(formOptions.workModes) && formOptions.workModes.length
+        ? formOptions.workModes.map(value => [value, value])
+        : [["Manual", "Manual"], ["System-assisted", "System-assisted"], ["Both", "Both"]];
+    const configuredBasisOptions = Array.isArray(formOptions.basisOptions) && formOptions.basisOptions.length
+        ? formOptions.basisOptions.map(value => [value, value])
+        : [["System Report", "System Report"], ["Observed", "Observed"], ["Estimate", "Estimate"]];
     let taskCatalog = [];
     let taskCatalogLoaded = false;
     let taskCatalogUnavailable = false;
@@ -95,33 +108,22 @@
         `<div class="input-suffix compact-suffix"><input type="number" name="Rows[INDEX].${name}" id="Rows_INDEX__${name}" min="${min}" max="100" step="0.01" required aria-label="${label}" ><span>%</span></div>`;
 
     function rowMarkup(index) {
-        const frequencies = [["Daily", "Daily"], ["Weekly", "Weekly"], ["Monthly", "Monthly"], ["Quarterly", "Quarterly"], ["Per season (FS)", "Per season (FS)"], ["Per season (SS)", "Per season (SS)"], ["Semi-annual", "Semi-annual"], ["Annually", "Annually"]];
         const yesNo = [["Yes", "Yes"], ["No", "No"]];
-        const causes = [
-            ["Approval", "Approval"],
-            ["Missing / Awaiting Information", "Missing / Awaiting Information"],
-            ["System Issue or Response", "System Issue or Response"],
-            ["External Party (Customer / Vendor)", "External Party (Customer / Vendor)"],
-            ["Other (Specify)", "Other (Specify)"],
-            ["None", "None"]
-        ];
-        const modes = [["Manual", "Manual"], ["System-assisted", "System-assisted"], ["Both", "Both"]];
-        const bases = [["System Report", "System Report"], ["Observed", "Observed"], ["Estimate", "Estimate"]];
 
         return `<tr class="task-row">
             <td><select name="Rows[INDEX].Task" id="Rows_INDEX__Task" class="core-task" required aria-label="Task or process"><option value="" disabled selected hidden>Choose a task or process</option></select><input name="Rows[INDEX].OtherTask" id="Rows_INDEX__OtherTask" class="other-task" maxlength="1000" aria-label="Specify other task" placeholder="Describe the other task" hidden></td>
             <td>${percentInput("TaskPercentage", "Task percentage", "1")}</td>
-            <td>${selectOptions("Frequency", frequencies)}</td>
+            <td>${selectOptions("Frequency", configuredFrequencies)}</td>
             <td><input type="number" name="Rows[INDEX].VolumePerDay" id="Rows_INDEX__VolumePerDay" min="1" step="1" placeholder="e.g., 100" required aria-label="Volume" ></td>
-            <td><input type="number" name="Rows[INDEX].AverageMinutes" id="Rows_INDEX__AverageMinutes" min="1" step="1" required aria-label="Average minutes per instance" ></td>
+            <td><input type="number" class="average-hours-input" min="0.01" step="0.01" required aria-label="Average time in decimal hours" placeholder="Enter minutes; converts to hours"><input type="hidden" name="Rows[INDEX].AverageMinutes" id="Rows_INDEX__AverageMinutes"></td>
             ${timeRange()}
             <td>${percentInput("TeamPercentage", "Percentage of team performing", "1")}</td>
             <td>${selectOptions("LogMatch", yesNo)}</td>
             <td><input name="Rows[INDEX].Difference" id="Rows_INDEX__Difference" maxlength="1000" required aria-label="Difference or remarks" placeholder="Add a remark"></td>
-            <td>${selectOptions("WaitingCause", causes)}<input name="Rows[INDEX].OtherCause" id="Rows_INDEX__OtherCause" class="other-cause" maxlength="300" aria-label="Specify other waiting cause" placeholder="Specify other" hidden></td>
+            <td>${selectOptions("WaitingCause", configuredWaitingCauses)}<input name="Rows[INDEX].OtherCause" id="Rows_INDEX__OtherCause" class="other-cause" maxlength="300" aria-label="Specify other waiting cause" placeholder="Specify other" hidden></td>
             <td>${percentInput("ReworkPercentage", "Rework percentage", "1")}</td>
-            <td>${selectOptions("WorkMode", modes)}</td>
-            <td>${selectOptions("Basis", bases)}</td>
+            <td>${selectOptions("WorkMode", configuredWorkModes)}</td>
+            <td>${selectOptions("Basis", configuredBasisOptions)}</td>
             <td><button class="remove-row" type="button" aria-label="Remove task row">×</button></td>
         </tr>`.replaceAll("INDEX", String(index));
     }
@@ -130,13 +132,17 @@
         const placeholders = {
             TaskPercentage: "e.g., 25",
             VolumePerDay: "e.g., 100",
-            AverageMinutes: "e.g., 5",
+            AverageMinutes: "Enter minutes; converts to hours",
             TeamPercentage: "e.g., 50",
             ReworkPercentage: "e.g., 5"
         };
         for (const field of row.querySelectorAll("input")) {
             const property = field.name.split(".").at(-1);
-            if (placeholders[property]) field.placeholder = placeholders[property];
+            if (field.classList.contains("average-hours-input")) {
+                field.placeholder = placeholders.AverageMinutes;
+            } else if (placeholders[property]) {
+                field.placeholder = placeholders[property];
+            }
         }
     }
 
@@ -209,12 +215,55 @@
             : "—";
         document.getElementById("totalTaskPercent").textContent = average(taskPercents);
         document.getElementById("totalVolume").textContent = hasVolume ? String(volume) : "";
-        document.getElementById("totalMinutes").textContent = hasMinutes ? `${minutes} min (${(minutes / 60).toFixed(2)} hours)` : "";
+        document.getElementById("totalMinutes").textContent = hasMinutes ? `${(minutes / 60).toFixed(2)} hours` : "";
         const durationHours = taskDurationMinutes / 60;
         const hoursLabel = durationHours.toFixed(2);
         document.getElementById("totalTaskDuration").textContent = hasTaskDuration ? `${hoursLabel} ${durationHours === 1 ? "Hour" : "Hours"}` : "";
         document.getElementById("averageTeamPercent").textContent = average(teamPercents);
         document.getElementById("averageReworkPercent").textContent = average(reworkPercents);
+    }
+
+    function averageHoursField(row) {
+        return row.querySelector(".average-hours-input");
+    }
+
+    function averageMinutesField(row) {
+        return row.querySelector('[name$=".AverageMinutes"]');
+    }
+
+    function syncAverageMinutes(row) {
+        const visible = averageHoursField(row);
+        const hidden = averageMinutesField(row);
+        if (!visible || !hidden || visible.value.trim() === "") {
+            if (hidden && visible?.value.trim() === "") hidden.value = "";
+            return;
+        }
+
+        const value = Number(visible.value);
+        if (!Number.isFinite(value) || value < 0) return;
+        hidden.value = visible.dataset.decimalHours === "true"
+            ? (value * 60).toFixed(2)
+            : value.toFixed(2);
+    }
+
+    function convertAverageToHours(row) {
+        const visible = averageHoursField(row);
+        const hidden = averageMinutesField(row);
+        if (!visible || !hidden || visible.value.trim() === "") return;
+
+        const minutes = Number(visible.value);
+        if (!Number.isFinite(minutes) || minutes < 0) return;
+        if (visible.dataset.decimalHours !== "true") {
+            hidden.value = minutes.toFixed(2);
+            visible.value = (minutes / 60).toFixed(2);
+            visible.dataset.decimalHours = "true";
+        } else {
+            hidden.value = (Number(visible.value) * 60).toFixed(2);
+        }
+    }
+
+    function convertAllAverageFields() {
+        for (const row of rows.querySelectorAll(".task-row")) convertAverageToHours(row);
     }
 
     function syncOtherCause(row) {
@@ -276,6 +325,21 @@
         updateTotals();
     });
     rows.addEventListener("input", updateTotals);
+    rows.addEventListener("input", event => {
+        if (event.target.matches(".average-hours-input")) {
+            event.target.dataset.decimalHours = "false";
+            const row = event.target.closest(".task-row");
+            if (row) syncAverageMinutes(row);
+        }
+    });
+    rows.addEventListener("focusout", event => {
+        if (!event.target.matches(".average-hours-input")) return;
+        const row = event.target.closest(".task-row");
+        if (!row) return;
+        if (event.target.dataset.decimalHours === "false") convertAverageToHours(row);
+        updateTotals();
+        scheduleDraft();
+    });
 
     const isPercentageInput = field =>
         field instanceof HTMLInputElement && field.type === "number" && field.name.endsWith("Percentage");
@@ -369,6 +433,7 @@
         const wasConfirmationApproved = confirmationApproved;
         confirmationApproved = false;
         highlightInvalidFields = true;
+        convertAllAverageFields();
         for (const row of rows.querySelectorAll(".task-row")) syncTimeRange(row);
         if (form.querySelector(".core-task:disabled")) {
             event.preventDefault();
@@ -472,6 +537,7 @@
         if (confirmationPending) return;
         if (!form.checkValidity()) return;
         clearTimeout(draftTimeout);
+        convertAllAverageFields();
         for (const row of rows.querySelectorAll(".task-row")) syncTimeRange(row);
     });
 
@@ -511,6 +577,7 @@
 
     for (const row of rows.querySelectorAll(".task-row")) initializeTimeRange(row);
     for (const row of rows.querySelectorAll(".task-row")) setRowPlaceholders(row);
+    for (const row of rows.querySelectorAll(".task-row")) syncAverageMinutes(row);
     for (const row of rows.querySelectorAll(".task-row")) syncOtherCause(row);
     for (const row of rows.querySelectorAll(".task-row")) syncTimeRange(row);
     rows.querySelectorAll(".core-task").forEach(select => select.disabled = true);

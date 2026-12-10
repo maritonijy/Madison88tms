@@ -18,9 +18,9 @@
         return actualKey === undefined ? undefined : object[actualKey];
     };
     const text = value => value == null ? "" : typeof value === "object" ? JSON.stringify(value) : String(value);
-    const hoursAsMinutes = value => {
-        const minutes = Number(value) * 60;
-        return Number.isFinite(minutes) ? Number(minutes.toFixed(2)).toString() : "";
+    const decimalHours = value => {
+        const hours = Number(value);
+        return Number.isFinite(hours) ? hours.toFixed(2) : "";
     };
     const timeWithMeridiem = value => {
         const match = /^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i.exec(String(value || "").trim());
@@ -60,15 +60,15 @@
         ["Start-End Time", activity => `${timeWithMeridiem(get(activity, "startTime"))} - ${timeWithMeridiem(get(activity, "endTime"))}`],
         ["Frequency (Periodic Tasks)", activity => get(activity, "frequency")],
         ["Volume (No. of Transactions)", activity => get(activity, "volume")],
-        ["Duration (Minutes)", activity => hoursAsMinutes(get(activity, "durationHours"))],
-        ["Waiting/Delay (Minutes)", activity => hoursAsMinutes(get(activity, "waitingHours"))],
+        ["Duration (Decimal Hours)", activity => decimalHours(get(activity, "durationHours"))],
+        ["Waiting/Delay (Decimal Hours)", activity => decimalHours(get(activity, "waitingHours"))],
         ["Delay Cause", activity => {
             const cause = delayCause(get(activity, "delayCause"));
             const other = get(activity, "otherDelayCause");
             return other ? `${cause}: ${other}` : cause;
         }],
-        ["Active Time (Duration-Waiting)", activity => hoursAsMinutes(get(activity, "activeHours"))],
-        ["Average Time/Transaction (Active Time ÷ Volume)", activity => hoursAsMinutes(get(activity, "averageActiveHours"))],
+        ["Active Time (Decimal Hours)", activity => decimalHours(get(activity, "activeHours"))],
+        ["Average Time/Transaction (Decimal Hours)", activity => decimalHours(get(activity, "averageActiveHours"))],
         ["System/Tools Used", activity => get(activity, "systemUsed")],
         ["Work Mode", activity => get(activity, "workMode")]
     ];

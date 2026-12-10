@@ -24,7 +24,7 @@
             </a>
             <section class="auth-form-card auth-register-card" aria-labelledby="register-heading">
                 <h1 id="register-heading">Register</h1>
-                <p class="auth-form-description">Register with your company email address ending in &#64;madison88.com.</p>
+                <p class="auth-form-description">Register with an accepted company email domain: <strong>@(ViewData["AcceptedEmailDomains"] ?? "@madison88.com")</strong>.</p>
 
                 <div asp-validation-summary="ModelOnly" class="auth-errors" role="alert"></div>
 

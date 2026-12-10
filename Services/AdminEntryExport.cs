@@ -60,7 +60,7 @@ public static class AdminEntryPdfBuilder
                 writer.Paragraph($"Task {index + 1}: {Display(taskDisplay)}", 9.5f, true);
                 writer.Field("Task percentage", $"{row.TaskPercentage:0.#}%");
                 writer.Field("Frequency / Volume", $"{Display(row.Frequency)} / {row.VolumePerDay.ToString(CultureInfo.InvariantCulture)}");
-                writer.Field("Average minutes", row.AverageMinutes.ToString(CultureInfo.InvariantCulture));
+                writer.Field("Average decimal hours", row.AverageDecimalHours.ToString("0.00", CultureInfo.InvariantCulture));
                 writer.Field("Time", $"{TimeDisplay(row.StartTime)} - {TimeDisplay(row.EndTime)}");
                 writer.Field("Team percentage", $"{row.TeamPercentage:0.#}%");
                 writer.Field("Log match", Display(row.LogMatch));
@@ -323,7 +323,7 @@ public static class AdminEntryCsvBuilder
             lines.Add(Csv("Validation", prefix + " task percentage", row.TaskPercentage.ToString("0.##", CultureInfo.InvariantCulture)));
             lines.Add(Csv("Validation", prefix + " frequency", row.Frequency));
             lines.Add(Csv("Validation", prefix + " volume per day", row.VolumePerDay.ToString(CultureInfo.InvariantCulture)));
-            lines.Add(Csv("Validation", prefix + " average minutes", row.AverageMinutes.ToString(CultureInfo.InvariantCulture)));
+            lines.Add(Csv("Validation", prefix + " average decimal hours", row.AverageDecimalHours.ToString("0.00", CultureInfo.InvariantCulture)));
             lines.Add(Csv("Validation", prefix + " start time", row.StartTime?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? string.Empty));
             lines.Add(Csv("Validation", prefix + " end time", row.EndTime?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? string.Empty));
             lines.Add(Csv("Validation", prefix + " team percentage", row.TeamPercentage.ToString("0.##", CultureInfo.InvariantCulture)));

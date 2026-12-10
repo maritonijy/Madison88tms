@@ -89,21 +89,22 @@ public sealed class ValidationFormViewModel : IValidatableObject
         "Semi-annual",
         "Annually"
     ];
-    private static string[] _waitingCauses =
+    private static AdminChoiceOption[] _waitingCauseOptions =
     [
-        "Approval",
-        "Missing / Awaiting Information",
-        "System Issue or Response",
-        "External Party (Customer / Vendor)",
-        "Other (Specify)",
-        "None"
+        new("A", "Approval"),
+        new("B", "Missing / Awaiting Information"),
+        new("C", "System Issue or Response"),
+        new("D", "External Party (Customer / Vendor)"),
+        new("E", "Other (Specify)"),
+        new("N", "None")
     ];
     private static string[] _workModes = ["Manual", "System-assisted", "Both"];
     private static string[] _basisOptions = ["System Report", "Observed", "Estimate"];
 
     public static string[] Questions => _questions;
     public static string[] Frequencies => _frequencies;
-    public static string[] WaitingCauses => _waitingCauses;
+    public static string[] WaitingCauses => _waitingCauseOptions.Select(option => option.Value).ToArray();
+    public static IReadOnlyList<AdminChoiceOption> WaitingCauseOptions => _waitingCauseOptions;
     public static string[] WorkModes => _workModes;
     public static string[] BasisOptions => _basisOptions;
 
@@ -123,7 +124,9 @@ public sealed class ValidationFormViewModel : IValidatableObject
         }
 
         _frequencies = NormalizeOptions(settings.Frequencies, _frequencies);
+        _waitingCauseOptions = NormalizeChoiceOptions(settings.WaitingCauses, _waitingCauseOptions);
         _workModes = NormalizeOptions(settings.WorkModes, _workModes);
+        _basisOptions = NormalizeOptions(settings.BasisOptions, _basisOptions);
     }
 
     private static string[] NormalizeOptions(IEnumerable<string> values, string[] fallback) =>
@@ -133,6 +136,18 @@ public sealed class ValidationFormViewModel : IValidatableObject
             .ToArray() is { Length: > 0 } normalized
                 ? normalized
                 : fallback;
+
+    private static AdminChoiceOption[] NormalizeChoiceOptions(
+        IEnumerable<AdminChoiceOption> values,
+        IEnumerable<AdminChoiceOption> fallback) =>
+        values
+            .Where(option => !string.IsNullOrWhiteSpace(option.Value) && !string.IsNullOrWhiteSpace(option.Label))
+            .Select(option => new AdminChoiceOption(option.Value.Trim(), option.Label.Trim()))
+            .GroupBy(option => option.Value, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.First())
+            .ToArray() is { Length: > 0 } normalized
+                ? normalized
+                : fallback.Select(option => new AdminChoiceOption(option.Value, option.Label)).ToArray();
 
     [StringLength(120)]
     public string SupervisorName { get; set; } = string.Empty;
@@ -199,6 +214,12 @@ public sealed class ValidationFormViewModel : IValidatableObject
     [MinLength(6)]
     public List<ValidationAnswer> Answers { get; set; } =
         Enumerable.Range(0, Questions.Length).Select(_ => new ValidationAnswer()).ToList();
+
+    public void NormalizeTimeValues()
+    {
+        foreach (var row in Rows)
+            row.NormalizeTimeValues();
+    }
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
@@ -296,8 +317,26 @@ public sealed class ValidationTaskRow
     public int VolumePerDay { get; set; }
 
     [Required]
-    [Range(1, int.MaxValue)]
-    public int AverageMinutes { get; set; }
+    [Range(typeof(decimal), "0.01", "100000", ErrorMessage = "Enter a positive time value.", ParseLimitsInInvariantCulture = true)]
+    public decimal AverageMinutes { get; set; }
+
+    public decimal AverageHours { get; set; }
+
+    [JsonIgnore]
+    public decimal AverageDecimalHours => AverageHours > 0
+        ? AverageHours
+        : AverageMinutes / 60m;
+
+    public void NormalizeTimeValues()
+    {
+        if (AverageHours <= 0 && AverageMinutes > 0)
+            AverageHours = AverageMinutes / 60m;
+        else if (AverageMinutes <= 0 && AverageHours > 0)
+            AverageMinutes = AverageHours * 60m;
+
+        AverageHours = Math.Round(Math.Max(0, AverageHours), 2, MidpointRounding.AwayFromZero);
+        AverageMinutes = Math.Round(Math.Max(0, AverageMinutes), 2, MidpointRounding.AwayFromZero);
+    }
 
     [Required]
     public TimeOnly? StartTime { get; set; }

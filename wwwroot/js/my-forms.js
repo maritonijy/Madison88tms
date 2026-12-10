@@ -85,10 +85,15 @@
         }
         return `${hour % 12 || 12}:${match[2]} ${hour >= 12 ? "PM" : "AM"}`;
     };
-    const minutesFromHours = value => {
+    const decimalHours = value => {
         if (value == null || value === "") return "";
-        const minutes = Number(value) * 60;
-        return Number.isFinite(minutes) ? Number(minutes.toFixed(2)).toString() : "";
+        const hours = Number(value);
+        return Number.isFinite(hours) ? hours.toFixed(2) : "";
+    };
+    const decimalHoursFromMinutes = value => {
+        if (value == null || value === "") return "";
+        const hours = Number(value) / 60;
+        return Number.isFinite(hours) ? hours.toFixed(2) : "";
     };
     const delayCause = value => ({
         A: "Approval",
@@ -121,11 +126,11 @@
         "B - Start-End Time",
         "B - Frequency (Periodic Tasks)",
         "B - Volume (No. of Transactions)",
-        "B - Duration (Minutes)",
-        "B - Waiting/Delay (Minutes)",
+        "B - Duration (Decimal Hours)",
+        "B - Waiting/Delay (Decimal Hours)",
         "B - Delay Cause",
-        "B - Active Time (Duration-Waiting)",
-        "B - Average Time/Transaction (Active Time ÷ Volume)",
+        "B - Active Time (Decimal Hours)",
+        "B - Average Time/Transaction (Decimal Hours)",
         "B - System/Tools Used",
         "B - Work Mode"
     ];
@@ -134,7 +139,7 @@
         "B - Task Percentage",
         "B - Frequency",
         "B - Volume (No. per Day)",
-        "B - Average Minutes / Instance",
+        "B - Average Decimal Hours / Instance",
         "B - Start-End Time",
         "B - Percentage of Team Performing",
         "B - Consistent with Employee Log",
@@ -154,11 +159,11 @@
             `${timeWithMeridiem(get(activity, "startTime"))} - ${timeWithMeridiem(get(activity, "endTime"))}`,
             get(activity, "frequency"),
             get(activity, "volume"),
-            minutesFromHours(get(activity, "durationHours")),
-            minutesFromHours(get(activity, "waitingHours")),
+            decimalHours(get(activity, "durationHours")),
+            decimalHours(get(activity, "waitingHours")),
             otherCause ? `${cause}: ${otherCause}` : cause,
-            minutesFromHours(get(activity, "activeHours")),
-            minutesFromHours(get(activity, "averageActiveHours")),
+            decimalHours(get(activity, "activeHours")),
+            decimalHours(get(activity, "averageActiveHours")),
             get(activity, "systemUsed"),
             get(activity, "workMode")
         ];
@@ -171,7 +176,7 @@
             get(activity, "TaskPercentage"),
             get(activity, "Frequency"),
             get(activity, "VolumePerDay"),
-            get(activity, "AverageMinutes"),
+            decimalHours(get(activity, "AverageHours")) || decimalHoursFromMinutes(get(activity, "AverageMinutes")),
             `${timeWithMeridiem(get(activity, "StartTime"))} - ${timeWithMeridiem(get(activity, "EndTime"))}`,
             get(activity, "TeamPercentage"),
             get(activity, "LogMatch"),

@@ -6,6 +6,9 @@
     ViewData["Title"] = $"{entry.Type} form details";
     ViewData["Subtitle"] = "Read-only view of one saved form entry.";
     string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
+    string DecimalHours(string? value) => decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var hours)
+        ? $"{hours:0.00} hours"
+        : "—";
     string TimeDisplay(TimeOnly? value) => value?.ToString("h:mm tt", CultureInfo.InvariantCulture) ?? "—";
     var employeeForm = Model.EmployeeForm;
     var validationForm = Model.SupervisorForm;
@@ -87,10 +90,10 @@
                                 <td>@Display(activity.Task == "Other task" ? activity.OtherTask : activity.Task)</td>
                                 <td>@Display(activity.StartTime) – @Display(activity.EndTime)</td>
                                 <td>@Display(activity.Frequency) / @Display(activity.Volume)</td>
-                                <td>@Display(activity.DurationHours)</td>
-                                <td>@Display(activity.WaitingHours)</td>
+                                <td>@DecimalHours(activity.DurationHours)</td>
+                                <td>@DecimalHours(activity.WaitingHours)</td>
                                 <td>@Display(activity.DelayCause)@(string.IsNullOrWhiteSpace(activity.OtherDelayCause) ? string.Empty : $": {activity.OtherDelayCause}")</td>
-                                <td>@Display(activity.ActiveHours)</td>
+                                <td>@DecimalHours(activity.ActiveHours)</td>
                                 <td>@Display(activity.SystemUsed)</td>
                                 <td>@Display(activity.WorkMode)</td>
                             </tr>
@@ -145,7 +148,7 @@ else if (validationForm is not null)
                             <th scope="col">Task %</th>
                             <th scope="col">Frequency</th>
                             <th scope="col">Volume / day</th>
-                            <th scope="col">Average minutes</th>
+                            <th scope="col">Average decimal hours</th>
                             <th scope="col">Time</th>
                             <th scope="col">Team %</th>
                             <th scope="col">Log match</th>
@@ -164,7 +167,7 @@ else if (validationForm is not null)
                                 <td>@row.TaskPercentage.ToString("0.#", CultureInfo.InvariantCulture)%</td>
                                 <td>@Display(row.Frequency)</td>
                                 <td>@row.VolumePerDay</td>
-                                <td>@row.AverageMinutes</td>
+                                <td>@row.AverageDecimalHours.ToString("0.00", CultureInfo.InvariantCulture) hours</td>
                                 <td>@TimeDisplay(row.StartTime) – @TimeDisplay(row.EndTime)</td>
                                 <td>@row.TeamPercentage.ToString("0.#", CultureInfo.InvariantCulture)%</td>
                                 <td>@Display(row.LogMatch)</td>

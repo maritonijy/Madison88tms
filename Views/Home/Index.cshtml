@@ -1,5 +1,6 @@
 @model ValidationFormViewModel
 @using Microsoft.AspNetCore.Mvc.Rendering
+@using System.Globalization
 @using System.Text.Json
 @{
     Layout = null;
@@ -19,12 +20,20 @@
         new SelectListItem("Yes", "Yes"),
         new SelectListItem("No", "No")
     };
-    var waitingCauses = ValidationFormViewModel.WaitingCauses
-        .Select(value => new SelectListItem(value, value));
+    var waitingCauses = ValidationFormViewModel.WaitingCauseOptions
+        .Select(option => new SelectListItem(option.Label, option.Value));
     var workModes = ValidationFormViewModel.WorkModes
         .Select(value => new SelectListItem(value, value));
     var basisOptions = ValidationFormViewModel.BasisOptions
         .Select(value => new SelectListItem(value, value));
+    var formOptions = ViewData["TmsFormOptions"] ?? new
+    {
+        frequencies = ValidationFormViewModel.Frequencies,
+        workModes = ValidationFormViewModel.WorkModes,
+        waitingCauses = ValidationFormViewModel.WaitingCauseOptions
+            .Select(option => new { value = option.Value, label = option.Label }),
+        basisOptions = ValidationFormViewModel.BasisOptions
+    };
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -169,6 +178,7 @@
                             </div>
                             <span class="section-caption">Enter one task or process per row</span>
                         </div>
+                        <p class="section-description time-format-notice">Note: The time you enter may be automatically adjusted by the system to match our required time format.</p>
                         <div class="table-frame">
                             <table class="task-table" id="taskTable">
                                 <thead>
@@ -226,11 +236,15 @@
                                            type="number" min="1" step="1" placeholder="e.g., 100" aria-label="Volume"
                                            required /><span asp-validation-for="Rows[i].VolumePerDay"
                                                  class="field-error"></span></td>
-                                <td><input asp-for="Rows[i].AverageMinutes"
-                                               value="@(Model.Rows[i].AverageMinutes == 0 ? "" : Model.Rows[i].AverageMinutes.ToString())"
-                                               type="number" min="1" step="1" placeholder="e.g., 5"
-                                               aria-label="Average minutes per instance" required /><span
-                                    asp-validation-for="Rows[i].AverageMinutes" class="field-error"></span></td>
+                                <td>
+                                    <input asp-for="Rows[i].AverageMinutes" type="hidden" />
+                                    <input class="average-hours-input"
+                                           value="@(Model.Rows[i].AverageMinutes == 0 ? "" : (Model.Rows[i].AverageMinutes / 60m).ToString("0.00", CultureInfo.InvariantCulture))"
+                                           type="number" min="0.01" step="0.01"
+                                           placeholder="Enter minutes; converts to hours"
+                                           aria-label="Average time in decimal hours" data-decimal-hours="true" required />
+                                    <span asp-validation-for="Rows[i].AverageMinutes" class="field-error"></span>
+                                </td>
                                     <td>
                                         <div class="time-range-editor" data-time-range>
                                             <input id="Rows_@(i)__StartTimePicker" class="time-picker" type="time" step="60" placeholder="Select start time"
@@ -375,6 +389,8 @@
         </main>
         <script id="department-roles"
                 type="application/json">@Html.Raw(JsonSerializer.Serialize(ValidationFormViewModel.DepartmentRoles))</script>
+        <script id="tms-form-options"
+                type="application/json">@Html.Raw(JsonSerializer.Serialize(formOptions))</script>
         <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
         <script src="~/js/validation-form.js" asp-append-version="true"></script>
         <script src="~/js/role-account-menu.js" asp-append-version="true"></script>

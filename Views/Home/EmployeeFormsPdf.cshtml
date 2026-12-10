@@ -15,7 +15,7 @@
         "What change could make the process clearer, faster, or less repetitive?"
     };
     string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
-    string Minutes(decimal value) => $"{value:0.##} min";
+    string DecimalHours(decimal minutes) => $"{(minutes / 60m):0.00} hours";
     string TimeDisplay(string? value) =>
         TimeOnly.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
             ? time.ToString("h:mm tt", CultureInfo.InvariantCulture)
@@ -121,17 +121,17 @@
                                         <td>@TimeDisplay(activity.StartTime) - @TimeDisplay(activity.EndTime)</td>
                                         <td>@Display(activity.Frequency)</td>
                                         <td>@Display(activity.Volume)</td>
-                                        <td>@Minutes(activity.DurationMinutes)</td>
-                                        <td>@Minutes(activity.WaitingMinutes)</td>
+                                        <td>@DecimalHours(activity.DurationMinutes)</td>
+                                        <td>@DecimalHours(activity.WaitingMinutes)</td>
                                         <td>@DelayCauseDisplay(activity.DelayCause)@(string.IsNullOrWhiteSpace(activity.OtherDelayCause) ? "" : $": {activity.OtherDelayCause}")</td>
-                                        <td>@Minutes(activity.ActiveMinutes)</td>
-                                        <td>@Minutes(activity.AverageActiveMinutes)</td>
+                                        <td>@DecimalHours(activity.ActiveMinutes)</td>
+                                        <td>@DecimalHours(activity.AverageActiveMinutes)</td>
                                         <td>@Display(activity.SystemUsed)</td>
                                         <td>@Display(activity.WorkMode)</td>
                                     </tr>
                                 }
                             </tbody>
-                            <tfoot><tr><th colspan="3">Totals</th><td>@totalVolume.ToString("0.##", CultureInfo.InvariantCulture)</td><td>@Minutes(totalDuration)</td><td>@Minutes(totalWaiting)</td><td>—</td><td>@Minutes(totalActive)</td><td>@Minutes(totalVolume == 0 ? 0 : totalActive / totalVolume)</td><td colspan="2">—</td></tr></tfoot>
+                            <tfoot><tr><th colspan="3">Totals</th><td>@totalVolume.ToString("0.##", CultureInfo.InvariantCulture)</td><td>@DecimalHours(totalDuration)</td><td>@DecimalHours(totalWaiting)</td><td>—</td><td>@DecimalHours(totalActive)</td><td>@DecimalHours(totalVolume == 0 ? 0 : totalActive / totalVolume)</td><td colspan="2">—</td></tr></tfoot>
                         </table>
                     </div>
                     <h2 class="employee-pdf-section-title">C. End-of-Day Questions</h2>

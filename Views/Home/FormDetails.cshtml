@@ -8,7 +8,7 @@
     var isSupervisorAccount = User.HasClaim("account_type", "Supervisor") || User.HasClaim("account_type", "Manager");
     var employeeQuestions = EmployeeFormDataViewModel.Questions;
     string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
-    string Minutes(decimal value) => $"{value:0.##} min";
+    string DecimalHours(decimal minutes) => $"{(minutes / 60m):0.00} hours";
     string TimeDisplay(string? value) =>
         TimeOnly.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
             ? time.ToString("h:mm tt", CultureInfo.InvariantCulture)
@@ -34,7 +34,6 @@
     var supervisorRows = supervisor?.Rows ?? [];
     var supervisorAverageTaskPercentage = supervisorRows.Count == 0 ? 0 : supervisorRows.Average(row => row.TaskPercentage);
     var supervisorTotalVolume = supervisorRows.Sum(row => row.VolumePerDay);
-    var supervisorTotalAverageMinutes = supervisorRows.Sum(row => row.AverageMinutes);
     var supervisorAverageTeamPercentage = supervisorRows.Count == 0 ? 0 : supervisorRows.Average(row => row.TeamPercentage);
     var supervisorAverageReworkPercentage = supervisorRows.Count == 0 ? 0 : supervisorRows.Average(row => row.ReworkPercentage);
     var supervisorTotalDurationHours = supervisorRows.Sum(row =>
@@ -142,17 +141,17 @@
                                         <td>@TimeDisplay(activity.StartTime) – @TimeDisplay(activity.EndTime)</td>
                                         <td>@Display(activity.Frequency)</td>
                                         <td>@Display(activity.Volume)</td>
-                                        <td>@Minutes(activity.DurationMinutes)</td>
-                                        <td>@Minutes(activity.WaitingMinutes)</td>
+                                        <td>@DecimalHours(activity.DurationMinutes)</td>
+                                        <td>@DecimalHours(activity.WaitingMinutes)</td>
                                         <td>@DelayCauseDisplay(activity.DelayCause)@(string.IsNullOrWhiteSpace(activity.OtherDelayCause) ? "" : $": {activity.OtherDelayCause}")</td>
-                                        <td>@Minutes(activity.ActiveMinutes)</td>
-                                        <td>@Minutes(activity.AverageActiveMinutes)</td>
+                                        <td>@DecimalHours(activity.ActiveMinutes)</td>
+                                        <td>@DecimalHours(activity.AverageActiveMinutes)</td>
                                         <td>@Display(activity.SystemUsed)</td>
                                         <td>@Display(activity.WorkMode)</td>
                                     </tr>
                                 }
                             </tbody>
-                            <tfoot><tr><th colspan="3">Totals</th><td>@employeeTotalVolume.ToString("0.##", CultureInfo.InvariantCulture)</td><td>@Minutes(employeeTotalDuration)</td><td>@Minutes(employeeTotalWaiting)</td><td>—</td><td>@Minutes(employeeTotalActive)</td><td>@Minutes(employeeTotalVolume == 0 ? 0 : employeeTotalActive / employeeTotalVolume)</td><td colspan="2">—</td></tr></tfoot>
+                            <tfoot><tr><th colspan="3">Totals</th><td>@employeeTotalVolume.ToString("0.##", CultureInfo.InvariantCulture)</td><td>@DecimalHours(employeeTotalDuration)</td><td>@DecimalHours(employeeTotalWaiting)</td><td>—</td><td>@DecimalHours(employeeTotalActive)</td><td>@DecimalHours(employeeTotalVolume == 0 ? 0 : employeeTotalActive / employeeTotalVolume)</td><td colspan="2">—</td></tr></tfoot>
                         </table>
                     </div>
                 }
@@ -180,13 +179,13 @@
                 {
                     <div class="records-table-wrap">
                         <table class="records-table form-detail-table">
-                            <thead><tr><th>Task / Process</th><th>Task %</th><th>Frequency</th><th>Volume / Day</th><th>Average Minutes</th><th>Start</th><th>End</th><th>Team %</th><th>Matches Employee Log</th><th>Difference / Remarks</th><th>Waiting Cause</th><th>Rework %</th><th>Work Mode</th><th>Basis</th></tr></thead>
+                            <thead><tr><th>Task / Process</th><th>Task %</th><th>Frequency</th><th>Volume / Day</th><th>Average Decimal Hours</th><th>Start</th><th>End</th><th>Team %</th><th>Matches Employee Log</th><th>Difference / Remarks</th><th>Waiting Cause</th><th>Rework %</th><th>Work Mode</th><th>Basis</th></tr></thead>
                             <tbody>
                                 @foreach (var row in supervisorRows)
                                 {
                                     <tr>
                                         <td>@Display(row.Task == "Other task" && !string.IsNullOrWhiteSpace(row.OtherTask) ? row.OtherTask : row.Task)</td><td>@row.TaskPercentage.ToString("0.##")%</td><td>@Display(row.Frequency)</td>
-                                        <td>@row.VolumePerDay</td><td>@row.AverageMinutes</td>
+                                        <td>@row.VolumePerDay</td><td>@row.AverageDecimalHours.ToString("0.00", CultureInfo.InvariantCulture) hours</td>
                                         <td>@(row.StartTime?.ToString("hh:mm tt", CultureInfo.InvariantCulture) ?? "—")</td>
                                         <td>@(row.EndTime?.ToString("hh:mm tt", CultureInfo.InvariantCulture) ?? "—")</td>
                                         <td>@row.TeamPercentage.ToString("0.##")%</td><td>@Display(row.LogMatch)</td><td>@Display(row.Difference)</td>
@@ -195,7 +194,7 @@
                                     </tr>
                                 }
                             </tbody>
-                            <tfoot><tr><th>Totals / Averages</th><td>@supervisorAverageTaskPercentage.ToString("0.##", CultureInfo.InvariantCulture)%</td><td>—</td><td>@supervisorTotalVolume</td><td>@supervisorTotalAverageMinutes min</td><td colspan="2">@supervisorTotalDurationHours.ToString("0.00", CultureInfo.InvariantCulture) hours</td><td>@supervisorAverageTeamPercentage.ToString("0.##", CultureInfo.InvariantCulture)%</td><td>—</td><td>—</td><td>—</td><td>@supervisorAverageReworkPercentage.ToString("0.##", CultureInfo.InvariantCulture)%</td><td colspan="2">—</td></tr></tfoot>
+                            <tfoot><tr><th>Totals / Averages</th><td>@supervisorAverageTaskPercentage.ToString("0.##", CultureInfo.InvariantCulture)%</td><td>—</td><td>@supervisorTotalVolume</td><td>@supervisorRows.Sum(row => row.AverageDecimalHours).ToString("0.00", CultureInfo.InvariantCulture) hours</td><td colspan="2">@supervisorTotalDurationHours.ToString("0.00", CultureInfo.InvariantCulture) hours</td><td>@supervisorAverageTeamPercentage.ToString("0.##", CultureInfo.InvariantCulture)%</td><td>—</td><td>—</td><td>—</td><td>@supervisorAverageReworkPercentage.ToString("0.##", CultureInfo.InvariantCulture)%</td><td colspan="2">—</td></tr></tfoot>
                         </table>
                     </div>
                 }

@@ -80,10 +80,10 @@ public static class EmployeeFormsPdfBuilder
                     Paragraph($"Activity {index + 1}: {Display(activity.Task == "Other task" ? activity.OtherTask : activity.Task)}", 9.5f, true);
                     Field("Time", $"{TimeDisplay(activity.StartTime)} - {TimeDisplay(activity.EndTime)}");
                     Field("Frequency / Volume", $"{Display(activity.Frequency)} / {Display(activity.Volume)}");
-                    Field("Duration / Waiting", $"{Minutes(activity.DurationMinutes)} / {Minutes(activity.WaitingMinutes)}");
+                    Field("Duration / Waiting", $"{DecimalHours(activity.DurationMinutes)} / {DecimalHours(activity.WaitingMinutes)}");
                     Field("Delay Cause", DelayCauseDisplay(activity.DelayCause) +
                         (string.IsNullOrWhiteSpace(activity.OtherDelayCause) ? string.Empty : $": {activity.OtherDelayCause}"));
-                    Field("Active / Average", $"{Minutes(activity.ActiveMinutes)} / {Minutes(activity.AverageActiveMinutes)}");
+                    Field("Active / Average", $"{DecimalHours(activity.ActiveMinutes)} / {DecimalHours(activity.AverageActiveMinutes)}");
                     Field("System / Tools", Display(activity.SystemUsed));
                     Field("Work Mode", Display(activity.WorkMode));
                     _y -= 4;
@@ -97,8 +97,8 @@ public static class EmployeeFormsPdfBuilder
             Ensure(24);
             Paragraph(
                 $"Totals — Volume: {totalVolume.ToString("0.##", CultureInfo.InvariantCulture)} | " +
-                $"Duration: {Minutes(totalDuration)} | Waiting: {Minutes(totalWaiting)} | " +
-                $"Active: {Minutes(totalActive)} | Avg / Transaction: {Minutes(totalVolume == 0 ? 0 : totalActive / totalVolume)}",
+                $"Duration: {DecimalHours(totalDuration)} | Waiting: {DecimalHours(totalWaiting)} | " +
+                $"Active: {DecimalHours(totalActive)} | Avg / Transaction: {DecimalHours(totalVolume == 0 ? 0 : totalActive / totalVolume)}",
                 8.5f,
                 true);
 
@@ -185,7 +185,7 @@ public static class EmployeeFormsPdfBuilder
 
         private static string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value.Trim();
 
-        private static string Minutes(decimal value) => $"{value:0.##} min";
+        private static string DecimalHours(decimal minutes) => $"{minutes / 60m:0.00} hours";
 
         private static string TimeDisplay(string? value) =>
             TimeOnly.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)

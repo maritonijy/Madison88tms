@@ -119,9 +119,25 @@ public sealed class AdminSettingsStore(IHostEnvironment environment, ILogger<Adm
         settings.AcceptedEmailDomains = NormalizeList(settings.AcceptedEmailDomains, defaults.AcceptedEmailDomains);
         settings.DepartmentPositions = NormalizeMap(settings.DepartmentPositions, defaults.DepartmentPositions);
         settings.Frequencies = NormalizeList(settings.Frequencies, defaults.Frequencies);
+        settings.WaitingCauses = NormalizeChoiceList(settings.WaitingCauses, defaults.WaitingCauses);
         settings.WorkModes = NormalizeList(settings.WorkModes, defaults.WorkModes);
+        settings.BasisOptions = NormalizeList(settings.BasisOptions, defaults.BasisOptions);
         return settings;
     }
+
+    private static List<AdminChoiceOption> NormalizeChoiceList(
+        IEnumerable<AdminChoiceOption>? value,
+        IEnumerable<AdminChoiceOption> fallback) =>
+        (value ?? [])
+            .Where(option => option is not null
+                && !string.IsNullOrWhiteSpace(option.Value)
+                && !string.IsNullOrWhiteSpace(option.Label))
+            .Select(option => new AdminChoiceOption(option.Value.Trim(), option.Label.Trim()))
+            .GroupBy(option => option.Value, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.First())
+            .ToList() is { Count: > 0 } list
+            ? list
+            : fallback.Select(option => new AdminChoiceOption(option.Value, option.Label)).ToList();
 
     private static Dictionary<string, List<string>> NormalizeMap(
         Dictionary<string, List<string>>? value,

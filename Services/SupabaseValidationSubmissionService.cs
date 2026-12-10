@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 using SupervisorValidation.Models;
 
@@ -82,6 +83,17 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
 
     public Task<IReadOnlyList<ValidationSubmission>> ListAllSupervisorSubmissionsAsync(CancellationToken cancellationToken = default) =>
         ListAllServiceRoleRowsAsync<ValidationSubmission>("validation_submissions", null, cancellationToken);
+
+    public async Task<int> NormalizeExistingTimeValuesAsync(CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(_settings.ServiceRoleKey)) return 0;
+
+        var normalizedCount = 0;
+        normalizedCount += await NormalizeFormDataTableAsync("employee_submissions", FormTimeDataNormalizer.TryNormalizeEmployee, cancellationToken);
+        normalizedCount += await NormalizeFormDataTableAsync("validation_submissions", FormTimeDataNormalizer.TryNormalizeValidation, cancellationToken);
+        normalizedCount += await NormalizeFormDataTableAsync("validation_drafts", FormTimeDataNormalizer.TryNormalizeValidation, cancellationToken);
+        return normalizedCount;
+    }
 
     public async Task<EmployeeSubmission?> GetEmployeeSubmissionByDepartmentAsync(string department, Guid submissionId, CancellationToken cancellationToken = default)
     {
@@ -165,7 +177,9 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
     public async Task<ValidationFormViewModel?> GetDraftAsync(Guid userId, string accessToken, CancellationToken cancellationToken = default)
     {
         var formData = await GetDraftDataAsync(userId, accessToken, cancellationToken);
-        return formData?.Deserialize<ValidationFormViewModel>(new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        var model = formData?.Deserialize<ValidationFormViewModel>(new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        model?.NormalizeTimeValues();
+        return model;
     }
 
     public async Task<JsonElement?> GetDraftDataAsync(Guid userId, string accessToken, CancellationToken cancellationToken = default)
@@ -182,6 +196,7 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
 
     public async Task SaveDraftAsync(Guid userId, ValidationFormViewModel model, string accessToken, CancellationToken cancellationToken = default)
     {
+        model.NormalizeTimeValues();
         await SaveDraftDataAsync(userId, JsonSerializer.SerializeToElement(model, new JsonSerializerOptions(JsonSerializerDefaults.Web)), accessToken, cancellationToken);
     }
 
@@ -232,6 +247,72 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
                 throw new InvalidOperationException("Too many records to load at once. Filter the export by department.");
         }
     }
+
+    private async Task<int> NormalizeFormDataTableAsync(
+        string table,
+        FormDataNormalizer normalize,
+        CancellationToken cancellationToken)
+    {
+        var rows = await ListRawFormDataRowsAsync(table, cancellationToken);
+        var normalizedCount = 0;
+        foreach (var row in rows)
+        {
+            if (!normalize(row.FormData, out var normalized)) continue;
+            var keyName = table == "validation_drafts" ? "user_id" : "id";
+            var key = table == "validation_drafts" ? row.UserId : row.Id;
+            if (key is null) continue;
+
+            var projectUrl = GetProjectUrl();
+            using var request = CreateServiceRoleRequest(
+                HttpMethod.Patch,
+                new Uri(projectUrl, $"/rest/v1/{table}?{keyName}=eq.{key}"));
+            var payload = new Dictionary<string, object?> { ["form_data"] = normalized };
+            if (table != "validation_submissions") payload["updated_at"] = DateTimeOffset.UtcNow;
+            request.Content = JsonContent.Create(payload);
+            request.Headers.Add("Prefer", "return=minimal");
+            using var response = await http.SendAsync(request, cancellationToken);
+            await EnsureSuccessAsync(response, cancellationToken);
+            normalizedCount++;
+        }
+        return normalizedCount;
+    }
+
+    private async Task<IReadOnlyList<StoredFormDataRow>> ListRawFormDataRowsAsync(
+        string table,
+        CancellationToken cancellationToken)
+    {
+        var projectUrl = GetProjectUrl();
+        var records = new List<StoredFormDataRow>();
+        const int pageSize = 1000;
+        for (var offset = 0; ; offset += pageSize)
+        {
+            var select = table == "validation_drafts" ? "user_id,form_data" : "id,user_id,form_data";
+            using var request = CreateServiceRoleRequest(
+                HttpMethod.Get,
+                new Uri(projectUrl, $"/rest/v1/{table}?select={select}"),
+                offset,
+                offset + pageSize - 1);
+            using var response = await http.SendAsync(request, cancellationToken);
+            await EnsureSuccessAsync(response, cancellationToken);
+            var page = await response.Content.ReadFromJsonAsync<List<StoredFormDataRow>>(cancellationToken: cancellationToken) ?? [];
+            records.AddRange(page);
+            if (page.Count < pageSize) return records;
+        }
+    }
+
+    private sealed class StoredFormDataRow
+    {
+        [JsonPropertyName("id")]
+        public Guid? Id { get; init; }
+
+        [JsonPropertyName("user_id")]
+        public Guid? UserId { get; init; }
+
+        [JsonPropertyName("form_data")]
+        public JsonElement FormData { get; init; }
+    }
+
+    private delegate bool FormDataNormalizer(JsonElement source, out JsonElement normalized);
 
     private Uri GetProjectUrl()
     {

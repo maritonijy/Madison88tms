@@ -2147,6 +2147,34 @@ html[data-theme] .admin-row-actions a.admin-badge:first-child:focus-visible {
     gap: 8px;
 }
 
+.admin-settings-section-form {
+    margin: 0;
+}
+
+.admin-settings-page > .admin-settings-intro {
+    gap: 10px;
+    padding: 12px 14px;
+}
+
+.admin-settings-page > .admin-settings-section-form > .admin-settings-card {
+    gap: 6px;
+    padding: 12px 14px;
+}
+
+.admin-settings-page p.admin-muted,
+.admin-settings-page .admin-form-hint {
+    margin: 0;
+    line-height: 1.35;
+}
+
+.admin-settings-page .admin-settings-option-grid {
+    align-items: start;
+}
+
+.admin-settings-page .admin-settings-textarea {
+    line-height: 1.35;
+}
+
 .admin-settings-option-grid {
     gap: 10px;
 }

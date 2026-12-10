@@ -582,7 +582,16 @@ public sealed class AdminController(
             return RedirectToRoute("AdminEmployeesPage");
         }
 
+        var settingsDocument = await settings.GetAsync(cancellationToken);
         var email = model.Email.Trim();
+        if (!AcceptedEmailDomainPolicy.IsAccepted(email, settingsDocument.AcceptedEmailDomains))
+        {
+            TempData["AdminEmployeeError"] = AcceptedEmailDomainPolicy.RejectionMessage;
+            await AuditAsync("Admin", "Employee account creation rejected", "Account", null,
+                $"{email} did not match an accepted email domain.", false);
+            return RedirectToRoute("AdminEmployeesPage");
+        }
+
         try
         {
             if (await auth.AccountExistsAsync(email, cancellationToken))
@@ -1007,6 +1016,9 @@ public sealed class AdminController(
                 .SelectMany(entry => entry.Errors)
                 .Select(entry => entry.ErrorMessage)
                 .Where(message => !string.IsNullOrWhiteSpace(message)));
+        if (error is null
+            && !AcceptedEmailDomainPolicy.IsAccepted(model.Email, settingsDocument.AcceptedEmailDomains))
+            error = AcceptedEmailDomainPolicy.RejectionMessage;
         if (error is not null)
         {
             TempData["AdminUserError"] = error;
@@ -1797,13 +1809,15 @@ public sealed class AdminController(
         }
 
         var submission = data.SupervisorSubmissions.FirstOrDefault(item => item.Id == entry.Id);
+        var supervisorForm = submission is null || submission.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
+            ? null
+            : submission.FormData.Deserialize<ValidationFormViewModel>(
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        supervisorForm?.NormalizeTimeValues();
         return new AdminReportEntryDetailViewModel
         {
             Entry = entry,
-            SupervisorForm = submission is null || submission.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
-                ? null
-                : submission.FormData.Deserialize<ValidationFormViewModel>(
-                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+            SupervisorForm = supervisorForm
         };
     }
 
@@ -2024,6 +2038,7 @@ public sealed class AdminController(
         "access" => "Account and access rule",
         "departments" => "Department and positions",
         "frequencies" => "Task frequencies",
+        "form-choices" => "Form choices",
         "waiting-causes" => "Waiting causes",
         "work-modes" => "Work modes",
         "basis" => "Basis options",

@@ -139,6 +139,43 @@
             </section>
         </form>
     </section>
+
+    <form asp-route="AdminSaveSettingsSection" method="post" class="admin-settings-section-form">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="Section" value="form-choices" />
+        <section class="records-card admin-settings-card" aria-labelledby="form-choices-heading">
+            @if (settingsMessageSection == "form-choices" && !string.IsNullOrWhiteSpace(settingsNotice))
+            {
+                <p class="admin-notice admin-notice-success" role="status">@settingsNotice</p>
+            }
+            @if (settingsMessageSection == "form-choices" && !string.IsNullOrWhiteSpace(settingsError))
+            {
+                <p class="admin-notice" role="alert">@settingsError</p>
+            }
+            <div class="admin-section-heading">
+                <div>
+                    <p class="eyebrow">FORM CONFIGURATION</p>
+                    <h2 id="form-choices-heading">Form choices</h2>
+                </div>
+            </div>
+            <p class="admin-muted">These options are used by the employee, supervisor, and manager forms. Waiting causes use the format <code>code | label</code>; keep E for Other and N for None.</p>
+            <div class="admin-form-grid admin-form-grid-three">
+                <div class="field">
+                    <label for="WaitingCausesText">Waiting causes</label>
+                    <textarea id="WaitingCausesText" name="WaitingCausesText" class="admin-settings-textarea" rows="6" required disabled>@Model.WaitingCausesText</textarea>
+                </div>
+                <div class="field">
+                    <label for="BasisOptionsText">Validation basis</label>
+                    <textarea id="BasisOptionsText" name="BasisOptionsText" class="admin-settings-textarea" rows="6" required disabled>@Model.BasisOptionsText</textarea>
+                </div>
+            </div>
+            <div class="admin-settings-section-actions">
+                <button class="button button-secondary settings-edit-button" type="button">Edit Settings</button>
+                <button class="button button-secondary settings-cancel-button" type="button" hidden>Cancel</button>
+                <button class="button button-primary settings-save-button" type="submit" hidden>Save Settings</button>
+            </div>
+        </section>
+    </form>
 </div>
 
 @section Scripts {
