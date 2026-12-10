@@ -38,10 +38,11 @@ public sealed class AuthController(
     {
         if (!ModelState.IsValid) return View(model);
 
-        bool accountExists;
+        SupabaseAccountRecord? account;
         try
         {
-            accountExists = await auth.AccountExistsAsync(model.Email, cancellationToken);
+            account = (await auth.ListAccountsAsync(cancellationToken))
+                .FirstOrDefault(candidate => string.Equals(candidate.Email, model.Email.Trim(), StringComparison.OrdinalIgnoreCase));
         }
         catch (SupabaseAuthException exception)
         {
@@ -62,11 +63,19 @@ public sealed class AuthController(
             return View(model);
         }
 
-        if (!accountExists)
+        if (account is null)
         {
             await auditLog.RecordAsync(new AuditLogEvent(null, model.Email, string.Empty, string.Empty,
                 "Authentication", "Sign-in", "Account", null, "Sign-in rejected: account not registered.", false), HttpContext);
             ModelState.AddModelError(string.Empty, "Account not registered in this form yet");
+            return View(model);
+        }
+
+        if (!account.IsActive)
+        {
+            await auditLog.RecordAsync(new AuditLogEvent(account.Id, account.Email, account.AccountType, account.Department,
+                "Authentication", "Sign-in", "Account", account.Id.ToString(), "Sign-in rejected: account is inactive.", false), HttpContext);
+            ModelState.AddModelError(string.Empty, "Account inactive. Contact your administrator to restore access.");
             return View(model);
         }
 
@@ -106,6 +115,13 @@ public sealed class AuthController(
                 "Admin" => RedirectToRoute("AdminDashboardPage"),
                 _ => Forbid()
             };
+        }
+        catch (SupabaseAuthException exception) when (IsInactiveLoginError(exception))
+        {
+            await auditLog.RecordAsync(new AuditLogEvent(account.Id, account.Email, account.AccountType, account.Department,
+                "Authentication", "Sign-in", "Account", account.Id.ToString(), "Sign-in rejected: account is inactive.", false), HttpContext);
+            ModelState.AddModelError(string.Empty, "Account inactive. Contact your administrator to restore access.");
+            return View(model);
         }
         catch (SupabaseAuthException exception) when (exception.StatusCode is System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.Unauthorized)
         {
@@ -484,6 +500,13 @@ public sealed class AuthController(
         Response.Headers["Cache-Control"] = "no-store";
         Response.Headers["Referrer-Policy"] = "no-referrer";
     }
+
+    private static bool IsInactiveLoginError(SupabaseAuthException exception) =>
+        exception.StatusCode is System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.Unauthorized
+        && (exception.Message.Contains("banned", StringComparison.OrdinalIgnoreCase)
+            || exception.Message.Contains("inactive", StringComparison.OrdinalIgnoreCase)
+            || exception.Message.Contains("disabled", StringComparison.OrdinalIgnoreCase));
+
     private bool IsAllowedReturnUrl(string? returnUrl, string accountType)    {        if (string.IsNullOrWhiteSpace(returnUrl) || !Url.IsLocalUrl(returnUrl))            return false;        var path = returnUrl.Split('?', '#')[0];        return accountType switch        {            "Employee" => path.Equals("/employeeform", StringComparison.OrdinalIgnoreCase)
                         || path.Equals("/myforms", StringComparison.OrdinalIgnoreCase)
                         || path.Equals("/formdetails", StringComparison.OrdinalIgnoreCase)

@@ -20,6 +20,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#153b5b" />
+    <script src="~/js/theme-bootstrap.js" asp-append-version="true"></script>
     <link rel="icon" type="image/png" href="~/images/tms_favicon.png" asp-append-version="true" />
     <title>@ViewData["Title"] | Madison88</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
@@ -58,8 +59,8 @@
                                 apply.</li>
                             </ul>
                         </section>
-                        <p class="required-note">All fields are required. Your unfinished entries are saved to your account
-                            automatically.</p>
+                        <p class="required-note">All fields are required. Your responses are automatically saved as a draft
+                            to your account while you work.</p>
                         </header>
 
                         @if (ViewData["EmployeeDraftError"] is string draftError)
@@ -188,12 +189,7 @@
                                                     <footer class="form-footer">
                                                         <p id="draftStatus" class="draft-status" role="status">Draft autosaves to your account.</p>
                                                         <div class="footer-actions">
-                                                            @if (ViewData["EmployeeSubmissionId"] is not null)
-                                                            {
-                                                                <button class="button button-secondary" type="submit" name="saveMode" value="save">Save</button>
-                                                            }
                                                             <button class="button button-primary" type="submit" name="saveMode" value="submit">Submit</button>
-                                                            <button class="button button-secondary" type="button" id="exportEmployeePdf">Save As PDF</button>
                                                         </div>
                                                         <p id="formMessage" class="form-message" role="alert" aria-live="polite"></p>
                                                     </footer>

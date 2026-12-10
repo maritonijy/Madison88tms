@@ -842,6 +842,7 @@ public sealed class AdminController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SaveSettings(AdminSettingsPostModel model, CancellationToken cancellationToken)
     {
+        TempData["AdminSettingsSection"] = "general";
         if (!ModelState.IsValid)
         {
             TempData["AdminSettingsError"] = string.Join(" ", ModelState.Values
@@ -873,6 +874,7 @@ public sealed class AdminController(
         AdminSettingsSectionPostModel model,
         CancellationToken cancellationToken)
     {
+        TempData["AdminSettingsSection"] = model.Section;
         if (!ModelState.IsValid)
         {
             TempData["AdminSettingsError"] = "That settings section could not be saved.";

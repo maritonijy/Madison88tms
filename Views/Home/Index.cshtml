@@ -33,6 +33,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#153b5b" />
+    <script src="~/js/theme-bootstrap.js" asp-append-version="true"></script>
     <link rel="icon" type="image/png" href="~/images/tms_favicon.png" asp-append-version="true" />
     <title>@ViewData["Title"]</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
@@ -65,7 +66,7 @@
             <div class="notice" role="note">
                 <span class="notice-icon" aria-hidden="true">i</span>
                 <p><strong>All fields are mandatory.</strong> Choose “N/A” in text answers where a question does not
-                    apply.</p>
+                    apply. Your responses are automatically saved as a draft while you work.</p>
                 </div>
             </header>
 
@@ -362,10 +363,6 @@
 
             <footer class="form-actions">
                 <div class="save-actions">
-                    @if (Model.SubmissionId.HasValue)
-                    {
-                        <button class="button button-secondary" type="submit" name="saveMode" value="save" formtarget="_self">Save</button>
-                    }
                     <button class="button button-primary" type="submit" name="saveMode" value="submit" formtarget="_self">Submit</button>
                     </div>
                     <div asp-validation-summary="All"

@@ -3,23 +3,17 @@
     Layout = "_AdminLayout";
     ViewData["Title"] = "Settings";
     ViewData["Subtitle"] = "Review and update shared system rules, form choices, and account access behavior.";
+    var settingsMessageSection = (TempData["AdminSettingsSection"] as string ?? "general").Trim().ToLowerInvariant();
+    var settingsNotice = TempData["AdminSettingsNotice"] as string;
+    var settingsError = TempData["AdminSettingsError"] as string;
 }
 
 <div class="admin-page admin-settings-page">
-    @if (TempData["AdminSettingsNotice"] is string notice)
-    {
-        <p class="admin-notice admin-notice-success" role="status">@notice</p>
-    }
-    @if (TempData["AdminSettingsError"] is string error)
-    {
-        <p class="admin-notice" role="alert">@error</p>
-    }
-    @if (!string.IsNullOrWhiteSpace(Model.StorageWarning))
-    {
-        <p class="admin-notice admin-notice-info" role="status">@Model.StorageWarning</p>
-    }
-
     <section class="records-card admin-settings-card admin-settings-intro">
+        @if (!string.IsNullOrWhiteSpace(Model.StorageWarning))
+        {
+            <p class="admin-notice admin-notice-info" role="status">@Model.StorageWarning</p>
+        }
         <div>
             <p class="eyebrow">ADMINISTRATION</p>
             <h2>System settings</h2>
@@ -31,6 +25,14 @@
         @Html.AntiForgeryToken()
         <input type="hidden" name="Section" value="general" />
         <section class="records-card admin-settings-card" aria-labelledby="general-settings-heading">
+            @if (settingsMessageSection == "general" && !string.IsNullOrWhiteSpace(settingsNotice))
+            {
+                <p class="admin-notice admin-notice-success" role="status">@settingsNotice</p>
+            }
+            @if (settingsMessageSection == "general" && !string.IsNullOrWhiteSpace(settingsError))
+            {
+                <p class="admin-notice" role="alert">@settingsError</p>
+            }
             <div class="admin-section-heading">
                 <div><p class="eyebrow">SYSTEM PROFILE</p><h2 id="general-settings-heading">General Settings</h2></div>
             </div>
@@ -55,6 +57,14 @@
         @Html.AntiForgeryToken()
         <input type="hidden" name="Section" value="access" />
         <section class="records-card admin-settings-card" aria-labelledby="access-settings-heading">
+            @if (settingsMessageSection == "access" && !string.IsNullOrWhiteSpace(settingsNotice))
+            {
+                <p class="admin-notice admin-notice-success" role="status">@settingsNotice</p>
+            }
+            @if (settingsMessageSection == "access" && !string.IsNullOrWhiteSpace(settingsError))
+            {
+                <p class="admin-notice" role="alert">@settingsError</p>
+            }
             <div class="admin-section-heading"><div><p class="eyebrow">ACCOUNT SAFETY</p><h2 id="access-settings-heading">Account and Access Rule</h2></div></div>
             <p class="admin-muted">These rules control how account access should behave when account status management is used.</p>
             <div class="admin-settings-checks">
@@ -73,6 +83,14 @@
         @Html.AntiForgeryToken()
         <input type="hidden" name="Section" value="departments" />
         <section class="records-card admin-settings-card" aria-labelledby="organization-settings-heading">
+            @if (settingsMessageSection == "departments" && !string.IsNullOrWhiteSpace(settingsNotice))
+            {
+                <p class="admin-notice admin-notice-success" role="status">@settingsNotice</p>
+            }
+            @if (settingsMessageSection == "departments" && !string.IsNullOrWhiteSpace(settingsError))
+            {
+                <p class="admin-notice" role="alert">@settingsError</p>
+            }
             <div class="admin-section-heading"><div><p class="eyebrow">MASTER DATA</p><h2 id="organization-settings-heading">Department and Positions</h2></div></div>
             <p class="admin-muted">One department per line. Separate positions with a pipe character. These values feed User Maintenance and supervisor/manager form dropdowns.</p>
             <textarea name="DepartmentPositionsText" class="admin-settings-textarea" rows="9" required disabled>@Model.DepartmentPositionsText</textarea>
@@ -89,6 +107,14 @@
         <form asp-route="AdminSaveSettingsSection" method="post" class="admin-settings-section-form">
             @Html.AntiForgeryToken()<input type="hidden" name="Section" value="frequencies" />
             <section class="records-card admin-settings-card" aria-labelledby="frequencies-heading">
+                @if (settingsMessageSection == "frequencies" && !string.IsNullOrWhiteSpace(settingsNotice))
+                {
+                    <p class="admin-notice admin-notice-success" role="status">@settingsNotice</p>
+                }
+                @if (settingsMessageSection == "frequencies" && !string.IsNullOrWhiteSpace(settingsError))
+                {
+                    <p class="admin-notice" role="alert">@settingsError</p>
+                }
                 <div class="admin-section-heading"><div><p class="eyebrow">FORM CONFIGURATION</p><h2 id="frequencies-heading">Task Frequencies</h2></div></div>
                 <p class="admin-muted">These options appear in the form frequency dropdown.</p>
                 <textarea name="FrequenciesText" class="admin-settings-textarea" rows="8" required disabled>@Model.FrequenciesText</textarea>
@@ -98,6 +124,14 @@
         <form asp-route="AdminSaveSettingsSection" method="post" class="admin-settings-section-form">
             @Html.AntiForgeryToken()<input type="hidden" name="Section" value="work-modes" />
             <section class="records-card admin-settings-card" aria-labelledby="work-modes-heading">
+                @if (settingsMessageSection == "work-modes" && !string.IsNullOrWhiteSpace(settingsNotice))
+                {
+                    <p class="admin-notice admin-notice-success" role="status">@settingsNotice</p>
+                }
+                @if (settingsMessageSection == "work-modes" && !string.IsNullOrWhiteSpace(settingsError))
+                {
+                    <p class="admin-notice" role="alert">@settingsError</p>
+                }
                 <div class="admin-section-heading"><div><p class="eyebrow">FORM CONFIGURATION</p><h2 id="work-modes-heading">Work Modes</h2></div></div>
                 <p class="admin-muted">Examples: Manual, System-assisted, Both.</p>
                 <textarea name="WorkModesText" class="admin-settings-textarea" rows="6" required disabled>@Model.WorkModesText</textarea>

@@ -24,7 +24,12 @@
         themeToggle.setAttribute("aria-label", `Switch to ${theme === "dark" ? "light" : "dark"} theme`);
     }
 
-    applyTheme(storedTheme === "light" || storedTheme === "dark" ? storedTheme : systemTheme);
+    const bootstrappedTheme = document.documentElement.dataset.theme;
+    applyTheme(
+        bootstrappedTheme === "light" || bootstrappedTheme === "dark"
+            ? bootstrappedTheme
+            : (storedTheme === "light" || storedTheme === "dark" ? storedTheme : systemTheme)
+    );
 
     if (menuToggle && menuPanel) {
         menuToggle.addEventListener("click", () => {
