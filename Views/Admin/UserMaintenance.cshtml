@@ -85,6 +85,7 @@
                         <th scope="col">Account type</th>
                         <th scope="col">Department</th>
                         <th scope="col">Position</th>
+                        <th scope="col">Forms submitted</th>
                         <th scope="col">Status</th>
                         <th scope="col">Actions</th>
                     </tr>
@@ -100,6 +101,7 @@
                             <td><span class="admin-role-pill">@user.AccountType</span></td>
                             <td>@(string.IsNullOrWhiteSpace(user.Department) ? "—" : user.Department)</td>
                             <td>@(string.IsNullOrWhiteSpace(user.Position) ? "—" : user.Position)</td>
+                            <td>@user.SubmissionCount</td>
                             <td>
                                 <span class="admin-status @(user.IsActive ? "admin-status-active" : "admin-status-inactive")">@user.Status</span>
                             </td>

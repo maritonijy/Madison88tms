@@ -1660,6 +1660,9 @@ public sealed class AdminController(
                 var departmentValue = string.IsNullOrWhiteSpace(submitted?.Department) ? account.Department : submitted!.Department;
                 var position = string.IsNullOrWhiteSpace(submitted?.Position) ? account.Position : submitted!.Position;
                 var nameParts = SplitSubmittedName(name);
+                var submissionCount = string.Equals(account.AccountType, "Employee", StringComparison.OrdinalIgnoreCase)
+                    ? data.EmployeeSubmissions.Count(submission => submission.UserId == account.Id)
+                    : data.SupervisorSubmissions.Count(submission => submission.UserId == account.Id);
                 return new AdminUserRowViewModel
                 {
                     UserId = account.Id,
@@ -1670,6 +1673,7 @@ public sealed class AdminController(
                     AccountType = account.AccountType,
                     Department = departmentValue,
                     Position = position,
+                    SubmissionCount = submissionCount,
                     IsActive = account.IsActive,
                     CreatedAt = account.CreatedAt,
                     LastSignInAt = account.LastSignInAt

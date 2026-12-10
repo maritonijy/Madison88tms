@@ -317,6 +317,7 @@ public sealed class AdminUserRowViewModel
     public string AccountType { get; init; } = string.Empty;
     public string Department { get; init; } = string.Empty;
     public string Position { get; init; } = string.Empty;
+    public int SubmissionCount { get; init; }
     public bool IsActive { get; init; } = true;
     public string Status => IsActive ? "Active" : "Inactive";
     public DateTimeOffset? CreatedAt { get; init; }
