@@ -14,7 +14,6 @@
 
 .confirmation-dialog::backdrop {
     background: rgba(28, 42, 53, .28);
-    backdrop-filter: blur(4px);
 }
 
 .confirmation-dialog-content {

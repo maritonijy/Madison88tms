@@ -172,8 +172,6 @@
         transitionTimer = window.setTimeout(() => {
             if (observer) observer.disconnect();
             observer = null;
-            document.documentElement.classList.remove("scroll-state-updating");
-            document.body?.classList.remove("scroll-state-updating");
             activeState = null;
             clear();
         }, 1_000);
@@ -181,9 +179,6 @@
 
     function begin(state = capture()) {
         activeState = state;
-        document.documentElement.classList.add("scroll-state-updating");
-        document.body?.classList.add("scroll-state-updating");
-
         if (!observer && document.body) {
             observer = new MutationObserver(() => {
                 if (restoring || !activeState) return;
