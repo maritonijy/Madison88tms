@@ -146,6 +146,7 @@
                 ...state,
                 destinationPath: options.destinationPath ?? null,
                 restoreAnyPath: options.restoreAnyPath === true,
+                sourcePath: options.sourcePath ?? window.location.pathname,
                 savedAt: Date.now()
             }));
         } catch {
@@ -239,7 +240,7 @@
             // Non-auth POST actions commonly redirect through a different
             // endpoint before returning to the same page (settings, filters,
             // account edits, and deletes). Restore after that redirect too.
-            save(state, { restoreAnyPath: true });
+            save(state, { destinationPath: window.location.pathname });
         } else {
             clear();
         }
@@ -250,9 +251,12 @@
         const pending = readPending();
         if (!pending) return;
         const age = Date.now() - Number(pending.savedAt || 0);
+        const hasSourcePath = typeof pending.sourcePath === "string" && pending.sourcePath.length > 0;
+        const sourceMatches = pending.sourcePath === window.location.pathname;
         const pathMatches = pending.restoreAnyPath
-            || !pending.destinationPath
-            || pending.destinationPath === window.location.pathname;
+            || (hasSourcePath
+                ? sourceMatches
+                : !pending.destinationPath || pending.destinationPath === window.location.pathname);
         if (age > maximumAgeMs || !pathMatches) return;
         begin(pending);
     }
@@ -276,6 +280,13 @@
         preserveSamePageAction();
     }, true);
     document.addEventListener("submit", handleSubmit, true);
+    window.addEventListener("pagehide", event => {
+        if (event.persisted) return;
+        // Native form.submit() and browser navigation can bypass the submit
+        // event. The source route prevents this fallback from restoring on a
+        // genuinely different page.
+        save(capture(), { sourcePath: window.location.pathname });
+    });
     window.addEventListener("pageshow", handlePageReady);
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", handlePageReady, { once: true });
     else handlePageReady();
