@@ -585,7 +585,7 @@
                                     <li>
                                         <strong>@entry.Action</strong>
                                         <span>@(string.IsNullOrWhiteSpace(entry.Email) ? "System" : entry.Email) ·
-                                            @entry.OccurredAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</span>
+                                            @entry.OccurredAt.ToLocalTime().ToString("MMM d, yyyy, h:mm tt")</span>
                                         <span><span
                                                 class="admin-result @(entry.Succeeded ? "admin-result-ok" : "admin-result-fail")">@(entry.Succeeded ? "Success" : "Failed")</span>
                                             @entry.Details</span>
