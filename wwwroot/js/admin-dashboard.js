@@ -23,8 +23,11 @@
             }
 
             event.preventDefault();
+            const scrollPosition = {
+                left: window.scrollX,
+                top: window.scrollY
+            };
             currentSection.setAttribute("aria-busy", "true");
-            currentSection.classList.add("is-period-updating");
 
             try {
                 const response = await fetch(link.href, {
@@ -41,15 +44,22 @@
                 const nextSection = documentFragment.querySelector(".admin-daily-dashboard");
                 if (!nextSection) throw new Error("The refreshed dashboard section was not found.");
 
-                nextSection.classList.add("is-period-updating");
-                currentSection.replaceWith(nextSection);
+                // Keep the existing section in the document so browser scroll
+                // anchoring does not jump to the top when the period changes.
+                currentSection.innerHTML = nextSection.innerHTML;
                 window.history.pushState({ dailyPeriod: true }, "", link.href);
                 window.requestAnimationFrame(() => {
-                    window.requestAnimationFrame(() => nextSection.classList.remove("is-period-updating"));
+                    window.requestAnimationFrame(() => window.scrollTo({
+                        left: scrollPosition.left,
+                        top: scrollPosition.top,
+                        behavior: "auto"
+                    }));
                 });
             } catch (error) {
                 console.error("The dashboard period could not be updated without a refresh.", error);
                 window.location.assign(link.href);
+            } finally {
+                currentSection.removeAttribute("aria-busy");
             }
         }, true);
 

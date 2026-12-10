@@ -14,6 +14,7 @@ public sealed class AuthController(
     IEmailVerificationService emailVerification,
     IAuditLogService auditLog,
     IUserSignupStore userSignupStore,
+    IAdminSettingsStore adminSettings,
     IOptions<OtpOptions> otpOptions,
     ILogger<AuthController> logger) : Controller
 {
@@ -361,6 +362,9 @@ public sealed class AuthController(
         if (!ModelState.IsValid)
             return BadRequest(new { message = "Enter a valid email address." });
 
+        if (!await IsAcceptedEmailAsync(model.Email, cancellationToken))
+            return BadRequest(new { message = AcceptedEmailMessage });
+
         try
         {
             var exists = await auth.AccountExistsAsync(model.Email, cancellationToken);
@@ -392,6 +396,9 @@ public sealed class AuthController(
     {
         if (!ModelState.IsValid)
             return BadRequest(new { message = "Enter a valid email address before requesting a code." });
+
+        if (!await IsAcceptedEmailAsync(model.Email, cancellationToken))
+            return BadRequest(new { message = AcceptedEmailMessage });
 
         try
         {
@@ -427,6 +434,12 @@ public sealed class AuthController(
     public async Task<IActionResult> Register(RegistrationViewModel model, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid) return View(model);
+
+        if (!await IsAcceptedEmailAsync(model.Email, cancellationToken))
+        {
+            ModelState.AddModelError(nameof(model.Email), AcceptedEmailMessage);
+            return View(model);
+        }
 
         try
         {
@@ -499,6 +512,31 @@ public sealed class AuthController(
     {
         Response.Headers["Cache-Control"] = "no-store";
         Response.Headers["Referrer-Policy"] = "no-referrer";
+    }
+
+    private const string AcceptedEmailMessage =
+        "This email domain is not accepted. Use your company email address or contact your administrator.";
+
+    private async Task<bool> IsAcceptedEmailAsync(string email, CancellationToken cancellationToken)
+    {
+        var configuredPatterns = (await adminSettings.GetAsync(cancellationToken)).AcceptedEmailDomains;
+        var normalizedEmail = email.Trim();
+        return configuredPatterns.Any(pattern => MatchesAcceptedEmailPattern(normalizedEmail, pattern));
+    }
+
+    private static bool MatchesAcceptedEmailPattern(string email, string pattern)
+    {
+        var normalizedEmail = email.Trim();
+        var normalizedPattern = pattern.Trim();
+        if (normalizedEmail.Length == 0 || normalizedPattern.Length == 0) return false;
+
+        if (normalizedPattern.StartsWith('@') || normalizedPattern.StartsWith('.'))
+            return normalizedEmail.EndsWith(normalizedPattern, StringComparison.OrdinalIgnoreCase);
+
+        if (normalizedPattern.Contains('@'))
+            return normalizedEmail.Equals(normalizedPattern, StringComparison.OrdinalIgnoreCase);
+
+        return normalizedEmail.EndsWith($"@{normalizedPattern}", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsInactiveLoginError(SupabaseAuthException exception) =>

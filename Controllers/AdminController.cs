@@ -41,6 +41,7 @@ public sealed class AdminController(
         [FromQuery] string? department = null,
         [FromQuery] int auditPage = 1,
         [FromQuery] int? dailyOffsetDays = null,
+        [FromQuery] DateTime? dailyStartDate = null,
         [FromQuery] DateTime? dailyEndDate = null,
         CancellationToken cancellationToken = default)
     {
@@ -159,6 +160,54 @@ public sealed class AdminController(
             ? data.Accounts
             : data.Accounts.Where(account => DepartmentMatches(account.Department)).ToArray();
 
+        var accountById = data.Accounts
+            .GroupBy(account => account.Id)
+            .ToDictionary(group => group.Key, group => group.First());
+        var latestGeneralSubmissions = records
+            .Select(record => new AdminActivityItemViewModel
+            {
+                Title = string.IsNullOrWhiteSpace(record.EmployeeName) ? record.Email : record.EmployeeName,
+                Subtitle = string.IsNullOrWhiteSpace(record.Position)
+                    ? "Employee submission"
+                    : $"Employee submission · {record.Position}",
+                Department = record.Department,
+                OccurredAt = record.CreatedAt
+            })
+            .Concat(dashboardSupervisorSubmissions.Select(submission =>
+            {
+                accountById.TryGetValue(submission.UserId, out var account);
+                var role = account?.AccountType is "Supervisor" or "Manager"
+                    ? account.AccountType
+                    : "Validation";
+                return new AdminActivityItemViewModel
+                {
+                    Title = string.IsNullOrWhiteSpace(submission.SupervisorName)
+                        ? account?.DisplayName ?? "Validation submission"
+                        : submission.SupervisorName,
+                    Subtitle = string.IsNullOrWhiteSpace(submission.Position)
+                        ? $"{role} submission"
+                        : $"{role} submission · {submission.Position}",
+                    Department = submission.Department,
+                    OccurredAt = submission.CreatedAt
+                };
+            }))
+            .OrderByDescending(item => item.OccurredAt)
+            .Take(5)
+            .ToArray();
+        var latestRegistrations = dashboardAccounts
+            .Where(account => account.AccountType is "Employee" or "Supervisor" or "Manager")
+            .Where(account => account.CreatedAt.HasValue)
+            .OrderByDescending(account => account.CreatedAt)
+            .Take(5)
+            .Select(account => new AdminActivityItemViewModel
+            {
+                Title = account.DisplayName,
+                Subtitle = $"{account.AccountType} account registered",
+                Department = account.Department,
+                OccurredAt = account.CreatedAt!.Value.UtcDateTime
+            })
+            .ToArray();
+
         var roleAccountType = dashboardMode switch
         {
             "employee" => "Employee",
@@ -219,15 +268,34 @@ public sealed class AdminController(
             ? validationRecords.Select(record => (CreatedAt: record.CreatedAt, Department: record.Department)).ToArray()
             : records.Select(record => (CreatedAt: record.CreatedAt, Department: record.Department)).ToArray();
         var todayUtc = DateTime.UtcNow.Date;
-        var dailyWindowOffsetDays = dailyOffsetDays.HasValue
-            ? Math.Max(0, dailyOffsetDays.Value)
-            : dailyEndDate.HasValue
-                ? Math.Max(0, (todayUtc - dailyEndDate.Value.Date).Days)
+        var hasExplicitDateRange = dailyStartDate.HasValue || dailyEndDate.HasValue;
+        DateTime dailyWindowStart;
+        DateTime dailyWindowEnd;
+        if (hasExplicitDateRange)
+        {
+            dailyWindowEnd = dailyEndDate?.Date ?? todayUtc;
+            if (dailyWindowEnd > todayUtc) dailyWindowEnd = todayUtc;
+
+            dailyWindowStart = dailyStartDate?.Date ?? dailyWindowEnd.AddDays(-13);
+            if (dailyWindowStart > dailyWindowEnd) dailyWindowStart = dailyWindowEnd.AddDays(-13);
+
+            // Keep the visualization readable while still allowing a useful custom range.
+            if ((dailyWindowEnd - dailyWindowStart).Days > 30)
+                dailyWindowStart = dailyWindowEnd.AddDays(-30);
+        }
+        else
+        {
+            var offsetDays = dailyOffsetDays.HasValue
+                ? Math.Max(0, dailyOffsetDays.Value)
                 : 0;
-        dailyWindowOffsetDays -= dailyWindowOffsetDays % 14;
-        var dailyWindowEnd = todayUtc.AddDays(-dailyWindowOffsetDays);
-        var dailyWindowStart = dailyWindowEnd.AddDays(-13);
-        var dailyVolume = Enumerable.Range(0, 14)
+            offsetDays -= offsetDays % 14;
+            dailyWindowEnd = todayUtc.AddDays(-offsetDays);
+            dailyWindowStart = dailyWindowEnd.AddDays(-13);
+        }
+
+        var dailyWindowOffsetDays = Math.Max(0, (todayUtc - dailyWindowEnd).Days);
+        var dailyWindowDays = Math.Max(1, (dailyWindowEnd - dailyWindowStart).Days + 1);
+        var dailyVolume = Enumerable.Range(0, dailyWindowDays)
             .Select(offset => dailyWindowStart.AddDays(offset))
             .Select(day =>
             {
@@ -410,7 +478,8 @@ public sealed class AdminController(
                     TooltipText = item.TooltipText
                 })
                 .ToArray(),
-            RecentSubmissions = dashboardRecentSubmissions,
+            RecentSubmissions = latestGeneralSubmissions,
+            RecentRegistrations = latestRegistrations,
             RecentAudit = recentAudit,
             AuditPage = dashboardAuditPage,
             AuditPageSize = pageSize,

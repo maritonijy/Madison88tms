@@ -18,7 +18,9 @@
         ? "Latest employee submissions"
         : Model.IsValidationDashboard
             ? "Latest validation submissions"
-            : "Latest employee submissions";
+            : "Latest submissions";
+    var dailyWindowDays = Math.Max(1, (Model.DailyWindowEnd.Date - Model.DailyWindowStart.Date).Days + 1);
+    var dailyTitle = Model.IsGeneralDashboard ? "Employee submissions by date" : "Submissions by date";
 }
 
 @section PageActions {
@@ -37,7 +39,6 @@
 <div class="records-page admin-page">
         <header class="records-header">
             <div>
-                <p class="eyebrow">ADMINISTRATOR WORKSPACE</p>
                 <h1>@Model.DashboardTitle</h1>
                 <p>@Model.DashboardDescription</p>
             </div>
@@ -197,7 +198,7 @@
                             <h2>Validation activity</h2>
                             @if (Model.DashboardDailyVolume.All(item => item.Value == 0))
                             {
-                                <p class="records-empty">No validation submissions were recorded in the last 14 days.</p>
+                                <p class="records-empty">No validation submissions were recorded in the selected date range.</p>
                             }
                             else
                             {
@@ -231,7 +232,8 @@
                     {
                         <form class="admin-chart-slicer" data-admin-filter-form asp-route="AdminDashboardPage" method="get">
                             <input type="hidden" name="dashboard" value="general" />
-                            <input type="hidden" name="dailyOffsetDays" value="@Model.DailyWindowOffsetDays" />
+                            <input type="hidden" name="dailyStartDate" value="@Model.DailyWindowStart.ToString("yyyy-MM-dd")" />
+                            <input type="hidden" name="dailyEndDate" value="@Model.DailyWindowEnd.ToString("yyyy-MM-dd")" />
                             <label for="departmentSource">Form source</label>
                             <select id="departmentSource" name="departmentSource" aria-label="Choose form source"
                                     onchange="this.form.submit()">
@@ -255,7 +257,8 @@
                     <form class="admin-chart-slicer" data-admin-filter-form asp-route="AdminDashboardPage" method="get">
                         <input type="hidden" name="dashboard" value="@selectedDashboard" />
                         <input type="hidden" name="departmentSource" value="@Model.DepartmentChartSource" />
-                        <input type="hidden" name="dailyOffsetDays" value="@Model.DailyWindowOffsetDays" />
+                        <input type="hidden" name="dailyStartDate" value="@Model.DailyWindowStart.ToString("yyyy-MM-dd")" />
+                        <input type="hidden" name="dailyEndDate" value="@Model.DailyWindowEnd.ToString("yyyy-MM-dd")" />
                         <label for="roleDepartment">Department</label>
                         <select id="roleDepartment" name="department" aria-label="Choose department"
                                 onchange="this.form.submit()">
@@ -301,7 +304,8 @@
                     <form class="admin-chart-slicer" data-admin-filter-form asp-route="AdminDashboardPage" method="get">
                         <input type="hidden" name="dashboard" value="@selectedDashboard" />
                         <input type="hidden" name="departmentSource" value="@Model.DepartmentChartSource" />
-                        <input type="hidden" name="dailyOffsetDays" value="@Model.DailyWindowOffsetDays" />
+                        <input type="hidden" name="dailyStartDate" value="@Model.DailyWindowStart.ToString("yyyy-MM-dd")" />
+                        <input type="hidden" name="dailyEndDate" value="@Model.DailyWindowEnd.ToString("yyyy-MM-dd")" />
                         <label for="delayDepartment">Department</label>
                         <select id="delayDepartment" name="department" aria-label="Choose department"
                                 onchange="this.form.submit()">
@@ -378,7 +382,8 @@
                                 <form class="admin-chart-slicer" data-admin-filter-form asp-route="AdminDashboardPage" method="get">
                                     <input type="hidden" name="dashboard" value="@selectedDashboard" />
                                     <input type="hidden" name="departmentSource" value="@Model.DepartmentChartSource" />
-                                    <input type="hidden" name="dailyOffsetDays" value="@Model.DailyWindowOffsetDays" />
+                                    <input type="hidden" name="dailyStartDate" value="@Model.DailyWindowStart.ToString("yyyy-MM-dd")" />
+                                    <input type="hidden" name="dailyEndDate" value="@Model.DailyWindowEnd.ToString("yyyy-MM-dd")" />
                                     <label for="delayBreakdownDepartment">Department</label>
                                     <select id="delayBreakdownDepartment" name="department" aria-label="Choose department"
                                             onchange="this.form.submit()">
@@ -419,12 +424,13 @@
 
                 <section class="records-card admin-daily-dashboard" aria-labelledby="daily-heading">
                     <div class="admin-chart-heading">
-                        <h2 id="daily-heading">@(Model.IsGeneralDashboard ? "Employee submissions in the last 14 days" : "Submissions in the last 14 days")</h2>
+                        <h2 id="daily-heading">@dailyTitle</h2>
                         <nav class="admin-chart-navigation" aria-label="Daily submission period navigation">
                             <form class="admin-chart-slicer" data-admin-filter-form asp-route="AdminDashboardPage" method="get">
                                 <input type="hidden" name="dashboard" value="@selectedDashboard" />
                                 <input type="hidden" name="departmentSource" value="@Model.DepartmentChartSource" />
-                                <input type="hidden" name="dailyOffsetDays" value="@Model.DailyWindowOffsetDays" />
+                                <input type="hidden" name="dailyStartDate" value="@Model.DailyWindowStart.ToString("yyyy-MM-dd")" />
+                                <input type="hidden" name="dailyEndDate" value="@Model.DailyWindowEnd.ToString("yyyy-MM-dd")" />
                                 <label for="dailyDepartment">Department</label>
                                 <select id="dailyDepartment" name="department" aria-label="Choose department"
                                         onchange="this.form.submit()">
@@ -435,28 +441,37 @@
                                     }
                                 </select>
                             </form>
-                            <form class="admin-chart-date-picker" data-admin-filter-form asp-route="AdminDashboardPage" method="get">
-                                <input type="hidden" name="dashboard" value="@selectedDashboard" />
-                                <input type="hidden" name="departmentSource" value="@Model.DepartmentChartSource" />
-                                <input type="hidden" name="department" value="@Model.SelectedDepartment" />
-                                <label for="dailyEndDate">Period ending</label>
-                                <input id="dailyEndDate" name="dailyEndDate" type="date"
-                                       value="@Model.DailyWindowEnd.ToString("yyyy-MM-dd")"
-                                       max="@DateTime.UtcNow.ToString("yyyy-MM-dd")"
-                                       aria-label="Choose the last day in the 14-day period"
-                                       onchange="this.form.submit()" />
-                            </form>
                             <a class="admin-chart-nav-button" asp-route="AdminDashboardPage"
                                asp-route-dashboard="@selectedDashboard"
                                asp-route-auditPage="@Model.AuditPage"
                                asp-route-department="@Model.SelectedDepartment"
                                asp-route-departmentSource="@Model.DepartmentChartSource"
-                               asp-route-dailyOffsetDays="@(Model.DailyWindowOffsetDays + 14)"
+                               asp-route-dailyStartDate="@Model.DailyWindowStart.AddDays(-dailyWindowDays).ToString("yyyy-MM-dd")"
+                               asp-route-dailyEndDate="@Model.DailyWindowEnd.AddDays(-dailyWindowDays).ToString("yyyy-MM-dd")"
                                aria-label="View the previous 14 days"
                                title="Previous 14 days">&lsaquo;</a>
-                            <span class="admin-chart-range">
-                                @Model.DailyWindowStart.ToString("dd MMM yyyy") – @Model.DailyWindowEnd.ToString("dd MMM yyyy")
-                            </span>
+                            <form class="admin-chart-range-picker" data-admin-filter-form asp-route="AdminDashboardPage" method="get">
+                                <input type="hidden" name="dashboard" value="@selectedDashboard" />
+                                <input type="hidden" name="departmentSource" value="@Model.DepartmentChartSource" />
+                                <input type="hidden" name="department" value="@Model.SelectedDepartment" />
+                                <div class="admin-chart-range-field">
+                                    <label for="dailyStartDate">Start date</label>
+                                    <input id="dailyStartDate" name="dailyStartDate" type="date"
+                                           value="@Model.DailyWindowStart.ToString("yyyy-MM-dd")"
+                                           max="@DateTime.UtcNow.ToString("yyyy-MM-dd")"
+                                           aria-label="Choose the start date"
+                                           onchange="this.form.submit()" />
+                                </div>
+                                <span class="admin-chart-range-separator" aria-hidden="true">–</span>
+                                <div class="admin-chart-range-field">
+                                    <label for="dailyEndDate">End date</label>
+                                    <input id="dailyEndDate" name="dailyEndDate" type="date"
+                                           value="@Model.DailyWindowEnd.ToString("yyyy-MM-dd")"
+                                           max="@DateTime.UtcNow.ToString("yyyy-MM-dd")"
+                                           aria-label="Choose the end date"
+                                           onchange="this.form.submit()" />
+                                </div>
+                            </form>
                             @if (Model.DailyWindowOffsetDays > 0)
                             {
                                 <a class="admin-chart-nav-button" asp-route="AdminDashboardPage"
@@ -464,7 +479,8 @@
                                    asp-route-auditPage="@Model.AuditPage"
                                    asp-route-department="@Model.SelectedDepartment"
                                    asp-route-departmentSource="@Model.DepartmentChartSource"
-                                   asp-route-dailyOffsetDays="@(Model.DailyWindowOffsetDays - 14)"
+                                   asp-route-dailyStartDate="@Model.DailyWindowStart.AddDays(dailyWindowDays).ToString("yyyy-MM-dd")"
+                                   asp-route-dailyEndDate="@Model.DailyWindowEnd.AddDays(dailyWindowDays).ToString("yyyy-MM-dd")"
                                    aria-label="View the next 14 days"
                                    title="Next 14 days">&rsaquo;</a>
                             }
@@ -474,7 +490,7 @@
                             }
                         </nav>
                     </div>
-                    <div class="admin-columns" role="img" aria-label="Daily submission counts for the selected 14-day period">
+                    <div class="admin-columns" role="img" aria-label="Daily submission counts for the selected date range">
                         @foreach (var day in dashboardDays)
                         {
                             var barHeight = Math.Max(3, (int)Math.Round(day.Percent * 1.4));
@@ -490,27 +506,56 @@
                 </section>
 
                 <section class="admin-split admin-recent-activity" aria-label="Recent activity">
-                    <div class="records-card">
-                        <h2>@recentItemsTitle</h2>
-                        @if (recentItems.Count == 0)
+                    <div class="admin-recent-column">
+                        <div class="records-card">
+                            <h2>@recentItemsTitle</h2>
+                            @if (recentItems.Count == 0)
+                            {
+                                <p class="records-empty">@(Model.IsGeneralDashboard
+                                    ? "No submissions have been recorded yet."
+                                    : Model.IsValidationDashboard
+                                        ? "No validation submissions have been recorded for this dashboard yet."
+                                        : "No employee submissions have been recorded for this dashboard yet.")</p>
+                            }
+                            else
+                            {
+                                <ul class="admin-activity">
+                                    @foreach (var item in recentItems)
+                                    {
+                                        <li>
+                                            <strong>@item.Title</strong>
+                                            <span>@item.Subtitle</span>
+                                            <span><span class="admin-badge">@item.Department</span> ·
+                                                @item.OccurredAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</span>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </div>
+
+                        @if (Model.IsGeneralDashboard)
                         {
-                            <p class="records-empty">@(Model.IsValidationDashboard
-                                ? "No validation submissions have been recorded for this dashboard yet."
-                                : "No employee submissions have been recorded for this dashboard yet.")</p>
-                        }
-                        else
-                        {
-                            <ul class="admin-activity">
-                                @foreach (var item in recentItems)
+                            <div class="records-card">
+                                <h2>Latest registrations</h2>
+                                @if (Model.RecentRegistrations.Count == 0)
                                 {
-                                    <li>
-                                        <strong>@item.Title</strong>
-                                        <span>@item.Subtitle</span>
-                                        <span><span class="admin-badge">@item.Department</span> ·
-                                            @item.OccurredAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</span>
-                                    </li>
+                                    <p class="records-empty">No registrations have been recorded yet.</p>
                                 }
-                            </ul>
+                                else
+                                {
+                                    <ul class="admin-activity">
+                                        @foreach (var item in Model.RecentRegistrations)
+                                        {
+                                            <li>
+                                                <strong>@item.Title</strong>
+                                                <span>@item.Subtitle</span>
+                                                <span><span class="admin-badge">@item.Department</span> ·
+                                                    @item.OccurredAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</span>
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+                            </div>
                         }
                     </div>
 

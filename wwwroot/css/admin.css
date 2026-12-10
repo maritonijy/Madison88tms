@@ -1,4 +1,4 @@
-/* Administrator workspace: dashboard, directory, department reports, and audit log. */
+/* Admin area: dashboard, directory, department reports, and audit log. */
 
 .admin-shell-body {
     min-width: 0;
@@ -206,6 +206,12 @@
     gap: 18px;
 }
 
+.admin-recent-column {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+}
+
 .admin-bars {
     display: grid;
     gap: 12px;
@@ -310,26 +316,32 @@
     text-align: center;
 }
 
-.admin-chart-date-picker {
+.admin-chart-range-picker {
     display: inline-flex;
     min-width: 0;
     align-items: center;
-    gap: 6px;
-    padding: 3px 6px 3px 8px;
+    gap: 5px;
+    padding: 3px 6px;
     border: 1px solid var(--line);
     border-radius: 7px;
     background: var(--role-control-muted);
 }
 
-.admin-chart-date-picker label {
+.admin-chart-range-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.admin-chart-range-picker label {
     color: var(--muted);
     font-size: 10px;
     font-weight: 750;
     white-space: nowrap;
 }
 
-.admin-chart-date-picker input[type="date"] {
-    width: 132px;
+.admin-chart-range-picker input[type="date"] {
+    width: 116px;
     min-width: 0;
     padding: 5px 7px;
     border: 1px solid var(--role-control-border);
@@ -339,6 +351,12 @@
     cursor: pointer;
     font: inherit;
     font-size: 11px;
+    font-weight: 750;
+}
+
+.admin-chart-range-separator {
+    color: var(--muted);
+    font-size: 12px;
     font-weight: 750;
 }
 
@@ -1110,22 +1128,28 @@ html[data-theme="dark"] .admin-result-fail {
 
 .admin-chart-card-heading {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
 }
 
-.admin-chart-card-heading h2 { margin: 0; }
+.admin-chart-card-heading h2 {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+}
 
 .admin-chart-slicer {
     display: inline-flex;
+    flex: 0 0 auto;
     align-items: center;
     gap: 7px;
     padding: 3px 4px 3px 8px;
     border: 1px solid var(--line);
     border-radius: 7px;
     background: var(--role-control-muted);
+    margin-left: auto;
 }
 
 .admin-chart-slicer label {
@@ -1572,6 +1596,19 @@ button.admin-badge {
     padding: 18px 22px;
 }
 
+/* Keep the dashboard close to the admin top bar and make the main heading compact. */
+.admin-content > .admin-page {
+    margin-top: 0;
+}
+
+.admin-page > .records-header h1 {
+    font-size: clamp(24px, 2.2vw, 30px);
+}
+
+.admin-page > .records-header p:not(.eyebrow) {
+    font-size: 14px;
+}
+
 .admin-page > .admin-stat-grid {
     gap: 10px;
 }
@@ -1669,6 +1706,14 @@ html[data-theme="dark"] .records-alert-success {
 }
 
 @media (max-width: 700px) {
+    .admin-page .admin-chart-card-heading {
+        flex-wrap: wrap;
+    }
+
+    .admin-page .admin-chart-card-heading .admin-chart-slicer {
+        margin-left: 0;
+    }
+
     .admin-page .admin-chart-heading {
         align-items: flex-start;
     }
@@ -1691,12 +1736,12 @@ html[data-theme="dark"] .records-alert-success {
     }
 
     .admin-page .admin-chart-slicer,
-    .admin-page .admin-chart-date-picker {
+    .admin-page .admin-chart-range-picker {
         flex: 1 1 100%;
     }
 
     .admin-page .admin-chart-slicer select,
-    .admin-page .admin-chart-date-picker input[type="date"] {
+    .admin-page .admin-chart-range-picker input[type="date"] {
         flex: 1;
         width: auto;
     }
@@ -1712,19 +1757,7 @@ html[data-theme="dark"] .records-alert-success {
 }
 
 .admin-page .admin-daily-dashboard {
-    transition: filter 180ms ease, opacity 180ms ease;
-}
-
-.admin-page .admin-daily-dashboard.is-period-updating {
-    filter: blur(3px);
-    opacity: .72;
-    pointer-events: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .admin-page .admin-daily-dashboard {
-        transition: none;
-    }
+    overflow-anchor: none;
 }
 
 button.admin-badge:hover {
@@ -1872,5 +1905,359 @@ html[data-theme] .admin-row-actions a.admin-badge:first-child:focus-visible {
 @media (max-width: 700px) {
     .admin-report-catalog-grid {
         grid-template-columns: 1fr;
+    }
+}
+
+/* Keep the administrator workspace compact and consistent across every module. */
+.admin-shell {
+    grid-template-columns: 220px minmax(0, 1fr);
+}
+
+.admin-sidebar-brand {
+    padding: 16px 14px 14px;
+}
+
+.admin-sidebar-brand .m88-page-brand {
+    margin-bottom: 8px;
+}
+
+.admin-sidebar-nav {
+    gap: 2px;
+    padding: 12px 10px;
+}
+
+.admin-sidebar-heading {
+    margin: 10px 8px 4px;
+}
+
+.admin-sidebar-link {
+    min-height: 36px;
+    gap: 8px;
+    padding: 7px 9px;
+}
+
+.admin-sidebar-footer {
+    gap: 6px;
+    padding: 10px 10px 12px;
+}
+
+.admin-topbar {
+    min-height: 60px;
+    gap: 12px;
+    padding: 9px 18px;
+}
+
+.admin-topbar-heading h1 {
+    font-size: 19px;
+}
+
+.admin-topbar-heading p {
+    margin-top: 2px;
+}
+
+.admin-topbar-actions,
+.admin-account {
+    gap: 8px;
+}
+
+.admin-dashboard-switcher {
+    gap: 2px;
+    padding: 3px;
+}
+
+.admin-dashboard-switcher a {
+    padding: 6px 9px;
+}
+
+.admin-account-avatar {
+    width: 28px;
+    height: 28px;
+    flex-basis: 28px;
+}
+
+.admin-account-theme,
+.admin-account-logout {
+    min-height: 32px;
+}
+
+.admin-content {
+    width: min(1440px, calc(100% - 32px));
+    padding: 18px 0 32px;
+}
+
+.admin-content > .admin-notice,
+.admin-content > .records-alert {
+    margin-bottom: 10px;
+}
+
+.admin-content .records-header {
+    gap: 14px;
+    margin-bottom: 0;
+    padding: 14px 18px;
+    border-radius: 11px;
+}
+
+.admin-content .records-header h1 {
+    font-size: clamp(23px, 2.4vw, 30px);
+}
+
+.admin-content .records-header p:not(.eyebrow) {
+    margin-top: 4px;
+}
+
+.admin-content .records-card {
+    margin-bottom: 0;
+    padding: 14px 16px;
+    border-radius: 11px;
+}
+
+.admin-content .records-card h2 {
+    margin-bottom: 10px;
+    font-size: 18px;
+}
+
+.admin-page,
+.admin-settings-page {
+    gap: 10px;
+}
+
+.admin-stat-grid,
+.admin-page > .admin-stat-grid {
+    gap: 8px;
+}
+
+.admin-stat,
+.admin-page > .admin-stat-grid .admin-stat {
+    padding: 11px 13px;
+    border-radius: 10px;
+}
+
+.admin-stat-label {
+    margin-bottom: 3px;
+}
+
+.admin-stat-value,
+.admin-page > .admin-stat-grid .admin-stat-value {
+    font-size: 24px;
+}
+
+.admin-stat-hint,
+.admin-page > .admin-stat-grid .admin-stat-hint {
+    margin-top: 3px;
+}
+
+.admin-split,
+.admin-page > .admin-split,
+.admin-page > .admin-chart-grid {
+    gap: 10px;
+}
+
+.admin-recent-column {
+    gap: 10px;
+}
+
+.admin-chart-card,
+.admin-page .admin-chart-card {
+    gap: 6px;
+}
+
+.admin-chart-card-heading,
+.admin-chart-heading,
+.admin-page .admin-chart-card-heading,
+.admin-page .admin-chart-heading {
+    gap: 7px;
+}
+
+.admin-chart-holder,
+.admin-page .admin-chart-holder {
+    height: 205px !important;
+}
+
+.admin-page .admin-chart-holder.is-empty {
+    min-height: 160px;
+}
+
+.admin-page .admin-donut-svg {
+    height: 205px;
+}
+
+.admin-page .admin-svg-time-holder,
+.admin-page .admin-svg-time-holder .admin-svg-bar {
+    min-height: 225px;
+    height: 225px;
+}
+
+.admin-page .admin-columns {
+    min-height: 135px;
+    gap: 5px;
+}
+
+.admin-bars {
+    gap: 7px;
+}
+
+.admin-bar-row {
+    gap: 3px;
+}
+
+.admin-filters,
+.admin-audit-filters {
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.admin-filters .field,
+.admin-audit-filters .field {
+    gap: 4px;
+}
+
+.admin-filters input,
+.admin-filters select,
+.admin-form-grid input,
+.admin-form-grid select,
+.admin-audit-filters input,
+.admin-audit-filters select {
+    padding: 7px 9px;
+}
+
+.admin-form-grid {
+    gap: 10px;
+    margin: 10px 0 12px;
+}
+
+.admin-form-grid .field {
+    gap: 4px;
+}
+
+.admin-section-head,
+.admin-section-heading {
+    gap: 9px;
+    margin-bottom: 10px;
+}
+
+.admin-section-heading h2 {
+    font-size: 18px;
+}
+
+.admin-section-heading .eyebrow {
+    margin-bottom: 3px;
+}
+
+.admin-settings-card {
+    gap: 8px;
+}
+
+.admin-settings-option-grid {
+    gap: 10px;
+}
+
+.admin-settings-checks {
+    gap: 8px;
+}
+
+.admin-settings-check {
+    gap: 8px;
+    padding: 9px 10px;
+}
+
+.admin-settings-textarea {
+    padding: 8px 10px;
+}
+
+.admin-settings-section-actions {
+    gap: 6px;
+    margin-top: 3px;
+    padding-top: 8px;
+}
+
+.admin-pagination {
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.admin-pagination nav {
+    gap: 5px;
+}
+
+.admin-pagination a,
+.admin-pagination span {
+    padding: 5px 9px;
+}
+
+.admin-activity {
+    gap: 7px;
+}
+
+.admin-activity li {
+    gap: 2px;
+    padding-bottom: 7px;
+}
+
+.admin-report-catalog {
+    gap: 10px;
+}
+
+.admin-report-catalog + .admin-report-catalog {
+    margin-top: 16px;
+}
+
+.admin-report-catalog-grid {
+    gap: 10px;
+}
+
+.admin-entry-grid {
+    gap: 10px;
+}
+
+.admin-answer-list {
+    gap: 8px;
+}
+
+.admin-actions,
+.admin-table-actions,
+.admin-row-actions {
+    gap: 5px;
+}
+
+.admin-content .button {
+    min-height: 36px;
+    padding: 0 13px;
+}
+
+.admin-content .button-primary {
+    min-height: 40px;
+    padding: 0 17px;
+}
+
+.admin-content .admin-modal-card {
+    gap: 10px;
+    padding: 16px;
+}
+
+.admin-content .records-table th,
+.admin-content .records-table td {
+    padding: 8px 8px;
+}
+
+@media (max-width: 900px) {
+    .admin-content {
+        width: min(100% - 24px, 1440px);
+        padding-top: 14px;
+    }
+}
+
+@media (max-width: 620px) {
+    .admin-content {
+        width: calc(100% - 16px);
+        padding-top: 10px;
+    }
+
+    .admin-topbar {
+        padding: 8px 12px;
+    }
+
+    .admin-content .records-header,
+    .admin-content .records-card {
+        padding: 12px;
     }
 }

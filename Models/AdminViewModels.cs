@@ -113,6 +113,7 @@ public sealed class AdminDashboardViewModel
     public IReadOnlyList<AdminChartBarViewModel> DelayCauses { get; init; } = [];
     public IReadOnlyList<AdminChartBarViewModel> DailyVolume { get; init; } = [];
     public IReadOnlyList<AdminActivityItemViewModel> RecentSubmissions { get; init; } = [];
+    public IReadOnlyList<AdminActivityItemViewModel> RecentRegistrations { get; init; } = [];
     public IReadOnlyList<AuditLogEntry> RecentAudit { get; init; } = [];
     public int AuditPage { get; init; } = 1;
     public int AuditPageSize { get; init; } = 5;
