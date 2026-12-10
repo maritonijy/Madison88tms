@@ -2289,3 +2289,47 @@ html[data-theme] .admin-row-actions a.admin-badge:first-child:focus-visible {
         padding: 12px;
     }
 }
+
+/* Keep the six company-wide KPI cards on one compact desktop row. */
+.admin-page > .admin-stat-grid[aria-label="General key statistics"] {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.admin-page > .admin-stat-grid[aria-label="General key statistics"] .admin-stat {
+    min-width: 0;
+    min-height: 126px;
+    padding: 12px 14px;
+}
+
+.admin-page > .admin-stat-grid[aria-label="General key statistics"] .admin-stat-label {
+    font-size: 10px;
+    line-height: 1.25;
+}
+
+.admin-page > .admin-stat-grid[aria-label="General key statistics"] .admin-stat-value {
+    font-size: 25px;
+}
+
+.admin-page > .admin-stat-grid[aria-label="General key statistics"] .admin-stat-hint {
+    font-size: 11px;
+    line-height: 1.35;
+}
+
+@media (max-width: 1150px) {
+    .admin-page > .admin-stat-grid[aria-label="General key statistics"] {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 700px) {
+    .admin-page > .admin-stat-grid[aria-label="General key statistics"] {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 460px) {
+    .admin-page > .admin-stat-grid[aria-label="General key statistics"] {
+        grid-template-columns: 1fr;
+    }
+}
