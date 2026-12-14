@@ -645,6 +645,8 @@ public sealed class AdminController(
                 CreatedBy = account.CreatedBy,
                 CreatedAt = account.CreatedAt
             })
+            .OrderByDescending(account => account.CreatedAt)
+            .ThenByDescending(account => account.Id)
             .ToArray();
 
         var model = new AdminEmployeesViewModel

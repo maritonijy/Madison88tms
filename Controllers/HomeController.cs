@@ -187,6 +187,10 @@ public class HomeController : Controller
             _logger.LogError(exception, "Could not load the signed-in user's completed forms.");
             ViewData["LoadError"] = "Your saved forms could not be loaded. Check the database setup and try again.";
         }
+            records = records
+                .OrderByDescending(record => record.CreatedAt)
+                .ThenByDescending(record => record.Id)
+                .ToList();
             await AuditAsync("Submission", "Viewed my forms", "Form", null, $"{records.Count} form record(s) listed.");
         return View(records);
     }

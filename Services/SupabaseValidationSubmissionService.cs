@@ -66,7 +66,7 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
         {
             using var request = CreateServiceRoleRequest(
                 HttpMethod.Get,
-                new Uri(projectUrl, $"/rest/v1/employee_submissions?select=*&department={Uri.EscapeDataString($"eq.{department}")}&order=created_at.desc"),
+                new Uri(projectUrl, $"/rest/v1/employee_submissions?select=*&department={Uri.EscapeDataString($"eq.{department}")}&order=created_at.desc,id.desc"),
                 offset,
                 offset + pageSize - 1);
             using var response = await http.SendAsync(request, cancellationToken);
@@ -155,7 +155,7 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
     {
         var projectUrl = GetProjectUrl();
         using var request = CreateRequest(HttpMethod.Get,
-            new Uri(projectUrl, $"/rest/v1/{table}?select=*&user_id=eq.{userId}&order=created_at.desc"), accessToken);
+            new Uri(projectUrl, $"/rest/v1/{table}?select=*&user_id=eq.{userId}&order=created_at.desc,id.desc"), accessToken);
         using var response = await http.SendAsync(request, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<List<T>>(cancellationToken: cancellationToken) ?? [];
@@ -248,7 +248,7 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
         {
             using var request = CreateServiceRoleRequest(
                 HttpMethod.Get,
-                new Uri(projectUrl, $"/rest/v1/{table}?select=*{departmentFilter}&order=created_at.desc"),
+                new Uri(projectUrl, $"/rest/v1/{table}?select=*{departmentFilter}&order=created_at.desc,id.desc"),
                 offset,
                 offset + pageSize - 1);
             using var response = await http.SendAsync(request, cancellationToken);
