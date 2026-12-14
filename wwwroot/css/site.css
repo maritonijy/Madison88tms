@@ -1023,6 +1023,20 @@ body.auth-landing {
 .records-alert-error { border-color: #e6c5c1; background: #fff5f4; color: #8c342e; }
 .records-alert-success { border-color: #b8dacf; background: #f0f8f5; color: #245c4d; }
 .records-empty { margin: 0; padding: 18px; border-radius: 8px; background: var(--soft); color: var(--muted); }
+
+.form-preview-mode .employee-header-nav,
+.form-preview-mode .hero-nav-links { pointer-events: auto; opacity: 1; }
+.form-preview-mode .table-frame,
+.form-preview-mode .records-table-wrap,
+.form-preview-mode .task-table-wrap,
+.form-preview-mode .activity-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: visible;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: auto;
+}
 .records-table-wrap { overflow-x: auto; }
 .records-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .records-table th, .records-table td { padding: 12px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }

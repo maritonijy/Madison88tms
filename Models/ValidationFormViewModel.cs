@@ -36,7 +36,7 @@ public sealed class ValidationFormViewModel : IValidatableObject
                 "Associate Software Engineer",
                 "IT Systems Manager"
             ],
-            ["Logistic"] =
+            ["Logistics"] =
             [
                 "Global Logistics Specialist",
                 "Logistics Coordinator",

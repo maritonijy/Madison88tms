@@ -754,7 +754,9 @@
 
 .admin-pagination nav {
     display: flex;
-    gap: 8px;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
 }
 
 .admin-pagination-lower-right {
@@ -771,12 +773,48 @@
 
 .admin-pagination a,
 .admin-pagination span {
-    padding: 7px 12px;
+    display: inline-flex;
+    min-width: 32px;
+    min-height: 32px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 9px;
     border: 1px solid var(--role-control-border, #cbd6e1);
-    border-radius: 8px;
+    border-radius: 7px;
     color: var(--navy);
     text-decoration: none;
     font-weight: 600;
+}
+
+.admin-pagination a:hover,
+.admin-pagination a:focus-visible,
+.admin-pagination span.current {
+    border-color: var(--role-action, #286edb);
+    background: var(--role-action, #286edb);
+    color: var(--role-on-action, #fff);
+}
+
+.admin-pagination a.admin-pagination-previous,
+.admin-pagination a.admin-pagination-next,
+.admin-pagination span.admin-pagination-previous,
+.admin-pagination span.admin-pagination-next {
+    padding-inline: 12px;
+}
+
+.admin-pagination span.admin-pagination-ellipsis {
+    min-width: 18px;
+    padding-inline: 1px;
+    border-color: transparent;
+    color: var(--muted);
+}
+
+.admin-pagination-summary {
+    min-width: 0;
+    padding-inline: 0 !important;
+    border: 0 !important;
+    color: var(--muted) !important;
+    font-weight: 400 !important;
+    justify-content: flex-start !important;
 }
 
 .admin-pagination span.disabled {
@@ -2210,7 +2248,9 @@ html[data-theme] .admin-row-actions a.admin-badge:first-child:focus-visible {
 
 .admin-pagination a,
 .admin-pagination span {
-    padding: 5px 9px;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0 8px;
 }
 
 .admin-activity {
@@ -2266,6 +2306,95 @@ html[data-theme] .admin-row-actions a.admin-badge:first-child:focus-visible {
 .admin-content .records-table th,
 .admin-content .records-table td {
     padding: 8px 8px;
+}
+
+.admin-form-preview-shell {
+    min-width: 0;
+}
+
+.admin-form-preview-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.admin-form-preview-tabs a {
+    display: inline-flex;
+    min-height: 34px;
+    align-items: center;
+    padding: 0 11px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 750;
+    text-decoration: none;
+}
+
+.admin-form-preview-tabs a:hover,
+.admin-form-preview-tabs a.is-active {
+    border-color: var(--role-action, #2f7898);
+    background: var(--role-action, #2f7898);
+    color: var(--role-on-action, #fff);
+}
+
+.admin-form-preview-frame {
+    display: block;
+    width: 100%;
+    height: 1200px;
+    min-height: calc(100vh - 190px);
+    margin-top: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--role-background, #f5f8fa);
+}
+
+.admin-dashboard-details-dialog {
+    width: min(680px, calc(100% - 28px));
+    max-width: 680px;
+    padding: 0;
+}
+
+.admin-dashboard-details-dialog .admin-modal-card {
+    max-height: min(78vh, 720px);
+    overflow: auto;
+}
+
+.admin-dashboard-detail-list {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.admin-dashboard-detail-item {
+    display: grid;
+    gap: 3px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--role-surface);
+}
+
+.admin-dashboard-detail-item strong {
+    color: var(--ink);
+}
+
+.admin-dashboard-detail-item span {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+@media (max-width: 760px) {
+    .admin-form-preview-tabs {
+        justify-content: flex-start;
+    }
+
+    .admin-form-preview-frame {
+        height: 1000px;
+        min-height: 760px;
+    }
 }
 
 @media (max-width: 900px) {

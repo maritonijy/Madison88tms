@@ -14,6 +14,10 @@ namespace SupervisorValidation.Controllers;
 
 public class HomeController : Controller
 {
+    private static readonly object DraftAuditGate = new();
+    private static readonly Dictionary<Guid, DateTimeOffset> LastDraftAuditAt = [];
+    private static readonly TimeSpan DraftAuditIdleWindow = TimeSpan.FromMinutes(1);
+
     private readonly ILogger<HomeController> _logger;
     private readonly IValidationSubmissionService _submissions;
     private readonly ISupabaseAuthService _auth;
@@ -80,7 +84,8 @@ public class HomeController : Controller
         var settings = await _settings.GetAsync(cancellationToken);
         ViewData["EmployeeUserId"] = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
         ViewData["EmployeeAccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
-        ViewData["EmployeeProfileDepartment"] = User.FindFirstValue("profile_department") ?? string.Empty;
+        ViewData["EmployeeProfileDepartment"] = FormDepartmentDataNormalizer.NormalizeLabel(
+            User.FindFirstValue("profile_department"));
         var draft = JsonSerializer.SerializeToElement<object?>(null);
         if (!newForm && GetIdentity(out var userId, out var accessToken))
         {
@@ -102,7 +107,7 @@ public class HomeController : Controller
             waitingCauses = settings.WaitingCauses.Select(option => new { value = option.Value, label = option.Label }),
             basisOptions = settings.BasisOptions
         };
-        await AuditAsync("Employee Forms", "Opened employee form", "Form");
+            await AuditAsync("Submission", "Opened employee form", "Form");
         return View();
     }
 
@@ -154,7 +159,7 @@ public class HomeController : Controller
             _logger.LogError(exception, "Could not load the signed-in user's completed forms.");
             ViewData["LoadError"] = "Your saved forms could not be loaded. Check the database setup and try again.";
         }
-        await AuditAsync("Employee Forms", "Viewed my forms", "Form", null, $"{records.Count} form record(s) listed.");
+            await AuditAsync("Submission", "Viewed my forms", "Form", null, $"{records.Count} form record(s) listed.");
         return View(records);
     }
 
@@ -175,7 +180,7 @@ public class HomeController : Controller
             var emails = await _auth.GetEmailsByUserIdsAsync(submissions.Select(record => record.UserId).Distinct().ToArray(), cancellationToken);
             records.AddRange(submissions.Select(record => ToDepartmentFormRecord(record, emails)));
             records = records.OrderByDescending(record => record.CreatedAt).ToList();
-            await AuditAsync("Employee Forms", "Viewed department employee forms", "Department", department,
+            await AuditAsync("Submission", "Viewed department employee forms", "Department", department,
                 $"{records.Count} response(s) reviewed.", department);
             return View(new EmployeeDepartmentFormsViewModel
             {
@@ -209,7 +214,7 @@ public class HomeController : Controller
             var submissions = await ListEmployeeSubmissionsForDepartmentAsync(department, cancellationToken);
             var emails = await _auth.GetEmailsByUserIdsAsync(submissions.Select(record => record.UserId).Distinct().ToArray(), cancellationToken);
             var records = submissions.Select(record => ToDepartmentFormRecord(record, emails)).ToArray();
-            await AuditAsync("Employee Forms", "Opened department PDF report", "Department", department,
+            await AuditAsync("Downloads", "Opened department PDF report", "Department", department,
                 $"{records.Length} response(s) included.", department);
             return View(new EmployeeDepartmentFormsViewModel { Department = department, Records = records });
         }
@@ -323,7 +328,7 @@ public class HomeController : Controller
     public async Task<IActionResult> FormDetails(Guid id, CancellationToken cancellationToken)
     {
         if (!GetIdentity(out var userId, out var accessToken)) return Challenge();
-        await AuditAsync("Employee Forms", "Opened form details", "Form", id.ToString(), "Requested a completed form.");
+        await AuditAsync("Submission", "Opened form details", "Form", id.ToString(), "Requested a completed form.");
         try
         {
             if (IsEmployeeAccount())
@@ -395,7 +400,7 @@ public class HomeController : Controller
     public async Task<IActionResult> EditForm(Guid id, CancellationToken cancellationToken)
     {
         if (!GetIdentity(out var userId, out var accessToken)) return Challenge();
-        await AuditAsync("Employee Forms", "Opened form for editing", "Form", id.ToString(), "Requested an editable form.");
+            await AuditAsync("Submission", "Opened form for editing", "Form", id.ToString(), "Requested an editable form.");
         try
         {
             if (IsEmployeeAccount())
@@ -406,7 +411,8 @@ public class HomeController : Controller
                 ViewData["EmployeeDraft"] = record.FormData;
                 ViewData["EmployeeSubmissionId"] = record.Id;
                 ViewData["EmployeeAccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
-                ViewData["EmployeeProfileDepartment"] = User.FindFirstValue("profile_department") ?? string.Empty;
+                ViewData["EmployeeProfileDepartment"] = FormDepartmentDataNormalizer.NormalizeLabel(
+                    User.FindFirstValue("profile_department"));
                 ViewData["TmsFormOptions"] = new
                 {
                     frequencies = settings.Frequencies,
@@ -460,7 +466,7 @@ public class HomeController : Controller
                 : IsSupervisorAccount() && await _submissions.DeleteSupervisorSubmissionAsync(userId, id, accessToken, cancellationToken);
             if (!deleted) return NotFound();
             TempData["FormNotice"] = "Your form was deleted successfully.";
-            await AuditAsync("Employee Forms", "Deleted form", "Form", id.ToString(), "A completed form was deleted.");
+            await AuditAsync("Submission", "Deleted form", "Form", id.ToString(), "A completed form was deleted.");
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
         {
@@ -489,7 +495,8 @@ public class HomeController : Controller
         try
         {
             await _submissions.SaveDraftDataAsync(userId, assignedFormData, accessToken, cancellationToken);
-            await AuditAsync("Employee Forms", "Saved employee form draft", "Draft", null, "Workday draft saved.");
+            if (ShouldRecordDraftAudit(userId))
+                await AuditAsync("Drafts", "Saved employee form draft", "Draft", null, "Workday draft saved after one minute of inactivity.");
             return NoContent();
         }
         catch (SupabaseRestException exception)
@@ -576,7 +583,7 @@ public class HomeController : Controller
                     _logger.LogWarning(exception, "The employee form was saved, but its draft could not be removed.");
                 }
             }
-            await AuditAsync("Employee Forms", id.HasValue ? "Updated employee form" : "Submitted employee form",
+            await AuditAsync("Submission", id.HasValue ? "Updated employee form" : "Submitted employee form",
                 "Form", submission.Id.ToString(), $"{employeeName} ({position}) submitted for {department}.");
             return Json(new { id = submission.Id });
         }
@@ -608,6 +615,8 @@ public class HomeController : Controller
         try
         {
             await _submissions.SaveDraftAsync(userId, model, accessToken, cancellationToken);
+            if (ShouldRecordDraftAudit(userId))
+                await AuditAsync("Drafts", $"Saved {ReportAccountRole().ToLowerInvariant()} form draft", "Draft", null, "Validation draft saved after one minute of inactivity.");
             return NoContent();
         }
         catch (SupabaseRestException exception)
@@ -732,7 +741,7 @@ public class HomeController : Controller
             TempData["FormNotice"] = saveMode == "submit"
                 ? "Your manager/supervisor form was submitted and saved to your account."
                 : "Your manager/supervisor form was updated.";
-            await AuditAsync("Supervisor Forms", saveMode == "submit" ? "Updated validation form" : "Saved validation form",
+            await AuditAsync("Submission", saveMode == "submit" ? "Updated validation form" : "Saved validation form",
                 "Form", model.SubmissionId?.ToString(), $"{model.SupervisorName} saved the validation form for {model.Department}.");
             return RedirectToRoute("MyFormsPage");
         }
@@ -740,7 +749,7 @@ public class HomeController : Controller
         if (saveMode == "submit")
         {
             TempData["FormNotice"] = "Your manager/supervisor form was submitted and saved to your account.";
-            await AuditAsync("Supervisor Forms", "Submitted validation form",
+            await AuditAsync("Submission", "Submitted validation form",
                 "Form", model.SubmissionId?.ToString(), $"{model.SupervisorName} submitted the validation form for {model.Department}.");
             return RedirectToRoute("MyFormsPage");
         }
@@ -920,6 +929,24 @@ public class HomeController : Controller
 
     private static string SavedDateToken() => DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(8)).ToString("yyyyMMdd", CultureInfo.InvariantCulture);
 
+    private bool ShouldRecordDraftAudit(Guid userId)
+    {
+        if (!Request.Headers.TryGetValue("X-Draft-Audit", out var header)
+            || !string.Equals(header.ToString(), "idle", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var now = DateTimeOffset.UtcNow;
+        lock (DraftAuditGate)
+        {
+            if (LastDraftAuditAt.TryGetValue(userId, out var lastAudit)
+                && now - lastAudit < DraftAuditIdleWindow)
+                return false;
+
+            LastDraftAuditAt[userId] = now;
+            return true;
+        }
+    }
+
     private Task AuditAsync(
         string category,
         string action,
@@ -962,11 +989,13 @@ public class HomeController : Controller
 
     private string GetAssignedFormDepartment()
     {
-        var profileDepartment = User.FindFirstValue("profile_department");
+        var profileDepartment = FormDepartmentDataNormalizer.NormalizeLabel(
+            User.FindFirstValue("profile_department"));
         if (profileDepartment is not null && ValidationFormViewModel.DepartmentRoles.ContainsKey(profileDepartment))
             return profileDepartment;
 
-        var trustedDepartment = User.FindFirstValue("department");
+        var trustedDepartment = FormDepartmentDataNormalizer.NormalizeLabel(
+            User.FindFirstValue("department"));
         return trustedDepartment is not null && ValidationFormViewModel.DepartmentRoles.ContainsKey(trustedDepartment)
             ? trustedDepartment
             : string.Empty;

@@ -64,30 +64,18 @@
                 }
             </section>
 
-            @if (Model.Departments.Count > Model.PageSize)
+            @if (Model.PageCount > 1)
             {
-                <div class="admin-pagination admin-pagination-lower-right">
-                    <span>Showing @((Model.Page - 1) * Model.PageSize + 1) –
-                        @Math.Min(Model.Page * Model.PageSize, Model.Departments.Count) of @Model.Departments.Count department(s)</span>
-                    <nav aria-label="Department report pagination">
-                        @if (Model.Page > 1)
-                        {
-                            <a asp-route="AdminDepartmentsPage" asp-route-page="@(Model.Page - 1)">Previous</a>
-                        }
-                        else
-                        {
-                            <span class="disabled">Previous</span>
-                        }
-                        @if (Model.Page < Model.PageCount)
-                        {
-                            <a asp-route="AdminDepartmentsPage" asp-route-page="@(Model.Page + 1)">Next</a>
-                        }
-                        else
-                        {
-                            <span class="disabled">Next</span>
-                        }
-                    </nav>
-                </div>
+                <partial name="_AdminPagination" model="@(new SupervisorValidation.Models.AdminPaginationViewModel
+                {
+                    Page = Model.Page,
+                    PageCount = Model.PageCount,
+                    PageSize = Model.PageSize,
+                    Total = Model.Departments.Count,
+                    ItemCount = Model.PageDepartments.Count,
+                    SummaryLabel = "departments",
+                    RouteName = "AdminDepartmentsPage"
+                })" />
             }
         </main>
 

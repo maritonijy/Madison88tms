@@ -34,6 +34,20 @@ public sealed class AdminController(
         "Admin / User Management"
     ];
 
+    // Keep the shared audit categories available even when there are no matching
+    // rows yet. Stored categories are merged below so historical/custom values
+    // remain selectable as well.
+    private static readonly IReadOnlyList<string> AuditCategoryOptions =
+    [
+        "Account",
+        "Admin",
+        "Authentication",
+        "Downloads",
+        "Drafts",
+        "Exports",
+        "Submission"
+    ];
+
     [HttpGet("/admin", Name = "AdminDashboardPage")]
     public async Task<IActionResult> Dashboard(
         [FromQuery] string? dashboard = "general",
@@ -237,6 +251,98 @@ public sealed class AdminController(
             }
             : roleDepartmentData;
 
+        var departmentChartDetails = new Dictionary<string, IReadOnlyList<AdminDashboardDetailViewModel>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var chartItem in departmentChartData)
+        {
+            if (selectedDepartmentSource == "employee")
+            {
+                departmentChartDetails[chartItem.Label] = records
+                    .Where(record => string.Equals(record.Department, chartItem.Label, StringComparison.OrdinalIgnoreCase))
+                    .Select(record =>
+                    {
+                        accountById.TryGetValue(record.UserId, out var account);
+                        return new AdminDashboardDetailViewModel
+                        {
+                            Name = string.IsNullOrWhiteSpace(record.EmployeeName) ? record.Email : record.EmployeeName,
+                            Email = record.Email,
+                            CompanyDomain = GetEmailDomain(record.Email),
+                            Role = "Employee submission",
+                            Department = record.Department,
+                            Position = record.Position,
+                            RegisteredAt = account?.CreatedAt?.UtcDateTime,
+                            SubmittedAt = record.CreatedAt,
+                            OccurredAt = record.CreatedAt
+                        };
+                    })
+                    .OrderByDescending(item => item.OccurredAt)
+                    .ToArray();
+            }
+            else
+            {
+                departmentChartDetails[chartItem.Label] = selectedDepartmentValidationRecords
+                    .Where(record => string.Equals(record.Department, chartItem.Label, StringComparison.OrdinalIgnoreCase))
+                    .Select(record =>
+                    {
+                        accountById.TryGetValue(record.UserId, out var account);
+                        return new AdminDashboardDetailViewModel
+                        {
+                            Name = string.IsNullOrWhiteSpace(record.SupervisorName)
+                                ? account?.DisplayName ?? "Validation submitter"
+                                : record.SupervisorName,
+                            Email = account?.Email ?? string.Empty,
+                            CompanyDomain = GetEmailDomain(account?.Email),
+                            Role = $"{(selectedDepartmentSource == "manager" ? "Manager" : "Supervisor")} submission",
+                            Department = record.Department,
+                            Position = record.Position,
+                            RegisteredAt = account?.CreatedAt?.UtcDateTime,
+                            SubmittedAt = record.CreatedAt,
+                            OccurredAt = record.CreatedAt
+                        };
+                    })
+                    .OrderByDescending(item => item.OccurredAt)
+                    .ToArray();
+            }
+        }
+
+        var latestSubmissionAtByUser = data.EmployeeSubmissions
+            .Select(submission => new { submission.UserId, submission.CreatedAt })
+            .Concat(data.SupervisorSubmissions.Select(submission => new { submission.UserId, submission.CreatedAt }))
+            .GroupBy(item => item.UserId)
+            .ToDictionary(group => group.Key, group => group.Max(item => item.CreatedAt));
+        var roleChartDetails = new Dictionary<string, IReadOnlyList<AdminDashboardDetailViewModel>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var chartItem in dashboardRoleData)
+        {
+            var matchingAccounts = dashboardMode == "general"
+                ? dashboardAccounts.Where(account => chartItem.Label switch
+                {
+                    "Employees" => string.Equals(account.AccountType, "Employee", StringComparison.OrdinalIgnoreCase),
+                    "Supervisors" => string.Equals(account.AccountType, "Supervisor", StringComparison.OrdinalIgnoreCase),
+                    "Managers" => string.Equals(account.AccountType, "Manager", StringComparison.OrdinalIgnoreCase),
+                    "Administrators" => string.Equals(account.AccountType, "Admin", StringComparison.OrdinalIgnoreCase),
+                    _ => false
+                })
+                : dashboardAccounts.Where(account => string.Equals(account.AccountType, roleAccountType, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(account.Department, chartItem.Label, StringComparison.OrdinalIgnoreCase));
+
+            roleChartDetails[chartItem.Label] = matchingAccounts
+                .OrderBy(account => account.DisplayName, StringComparer.OrdinalIgnoreCase)
+                .Select(account => new AdminDashboardDetailViewModel
+                {
+                    Name = account.DisplayName,
+                    Email = account.Email,
+                    CompanyDomain = GetEmailDomain(account.Email),
+                    Role = account.AccountType,
+                    Department = account.Department,
+                    Position = account.Position,
+                    RegisteredAt = account.CreatedAt?.UtcDateTime,
+                    SubmittedAt = latestSubmissionAtByUser.TryGetValue(account.Id, out var submittedAt)
+                        ? submittedAt
+                        : null,
+                    OccurredAt = account.CreatedAt?.UtcDateTime
+                })
+                .ToArray();
+        }
+
         var allActivities = forms.SelectMany(form => form.Activities).ToArray();
         var delayedActivities = allActivities
             .Where(activity => !string.IsNullOrWhiteSpace(activity.DelayCause)
@@ -418,7 +524,9 @@ public sealed class AdminController(
             DepartmentOptions = departmentOptions,
             DepartmentChartSource = selectedDepartmentSource,
             DepartmentChartData = departmentChartData,
+            DepartmentChartDetails = departmentChartDetails,
             DashboardRoleData = dashboardRoleData,
+            RoleChartDetails = roleChartDetails,
             DashboardAccountCount = dashboardAccountCount,
             DashboardSubmissionCount = dashboardSubmissionCount,
             DashboardCoveredEmployees = dashboardCoveredEmployees,
@@ -735,9 +843,12 @@ public sealed class AdminController(
             From = from?.Date,
             To = to?.Date,
             Actions = await audit.ListDistinctAsync("action", cancellationToken),
-            Categories = await audit.ListDistinctAsync("category", cancellationToken),
+            Categories = MergeAuditCategories(await audit.ListDistinctAsync("category", cancellationToken)),
             UserTypes = MergeUserTypes(await audit.ListDistinctAsync("account_type", cancellationToken)),
-            Departments = await audit.ListDistinctAsync("department", cancellationToken),
+            Departments = MergeAuditDepartments(
+                settingsDocument.DepartmentPositions.Keys
+                    .Concat(ValidationFormViewModel.DepartmentRoles.Keys),
+                await audit.ListDistinctAsync("department", cancellationToken)),
             AuditConfigured = audit.IsConfigured && audit.IsAvailable,
             AuditWarning = audit.ConfigurationWarning ?? audit.AvailabilityWarning
         };
@@ -746,6 +857,238 @@ public sealed class AdminController(
             $"Page {model.Page} of {model.PageCount}; {total} matching entr(y/ies); user role: {(string.IsNullOrWhiteSpace(query.AccountType) ? "all" : query.AccountType)}; department: {(string.IsNullOrWhiteSpace(query.Department) ? "all" : query.Department)}; search: {(string.IsNullOrWhiteSpace(query.Search) ? "none" : query.Search)}.");
         return View(model);
     }
+
+    [HttpGet("/admin/form-preview", Name = "AdminFormPreviewPage")]
+    public async Task<IActionResult> FormPreview(
+        [FromQuery] string? module = "employee",
+        CancellationToken cancellationToken = default)
+    {
+        var selectedModule = NormalizePreviewModule(module);
+        var previewUrl = Url.RouteUrl("AdminFormPreviewContentPage", new { module = selectedModule })
+            ?? $"/admin/form-preview/content?module={selectedModule}";
+
+        return View(new AdminFormPreviewViewModel
+        {
+            Module = selectedModule,
+            PreviewUrl = previewUrl
+        });
+    }
+
+    [HttpGet("/admin/form-preview/content", Name = "AdminFormPreviewContentPage")]
+    public async Task<IActionResult> FormPreviewContent(
+        [FromQuery] string? module = "employee",
+        [FromQuery] string? previewRole = null,
+        CancellationToken cancellationToken = default)
+    {
+        var selectedModule = NormalizePreviewModule(module);
+        var selectedPreviewRole = NormalizePreviewRole(previewRole, selectedModule);
+        var settingsDocument = await settings.GetAsync(cancellationToken);
+        var department = settingsDocument.DepartmentPositions.Keys
+            .FirstOrDefault(value => string.Equals(value, "Information Technology", StringComparison.OrdinalIgnoreCase))
+            ?? settingsDocument.DepartmentPositions.Keys
+                .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
+                .FirstOrDefault()
+            ?? "Information Technology";
+        var position = settingsDocument.DepartmentPositions.TryGetValue(department, out var positions)
+            ? positions.FirstOrDefault(value => string.Equals(value, "Associate Software Engineer", StringComparison.OrdinalIgnoreCase))
+                ?? positions.FirstOrDefault()
+                ?? string.Empty
+            : string.Empty;
+
+        ViewData["PreviewMode"] = true;
+        ViewData["PreviewModule"] = selectedModule;
+        ViewData["AccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
+        ViewData["TmsFormOptions"] = new
+        {
+            frequencies = settingsDocument.Frequencies,
+            workModes = settingsDocument.WorkModes,
+            waitingCauses = settingsDocument.WaitingCauses.Select(option => new { value = option.Value, label = option.Label }),
+            basisOptions = settingsDocument.BasisOptions
+        };
+
+        if (selectedModule == "myforms")
+        {
+            ViewData["AccountType"] = selectedPreviewRole;
+            ViewData["AccountEmail"] = "preview@madison88.com";
+            return View("~/Views/Home/MyForms.cshtml", BuildPreviewMyForms(selectedPreviewRole, department, position));
+        }
+
+        if (selectedModule == "employeeforms")
+        {
+            ViewData["PreviewAccountType"] = selectedPreviewRole;
+            var records = BuildPreviewEmployeeForms(department, position);
+            ViewData["EmployeeFormsPreview"] = true;
+            return View("~/Views/Home/EmployeeForms.cshtml", new EmployeeDepartmentFormsViewModel
+            {
+                Department = department,
+                Records = records,
+                EmployeeSheets = BuildPreviewEmployeeSheets(records)
+            });
+        }
+
+        if (selectedModule == "employee")
+        {
+            ViewData["EmployeeUserId"] = string.Empty;
+            ViewData["EmployeeAccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
+            ViewData["EmployeeProfileDepartment"] = department;
+            ViewData["EmployeeDraft"] = JsonSerializer.SerializeToElement<object?>(null);
+            return View("~/Views/Home/Employee.cshtml");
+        }
+
+        var model = new ValidationFormViewModel
+        {
+            Department = department,
+            Position = position,
+            SupervisorName = selectedModule == "manager" ? "Manager Preview" : "Supervisor Preview"
+        };
+        model.EnsureNamePartsFromLegacy();
+        ViewData["AccountType"] = selectedModule == "manager" ? "Manager" : "Supervisor";
+        ViewData["FormRouteName"] = selectedModule == "manager" ? "ManagerFormPage" : "SupervisorFormPage";
+        return View("~/Views/Home/Index.cshtml", model);
+    }
+
+    private static string NormalizePreviewModule(string? module) => module?.Trim().ToLowerInvariant() switch
+    {
+        "supervisor" => "supervisor",
+        "manager" => "manager",
+        "myforms" => "myforms",
+        "employeeforms" => "employeeforms",
+        _ => "employee"
+    };
+
+    private static string NormalizePreviewRole(string? role, string module) =>
+        role?.Trim().ToLowerInvariant() switch
+        {
+            "employee" => "Employee",
+            "manager" => "Manager",
+            "supervisor" => "Supervisor",
+            _ when module == "employee" => "Employee",
+            _ when module == "manager" => "Manager",
+            _ => "Supervisor"
+        };
+
+    private static IReadOnlyList<MyFormRecordViewModel> BuildPreviewMyForms(
+        string accountType,
+        string department,
+        string position)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var title = accountType == "Employee" ? "John Carlo Manalo" : $"Preview {accountType}";
+        var type = accountType == "Employee" ? "Employee" : accountType;
+        return
+        [
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Type = type,
+                Title = title,
+                Department = department,
+                Position = position,
+                StudyDate = today.AddDays(-1),
+                CreatedAt = DateTime.UtcNow.AddDays(-1),
+                FormDataJson = "{}"
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Type = type,
+                Title = accountType == "Employee" ? "John Carlo Manalo" : $"Previous {accountType} review",
+                Department = department,
+                Position = position,
+                StudyDate = today.AddDays(-3),
+                CreatedAt = DateTime.UtcNow.AddDays(-3),
+                FormDataJson = "{}"
+            }
+        ];
+    }
+
+    private static IReadOnlyList<EmployeeDepartmentFormRecordViewModel> BuildPreviewEmployeeForms(
+        string department,
+        string position)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var sapinosoId = Guid.NewGuid();
+        var manaloId = Guid.NewGuid();
+        var first = new EmployeeDepartmentFormRecordViewModel
+        {
+            Id = Guid.NewGuid(),
+            UserId = sapinosoId,
+            Email = "tonimari@madison88.com",
+            EmployeeName = "Maritoni Joy Sapinoso",
+            Department = department,
+            Position = position,
+            StudyDate = today.AddDays(-1),
+            CreatedAt = DateTime.UtcNow.AddDays(-1),
+            FormDataJson = BuildPreviewEmployeeFormData("Maritoni Joy Sapinoso", department, position, today.AddDays(-1))
+        };
+        var second = new EmployeeDepartmentFormRecordViewModel
+        {
+            Id = Guid.NewGuid(),
+            UserId = manaloId,
+            Email = "jcwinner@madison88.com",
+            EmployeeName = "John Carlo Manalo",
+            Department = department,
+            Position = position,
+            StudyDate = today.AddDays(-2),
+            CreatedAt = DateTime.UtcNow.AddDays(-2),
+            FormDataJson = BuildPreviewEmployeeFormData("John Carlo Manalo", department, position, today.AddDays(-2))
+        };
+        return [first, second];
+    }
+
+    private static string BuildPreviewEmployeeFormData(
+        string employeeName,
+        string department,
+        string position,
+        DateOnly studyDate) =>
+        JsonSerializer.Serialize(new EmployeeFormDataViewModel
+        {
+            Fields = new EmployeeFormFieldsViewModel
+            {
+                EmployeeName = employeeName,
+                DepartmentTeam = department,
+                PositionRole = position,
+                ImmediateSupervisor = "Preview Supervisor",
+                StudyDate = studyDate.ToString("yyyy-MM-dd"),
+                TotalWorkingHours = "8.00"
+            },
+            Activities =
+            [
+                new EmployeeActivityViewModel
+                {
+                    Task = "Process daily requests",
+                    StartTime = "8:00 AM",
+                    EndTime = "9:30 AM",
+                    Frequency = "Daily",
+                    Volume = "12",
+                    DurationHours = "1.50",
+                    WaitingHours = "0.25",
+                    DelayCause = "N",
+                    ActiveHours = "1.25",
+                    AverageActiveHours = "0.10",
+                    SystemUsed = "Work system",
+                    WorkMode = "System-assisted"
+                }
+            ],
+            Answers = ["Preview response"]
+        });
+
+    private static IReadOnlyList<EmployeeResponseSheetViewModel> BuildPreviewEmployeeSheets(
+        IReadOnlyList<EmployeeDepartmentFormRecordViewModel> records) =>
+        records
+            .GroupBy(record => record.UserId)
+            .Select(group =>
+            {
+                var record = group.OrderByDescending(item => item.CreatedAt).First();
+                return new EmployeeResponseSheetViewModel
+                {
+                    UserId = group.Key,
+                    EmployeeName = record.EmployeeName,
+                    SheetName = record.EmployeeName
+                };
+            })
+            .OrderBy(sheet => sheet.EmployeeName, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
 
     [HttpGet("/admin/audit/pdf", Name = "AdminAuditPdf")]
     public async Task<IActionResult> AuditPdf(
@@ -2028,8 +2371,33 @@ public sealed class AdminController(
         return string.IsNullOrWhiteSpace(safeName) ? "Department" : safeName;
     }
 
+    private static string GetEmailDomain(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return string.Empty;
+        var at = email.LastIndexOf('@');
+        return at >= 0 && at < email.Length - 1 ? email[(at + 1)..].Trim() : string.Empty;
+    }
+
     private static IReadOnlyList<string> MergeUserTypes(IReadOnlyList<string> stored) =>
         new[] { "Admin", "Supervisor", "Manager", "Employee" }
+            .Concat(stored)
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+    private static IReadOnlyList<string> MergeAuditCategories(IReadOnlyList<string> stored) =>
+        AuditCategoryOptions
+            .Concat(stored)
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+    private static IReadOnlyList<string> MergeAuditDepartments(
+        IEnumerable<string> configured,
+        IReadOnlyList<string> stored) =>
+        configured
             .Concat(stored)
             .Where(value => !string.IsNullOrWhiteSpace(value))
             .Distinct(StringComparer.OrdinalIgnoreCase)

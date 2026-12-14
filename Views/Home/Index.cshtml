@@ -34,6 +34,7 @@
             .Select(option => new { value = option.Value, label = option.Label }),
         basisOptions = ValidationFormViewModel.BasisOptions
     };
+    var isPreview = ViewData["PreviewMode"] is true;
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -54,8 +55,11 @@
     <link rel="stylesheet" href="~/css/confirmation-dialog.css" asp-append-version="true" />
 </head>
 
-<body>
-    <partial name="_RoleAccountMenu" />
+<body class="@(isPreview ? "form-preview-mode" : string.Empty)">
+    @if (!isPreview)
+    {
+        <partial name="_RoleAccountMenu" />
+    }
     <main class="page-shell">
         <header class="hero panel">
             <div class="hero-mark" aria-hidden="true">@(isManager ? "MV" : "SV")</div>
@@ -69,8 +73,18 @@
             <div class="hero-side">
                 <partial name="_M88Logo" />
                 <nav class="hero-nav-links" aria-label="Form navigation">
-                    <a class="records-nav-link button-my-forms" asp-route="MyFormsPage">My Forms</a>
-                    <a class="records-nav-link" asp-route="EmployeeFormsPage">Employee Forms</a>
+                    @if (isPreview)
+                    {
+                        <a class="records-nav-link button-my-forms" data-preview-navigation="true"
+                           href="@Url.RouteUrl("AdminFormPreviewContentPage", new { module = "myforms", previewRole = (isManager ? "manager" : "supervisor") })">My Forms</a>
+                        <a class="records-nav-link" data-preview-navigation="true"
+                           href="@Url.RouteUrl("AdminFormPreviewContentPage", new { module = "employeeforms", previewRole = (isManager ? "manager" : "supervisor") })">Employee Forms</a>
+                    }
+                    else
+                    {
+                        <a class="records-nav-link button-my-forms" asp-route="MyFormsPage">My Forms</a>
+                        <a class="records-nav-link" asp-route="EmployeeFormsPage">Employee Forms</a>
+                    }
                 </nav>
             </div>
             <div class="notice" role="note">
@@ -397,6 +411,10 @@
         <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
         <script src="~/js/button-feedback.js" asp-append-version="true"></script>
                                             <script src="~/js/admin-scroll-position.js" asp-append-version="true"></script>
+        @if (isPreview)
+        {
+            <script src="~/js/form-preview.js" asp-append-version="true"></script>
+        }
     <script src="~/js/auto-dismiss.js" asp-append-version="true"></script>
     </body>
 

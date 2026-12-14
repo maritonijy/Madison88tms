@@ -25,4 +25,5 @@ public interface IValidationSubmissionService
     Task SaveDraftDataAsync(Guid userId, JsonElement formData, string accessToken, CancellationToken cancellationToken = default);
     Task DeleteDraftAsync(Guid userId, string accessToken, CancellationToken cancellationToken = default);
     Task<int> NormalizeExistingTimeValuesAsync(CancellationToken cancellationToken = default);
+    Task<int> NormalizeExistingDepartmentValuesAsync(CancellationToken cancellationToken = default);
 }

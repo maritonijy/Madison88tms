@@ -32,9 +32,10 @@
       "Associate Software Engineer",
       "IT Systems Manager"
     ],
-    "Logistic": [
+    "Logistics": [
       "Global Logistics Specialist",
       "Logistics Coordinator",
+      "Supply Chain Assistant",
       "Supply Chain Coordinator",
       "Logistics Supervisor",
       "Associate Logistics Manager"
@@ -43,17 +44,17 @@
       "Planning Manager",
       "Associate Operations Manager \u0026 Lead Process Improvement",
       "Production Planning Supervisor",
+      "Supply Chain Assistant",
       "Supply Chain Coordinator",
       "Production Planner I",
-      "Supply Chain Assistant",
       "Planning Associate"
     ],
     "Purchasing": [
       "Supply Chain Coordinator",
       "Global Purchasing Specialist",
       "Purchasing Assistant",
-      "Supply Chain Assistant",
       "Supply Chain / HR \u0026 Admin Assistant",
+      "Supply Chain Assistant",
       "Purchasing Coordinator",
       "Associate Purchasing Manager"
     ]
@@ -68,9 +69,40 @@
     "Semi-annual",
     "Annually"
   ],
+  "waitingCauses": [
+    {
+      "value": "A",
+      "label": "Approval"
+    },
+    {
+      "value": "B",
+      "label": "Missing / Awaiting Information"
+    },
+    {
+      "value": "C",
+      "label": "System Issue or Response"
+    },
+    {
+      "value": "D",
+      "label": "External Party (Customer / Vendor)"
+    },
+    {
+      "value": "E",
+      "label": "Other (Specify)"
+    },
+    {
+      "value": "N",
+      "label": "None"
+    }
+  ],
   "workModes": [
     "Manual",
     "System-assisted",
     "Both"
+  ],
+  "basisOptions": [
+    "System Report",
+    "Observed",
+    "Estimate"
   ]
 }

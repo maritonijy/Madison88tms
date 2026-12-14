@@ -2,7 +2,10 @@
 @{
     Layout = null;
     ViewData["Title"] = "Time and Motion Study - Employee Forms";
-    var isManager = User.HasClaim("account_type", "Manager");
+    var isPreview = ViewData["PreviewMode"] is true;
+    var isManager = isPreview
+        ? string.Equals(ViewData["PreviewAccountType"] as string, "Manager", StringComparison.OrdinalIgnoreCase)
+        : User.HasClaim("account_type", "Manager");
     var workspaceLabel = isManager ? "MANAGER WORKSPACE" : "SUPERVISOR WORKSPACE";
 }
 <!doctype html>
@@ -21,8 +24,11 @@
     <link rel="stylesheet" href="~/css/confirmation-dialog.css" asp-append-version="true" />
 </head>
 
-<body>
-    <partial name="_RoleAccountMenu" />
+<body class="@(isPreview ? "form-preview-mode" : string.Empty)">
+    @if (!isPreview)
+    {
+        <partial name="_RoleAccountMenu" />
+    }
     <main class="records-page">
         <header class="records-header">
             <div>
@@ -33,7 +39,15 @@
             <div class="records-header-actions">
                 <partial name="_M88Logo" />
                 <nav class="records-nav" aria-label="Form actions">
-                    <a class="button button-secondary button-my-forms" asp-route="MyFormsPage">My Forms</a>
+                    @if (isPreview)
+                    {
+                        <a class="button button-secondary button-my-forms" data-preview-navigation="true"
+                           href="@Url.RouteUrl("AdminFormPreviewContentPage", new { module = "myforms", previewRole = (isManager ? "manager" : "supervisor") })">My Forms</a>
+                    }
+                    else
+                    {
+                        <a class="button button-secondary button-my-forms" asp-route="MyFormsPage">My Forms</a>
+                    }
                 </nav>
             </div>
         </header>
@@ -124,6 +138,7 @@
                     <script src="~/js/employee-forms.js" asp-append-version="true"></script>
                     <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
                     <script src="~/js/admin-scroll-position.js" asp-append-version="true"></script>
+                    <script src="~/js/form-preview.js" asp-append-version="true"></script>
                 <script src="~/js/auto-dismiss.js" asp-append-version="true"></script>
                 </body>
 

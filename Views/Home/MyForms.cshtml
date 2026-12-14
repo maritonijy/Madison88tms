@@ -3,6 +3,7 @@
     Layout = null;
     var accountType = ViewData["AccountType"] as string ?? "Account";
     var accountLabel = accountType;
+    var isPreview = ViewData["PreviewMode"] is true;
     ViewData["Title"] = "My Forms";
 }
 <!doctype html>
@@ -22,8 +23,11 @@
     <link rel="stylesheet" href="~/css/confirmation-dialog.css" asp-append-version="true" />
 </head>
 
-<body>
-    <partial name="_RoleAccountMenu" />
+<body class="@(isPreview ? "form-preview-mode" : string.Empty)">
+    @if (!isPreview)
+    {
+        <partial name="_RoleAccountMenu" />
+    }
     <main class="records-page">
         <header class="records-header">
             <div>
@@ -41,7 +45,15 @@
                     else
                     {
                         <a class="button button-primary" asp-route="@(accountType == "Manager" ? "ManagerFormPage" : "SupervisorFormPage")" asp-route-newForm="true">Add Another Response</a>
-                        <a class="button button-secondary" asp-route="EmployeeFormsPage">Employee Forms</a>
+                        @if (isPreview)
+                        {
+                            <a class="button button-secondary" data-preview-navigation="true"
+                               href="@Url.RouteUrl("AdminFormPreviewContentPage", new { module = "employeeforms", previewRole = accountType.ToLowerInvariant() })">Employee Forms</a>
+                        }
+                        else
+                        {
+                            <a class="button button-secondary" asp-route="EmployeeFormsPage">Employee Forms</a>
+                        }
                     }
                 </nav>
             </div>
@@ -157,6 +169,7 @@
         <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
         <script src="~/js/admin-scroll-position.js" asp-append-version="true"></script>
         <script src="~/js/button-feedback.js" asp-append-version="true"></script>
+        <script src="~/js/form-preview.js" asp-append-version="true"></script>
     <script src="~/js/auto-dismiss.js" asp-append-version="true"></script>
     </body>
 

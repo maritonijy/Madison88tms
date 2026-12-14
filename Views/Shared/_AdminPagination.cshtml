@@ -1,0 +1,64 @@
+@using Microsoft.AspNetCore.Routing
+@model SupervisorValidation.Models.AdminPaginationViewModel
+@using System.Globalization
+@functions {
+    private string BuildPageUrl(int page)
+    {
+        var routeValues = new RouteValueDictionary();
+        foreach (var routeValue in Model.RouteValues)
+            routeValues[routeValue.Key] = routeValue.Value;
+        routeValues[Model.PageParameterName] = page;
+
+        var path = Url.RouteUrl(Model.RouteName) ?? Context.Request.Path.Value ?? "/";
+        var query = routeValues
+            .Where(routeValue => routeValue.Value is not null)
+            .Select(routeValue =>
+                $"{Uri.EscapeDataString(routeValue.Key)}={Uri.EscapeDataString(Convert.ToString(routeValue.Value, CultureInfo.InvariantCulture) ?? string.Empty)}")
+            .ToArray();
+        return query.Length == 0 ? path : $"{path}?{string.Join("&", query)}";
+    }
+}
+
+@if (Model.PageCount > 1)
+{
+    <div class="admin-pagination">
+        <span class="admin-pagination-summary">
+            Showing @Model.FirstItem – @Model.LastItem of @Model.Total @Model.SummaryLabel
+        </span>
+        <nav aria-label="Pagination">
+            @if (Model.Page > 1)
+            {
+                <a class="admin-pagination-previous" href="@BuildPageUrl(Model.Page - 1)">Previous</a>
+            }
+            else
+            {
+                <span class="disabled admin-pagination-previous">Previous</span>
+            }
+
+            @foreach (var pageNumber in Model.PageNumbers)
+            {
+                if (pageNumber is null)
+                {
+                    <span class="admin-pagination-ellipsis" aria-hidden="true">…</span>
+                }
+                else if (pageNumber == Model.Page)
+                {
+                    <span class="current" aria-current="page">@pageNumber</span>
+                }
+                else
+                {
+                    <a href="@BuildPageUrl(pageNumber.Value)">@pageNumber</a>
+                }
+            }
+
+            @if (Model.Page < Model.PageCount)
+            {
+                <a class="admin-pagination-next" href="@BuildPageUrl(Model.Page + 1)">Next</a>
+            }
+            else
+            {
+                <span class="disabled admin-pagination-next">Next</span>
+            }
+        </nav>
+    </div>
+}

@@ -55,11 +55,6 @@
         }
         @if (Model.IsGeneralDashboard)
         {
-            <p class="admin-notice admin-notice-info" role="status"><strong>Data scope: Company-wide.</strong> This dashboard combines employee responses, supervisor and manager validation submissions, account totals, department activity, waiting-time metrics, and audit activity. Use the filters on individual visuals to focus the data.</p>
-        }
-
-        @if (Model.IsGeneralDashboard)
-        {
             <section class="admin-stat-grid" aria-label="General key statistics">
                 <article class="admin-stat">
                     <p class="admin-stat-label">Employee accounts</p>
@@ -598,31 +593,21 @@
                             }
                             @if (Model.AuditTotal > Model.AuditPageSize)
                             {
-                                <div class="admin-pagination" aria-label="Audit trail pagination">
-                                    <span>Page @Model.AuditPage of @Model.AuditPageCount</span>
-                                    <nav aria-label="Audit trail pagination">
-                                        @if (Model.AuditPage > 1)
-                                        {
-                                            <a asp-route="AdminDashboardPage"
-                                               asp-route-dashboard="@Model.DashboardMode"
-                                               asp-route-auditPage="@(Model.AuditPage - 1)">Previous</a>
-                                        }
-                                        else
-                                        {
-                                            <span class="disabled">Previous</span>
-                                        }
-                                        @if (Model.AuditPage < Model.AuditPageCount)
-                                        {
-                                            <a asp-route="AdminDashboardPage"
-                                               asp-route-dashboard="@Model.DashboardMode"
-                                               asp-route-auditPage="@(Model.AuditPage + 1)">Next</a>
-                                        }
-                                        else
-                                        {
-                                            <span class="disabled">Next</span>
-                                        }
-                                    </nav>
-                                </div>
+                                <partial name="_AdminPagination" model="@(new SupervisorValidation.Models.AdminPaginationViewModel
+                                {
+                                    Page = Model.AuditPage,
+                                    PageCount = Model.AuditPageCount,
+                                    PageSize = Model.AuditPageSize,
+                                    Total = Model.AuditTotal,
+                                    ItemCount = Model.RecentAudit.Count,
+                                    SummaryLabel = "audit entries",
+                                    RouteName = "AdminDashboardPage",
+                                    PageParameterName = "auditPage",
+                                    RouteValues = new Dictionary<string, object?>
+                                    {
+                                        ["dashboard"] = Model.DashboardMode
+                                    }
+                                })" />
                             }
                         }
                     </div>
@@ -645,8 +630,22 @@
                 departmentChartTitle = Model.DepartmentChartTitle,
                 departmentChartSource = Model.DepartmentChartSource,
                 delayCauses = Model.DelayCauses.Select(item => new { label = item.Label, value = item.Value }),
-                roles = Model.DashboardRoleData.Select(item => new { label = item.Label, value = item.Value })
+                roles = Model.DashboardRoleData.Select(item => new { label = item.Label, value = item.Value }),
+                departmentDetails = Model.DepartmentChartDetails,
+                roleDetails = Model.RoleChartDetails
             }))
         </script>
+        <dialog class="admin-modal admin-dashboard-details-dialog" id="dashboardDetailsDialog"
+                aria-labelledby="dashboardDetailsTitle">
+            <div class="admin-modal-card">
+                <div class="admin-modal-head">
+                    <h2 id="dashboardDetailsTitle">Visual details</h2>
+                    <button class="admin-modal-close" type="button" data-dashboard-details-close
+                            aria-label="Close details">×</button>
+                </div>
+                <p class="admin-muted" id="dashboardDetailsSummary"></p>
+                <div class="admin-dashboard-detail-list" id="dashboardDetailsList"></div>
+            </div>
+        </dialog>
         <script src="~/js/chart.min.js" asp-append-version="true" defer></script>
         <script src="~/js/admin-dashboard.js" asp-append-version="true" defer></script>

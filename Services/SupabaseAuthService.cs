@@ -127,6 +127,34 @@ public sealed class SupabaseAuthService(HttpClient http, IOptions<SupabaseOption
         }
     }
 
+    public async Task<int> NormalizeLegacyDepartmentAssignmentsAsync(CancellationToken cancellationToken = default)
+    {
+        var accounts = await ListAccountsAsync(cancellationToken);
+        var normalizedCount = 0;
+        foreach (var account in accounts)
+        {
+            if (!string.Equals(account.Department, "Logistic", StringComparison.OrdinalIgnoreCase)
+                || account.AccountType is not ("Employee" or "Supervisor" or "Manager"))
+                continue;
+
+            // Preserve the account role, active/inactive state, profile details,
+            // and password; only the legacy department label is changed.
+            await UpdateManagedAccountAsync(
+                account.Id,
+                account.AccountType,
+                "Logistics",
+                account.Position,
+                account.FirstName,
+                account.LastName,
+                account.IsActive,
+                password: null,
+                cancellationToken: cancellationToken);
+            normalizedCount++;
+        }
+
+        return normalizedCount;
+    }
+
     public async Task<string> EnsureAdministratorAsync(string email, string password, CancellationToken cancellationToken = default)
     {
         EnsureConfigured();

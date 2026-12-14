@@ -33,6 +33,8 @@
     let taskCatalog = [];
     let taskCatalogLoaded = false;
     let draftTimer;
+    let draftAuditTimer;
+    let draftAuditRequested = false;
     let draftQueue = Promise.resolve(true);
 
     const taskCatalogRequest = fetch("/core-task-catalog.json")
@@ -323,8 +325,10 @@
         }
     }
 
-    function saveDraft() {
+    function saveDraft(auditAfterIdle = false) {
         if (!form.dataset.draftUrl) return Promise.resolve(false);
+        const shouldAudit = auditAfterIdle || draftAuditRequested;
+        draftAuditRequested = false;
         const payload = JSON.stringify(collectData());
         draftStatus.textContent = "Saving draft to your account…";
         draftQueue = draftQueue.catch(() => false).then(async () => {
@@ -333,7 +337,8 @@
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
-                        "RequestVerificationToken": draftToken
+                        "RequestVerificationToken": draftToken,
+                        ...(shouldAudit ? { "X-Draft-Audit": "idle" } : {})
                     },
                     body: payload
                 });
@@ -370,7 +375,9 @@
         if (!form.dataset.draftUrl) return;
         draftStatus.textContent = "Saving draft to your account…";
         clearTimeout(draftTimer);
+        clearTimeout(draftAuditTimer);
         draftTimer = setTimeout(() => { void saveDraft(); }, 500);
+        draftAuditTimer = setTimeout(() => { void saveDraft(true); }, 60000);
     }
 
     function buildReportHtml() {
@@ -573,6 +580,7 @@
             return;
         }
         clearTimeout(draftTimer);
+        clearTimeout(draftAuditTimer);
         isSubmitting = true;
         try {
             await saveCompletedRecord(!isEdit);
@@ -586,6 +594,7 @@
     logoutForm.addEventListener("submit", async event => {
         event.preventDefault();
         clearTimeout(draftTimer);
+        clearTimeout(draftAuditTimer);
         try {
             if (form.dataset.draftUrl) await saveDraft();
         } catch (error) {

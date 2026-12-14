@@ -57,6 +57,7 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
 
     public async Task<IReadOnlyList<EmployeeSubmission>> ListEmployeeSubmissionsByDepartmentAsync(string department, CancellationToken cancellationToken = default)
     {
+        department = FormDepartmentDataNormalizer.NormalizeLabel(department);
         EnsureDepartmentLookupConfigured(department);
         var projectUrl = GetProjectUrl();
         var records = new List<EmployeeSubmission>();
@@ -95,8 +96,20 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
         return normalizedCount;
     }
 
+    public async Task<int> NormalizeExistingDepartmentValuesAsync(CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(_settings.ServiceRoleKey)) return 0;
+
+        var normalizedCount = 0;
+        normalizedCount += await NormalizeDepartmentTableAsync("employee_submissions", cancellationToken);
+        normalizedCount += await NormalizeDepartmentTableAsync("validation_submissions", cancellationToken);
+        normalizedCount += await NormalizeDepartmentTableAsync("validation_drafts", cancellationToken);
+        return normalizedCount;
+    }
+
     public async Task<EmployeeSubmission?> GetEmployeeSubmissionByDepartmentAsync(string department, Guid submissionId, CancellationToken cancellationToken = default)
     {
+        department = FormDepartmentDataNormalizer.NormalizeLabel(department);
         EnsureDepartmentLookupConfigured(department);
         var projectUrl = GetProjectUrl();
         using var request = CreateServiceRoleRequest(
@@ -277,6 +290,41 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
         return normalizedCount;
     }
 
+    private async Task<int> NormalizeDepartmentTableAsync(
+        string table,
+        CancellationToken cancellationToken)
+    {
+        var rows = await ListRawDepartmentRowsAsync(table, cancellationToken);
+        var normalizedCount = 0;
+        foreach (var row in rows)
+        {
+            var departmentChanged = string.Equals(row.Department, "Logistic", StringComparison.OrdinalIgnoreCase);
+            var formDataChanged = FormDepartmentDataNormalizer.TryNormalize(row.FormData, out var normalizedFormData);
+            if (!departmentChanged && !formDataChanged) continue;
+
+            var keyName = table == "validation_drafts" ? "user_id" : "id";
+            var key = table == "validation_drafts" ? row.UserId : row.Id;
+            if (key is null) continue;
+
+            var payload = new Dictionary<string, object?>();
+            if (departmentChanged) payload["department"] = "Logistics";
+            if (formDataChanged) payload["form_data"] = normalizedFormData;
+            if (table != "validation_submissions") payload["updated_at"] = DateTimeOffset.UtcNow;
+
+            var projectUrl = GetProjectUrl();
+            using var request = CreateServiceRoleRequest(
+                HttpMethod.Patch,
+                new Uri(projectUrl, $"/rest/v1/{table}?{keyName}=eq.{key}"));
+            request.Content = JsonContent.Create(payload);
+            request.Headers.Add("Prefer", "return=minimal");
+            using var response = await http.SendAsync(request, cancellationToken);
+            await EnsureSuccessAsync(response, cancellationToken);
+            normalizedCount++;
+        }
+
+        return normalizedCount;
+    }
+
     private async Task<IReadOnlyList<StoredFormDataRow>> ListRawFormDataRowsAsync(
         string table,
         CancellationToken cancellationToken)
@@ -300,6 +348,31 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
         }
     }
 
+    private async Task<IReadOnlyList<StoredDepartmentDataRow>> ListRawDepartmentRowsAsync(
+        string table,
+        CancellationToken cancellationToken)
+    {
+        var projectUrl = GetProjectUrl();
+        var records = new List<StoredDepartmentDataRow>();
+        const int pageSize = 1000;
+        for (var offset = 0; ; offset += pageSize)
+        {
+            var select = table == "validation_drafts"
+                ? "user_id,form_data"
+                : "id,user_id,department,form_data";
+            using var request = CreateServiceRoleRequest(
+                HttpMethod.Get,
+                new Uri(projectUrl, $"/rest/v1/{table}?select={select}"),
+                offset,
+                offset + pageSize - 1);
+            using var response = await http.SendAsync(request, cancellationToken);
+            await EnsureSuccessAsync(response, cancellationToken);
+            var page = await response.Content.ReadFromJsonAsync<List<StoredDepartmentDataRow>>(cancellationToken: cancellationToken) ?? [];
+            records.AddRange(page);
+            if (page.Count < pageSize) return records;
+        }
+    }
+
     private sealed class StoredFormDataRow
     {
         [JsonPropertyName("id")]
@@ -307,6 +380,21 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
 
         [JsonPropertyName("user_id")]
         public Guid? UserId { get; init; }
+
+        [JsonPropertyName("form_data")]
+        public JsonElement FormData { get; init; }
+    }
+
+    private sealed class StoredDepartmentDataRow
+    {
+        [JsonPropertyName("id")]
+        public Guid? Id { get; init; }
+
+        [JsonPropertyName("user_id")]
+        public Guid? UserId { get; init; }
+
+        [JsonPropertyName("department")]
+        public string? Department { get; init; }
 
         [JsonPropertyName("form_data")]
         public JsonElement FormData { get; init; }

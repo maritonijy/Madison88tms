@@ -6,6 +6,7 @@ public interface ISupabaseAuthService
 {
     Task<bool> AccountExistsAsync(string email, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<SupabaseAccountRecord>> ListAccountsAsync(CancellationToken cancellationToken = default);
+    Task<int> NormalizeLegacyDepartmentAssignmentsAsync(CancellationToken cancellationToken = default);
     Task<string> EnsureAdministratorAsync(string email, string password, CancellationToken cancellationToken = default);
     Task<IReadOnlyDictionary<Guid, string>> GetEmailsByUserIdsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default);
     Task<Guid> CreateAccountAsync(string email, string password, string role, string department, CancellationToken cancellationToken = default);

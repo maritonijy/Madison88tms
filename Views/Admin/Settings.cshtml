@@ -16,7 +16,6 @@
         }
         <div>
             <p class="eyebrow">ADMINISTRATION</p>
-            <h2>System settings</h2>
             <p class="admin-muted">Each section is protected independently. Select Edit Settings inside a box before making changes.</p>
         </div>
     </section>
@@ -91,7 +90,7 @@
             {
                 <p class="admin-notice" role="alert">@settingsError</p>
             }
-            <div class="admin-section-heading"><div><p class="eyebrow">MASTER DATA</p><h2 id="organization-settings-heading">Department and Positions</h2></div></div>
+            <div class="admin-section-heading"><div><p class="eyebrow">FORM CONFIGURATION</p><h2 id="organization-settings-heading">Department and Positions</h2></div></div>
             <p class="admin-muted">One department per line. Separate positions with a pipe character. These values feed User Maintenance and supervisor/manager form dropdowns.</p>
             <textarea name="DepartmentPositionsText" class="admin-settings-textarea" rows="9" required disabled>@Model.DepartmentPositionsText</textarea>
             <p class="admin-form-hint">Example: <code>Accounting | Accounting Associate | Senior Accounting Supervisor</code></p>
@@ -115,7 +114,7 @@
                 {
                     <p class="admin-notice" role="alert">@settingsError</p>
                 }
-                <div class="admin-section-heading"><div><p class="eyebrow">FORM CONFIGURATION</p><h2 id="frequencies-heading">Task Frequencies</h2></div></div>
+                <div class="admin-section-heading"><div><h2 id="frequencies-heading">Task Frequencies</h2></div></div>
                 <p class="admin-muted">These options appear in the form frequency dropdown.</p>
                 <textarea name="FrequenciesText" class="admin-settings-textarea" rows="8" required disabled>@Model.FrequenciesText</textarea>
                 <div class="admin-settings-section-actions"><button class="button button-secondary settings-edit-button" type="button">Edit Settings</button><button class="button button-secondary settings-cancel-button" type="button" hidden>Cancel</button><button class="button button-primary settings-save-button" type="submit" hidden>Save Settings</button></div>
@@ -132,7 +131,7 @@
                 {
                     <p class="admin-notice" role="alert">@settingsError</p>
                 }
-                <div class="admin-section-heading"><div><p class="eyebrow">FORM CONFIGURATION</p><h2 id="work-modes-heading">Work Modes</h2></div></div>
+                <div class="admin-section-heading"><div><h2 id="work-modes-heading">Work Modes</h2></div></div>
                 <p class="admin-muted">Examples: Manual, System-assisted, Both.</p>
                 <textarea name="WorkModesText" class="admin-settings-textarea" rows="6" required disabled>@Model.WorkModesText</textarea>
                 <div class="admin-settings-section-actions"><button class="button button-secondary settings-edit-button" type="button">Edit Settings</button><button class="button button-secondary settings-cancel-button" type="button" hidden>Cancel</button><button class="button button-primary settings-save-button" type="submit" hidden>Save Settings</button></div>
@@ -154,7 +153,6 @@
             }
             <div class="admin-section-heading">
                 <div>
-                    <p class="eyebrow">FORM CONFIGURATION</p>
                     <h2 id="form-choices-heading">Form choices</h2>
                 </div>
             </div>

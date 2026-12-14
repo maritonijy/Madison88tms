@@ -1,0 +1,27 @@
+@model SupervisorValidation.Models.AdminFormPreviewViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Form Preview";
+    ViewData["Subtitle"] = "Preview forms and records screens without saving submissions.";
+}
+
+<section class="records-card admin-form-preview-shell">
+    <div class="admin-section-head">
+        <div>
+            <p class="admin-muted">The form is read-only in preview mode. Use the module tabs to switch forms.</p>
+        </div>
+        <nav class="admin-form-preview-tabs" aria-label="Form preview modules">
+            <a class="@(Model.Module == "employee" ? "is-active" : string.Empty)"
+               asp-route="AdminFormPreviewPage" asp-route-module="employee">Employee</a>
+            <a class="@(Model.Module == "supervisor" ? "is-active" : string.Empty)"
+               asp-route="AdminFormPreviewPage" asp-route-module="supervisor">Supervisor</a>
+            <a class="@(Model.Module == "manager" ? "is-active" : string.Empty)"
+               asp-route="AdminFormPreviewPage" asp-route-module="manager">Manager</a>
+        </nav>
+    </div>
+
+    <iframe class="admin-form-preview-frame"
+            src="@Model.PreviewUrl"
+            title="@(Model.Module) form preview"
+            loading="eager"></iframe>
+</section>

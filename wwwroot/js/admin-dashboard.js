@@ -88,6 +88,63 @@
     let chartPalette = [1, 2, 3, 4, 5, 6].map(index => color(`--chart-palette-${index}`, blue));
     const chartInstances = () => Object.values(Chart.instances || {});
     const donutRenderers = new Map();
+    const dashboardDetailsDialog = document.getElementById("dashboardDetailsDialog");
+    const dashboardDetailsTitle = document.getElementById("dashboardDetailsTitle");
+    const dashboardDetailsSummary = document.getElementById("dashboardDetailsSummary");
+    const dashboardDetailsList = document.getElementById("dashboardDetailsList");
+
+    function openDashboardDetails(kind, label) {
+        if (!dashboardDetailsDialog || !dashboardDetailsList) return;
+        const source = kind === "role" ? data.roleDetails : data.departmentDetails;
+        const entries = Array.isArray(source?.[label]) ? source[label] : [];
+        const isRole = kind === "role";
+        dashboardDetailsTitle.textContent = `${label} details`;
+        dashboardDetailsSummary.textContent = isRole
+            ? `${entries.length} registered account(s) in this category.`
+            : `${entries.length} matching form submission(s) for this department.`;
+        dashboardDetailsList.replaceChildren();
+
+        if (entries.length === 0) {
+            const empty = document.createElement("p");
+            empty.className = "records-empty";
+            empty.textContent = isRole
+                ? "No registered accounts match this category."
+                : "No form submissions match this department.";
+            dashboardDetailsList.appendChild(empty);
+        } else {
+            entries.forEach(entry => {
+                const item = document.createElement("article");
+                item.className = "admin-dashboard-detail-item";
+                const name = document.createElement("strong");
+                const emailDomain = entry.companyDomain || (entry.email || "").split("@")[1] || "";
+                name.textContent = entry.name || emailDomain || "Account";
+                item.appendChild(name);
+                if (entry.email) {
+                    const email = document.createElement("span");
+                    email.textContent = entry.email;
+                    item.appendChild(email);
+                }
+                const meta = document.createElement("span");
+                const details = [entry.role, entry.position, entry.department].filter(Boolean);
+                if (emailDomain) details.push(`Company domain: ${emailDomain}`);
+                if (entry.registeredAt) details.push(`Registered: ${new Date(entry.registeredAt).toLocaleString()}`);
+                if (entry.submittedAt) details.push(`Submitted: ${new Date(entry.submittedAt).toLocaleString()}`);
+                if (!entry.registeredAt && !entry.submittedAt && entry.occurredAt)
+                    details.push(new Date(entry.occurredAt).toLocaleString());
+                meta.textContent = details.join(" · ");
+                item.appendChild(meta);
+                dashboardDetailsList.appendChild(item);
+            });
+        }
+
+        dashboardDetailsDialog.showModal();
+    }
+
+    dashboardDetailsDialog?.querySelector("[data-dashboard-details-close]")
+        ?.addEventListener("click", () => dashboardDetailsDialog.close());
+    dashboardDetailsDialog?.addEventListener("click", event => {
+        if (event.target === dashboardDetailsDialog) dashboardDetailsDialog.close();
+    });
 
     Chart.defaults.color = ink;
     Chart.defaults.font.family = "'Segoe UI', Arial, sans-serif";
@@ -318,6 +375,15 @@
                 path.addEventListener("pointerleave", hideTooltip);
                 path.addEventListener("focus", () => showTooltip(path));
                 path.addEventListener("blur", hideTooltip);
+                if (chartId === "roleChart") {
+                    path.addEventListener("click", () => openDashboardDetails("role", item.label));
+                    path.addEventListener("keydown", event => {
+                        if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            openDashboardDetails("role", item.label);
+                        }
+                    });
+                }
                 svg.appendChild(path);
                 angle = endAngle;
             });
@@ -531,6 +597,13 @@
                 bar.addEventListener("pointerleave", hideTooltip);
                 bar.addEventListener("focus", () => showTooltip(bar));
                 bar.addEventListener("blur", hideTooltip);
+                bar.addEventListener("click", () => openDashboardDetails("department", item.label));
+                bar.addEventListener("keydown", event => {
+                    if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        openDashboardDetails("department", item.label);
+                    }
+                });
 
                 const valueLabel = element("text", {
                     x: groupCenter,

@@ -145,15 +145,29 @@ using (var startupScope = app.Services.CreateScope())
     else
         await userSignups.InitializeAsync();
 
+    var auth = startupScope.ServiceProvider.GetRequiredService<ISupabaseAuthService>();
+    try
+    {
+        var normalizedAccountCount = await auth.NormalizeLegacyDepartmentAssignmentsAsync();
+        app.Logger.LogInformation("Legacy account departments normalized: {NormalizedCount} account(s).", normalizedAccountCount);
+    }
+    catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException or TaskCanceledException)
+    {
+        app.Logger.LogWarning(exception, "Legacy account departments could not be normalized at startup. Account roles and permissions were not changed.");
+    }
+
     var submissions = startupScope.ServiceProvider.GetRequiredService<IValidationSubmissionService>();
     try
     {
         var normalizedCount = await submissions.NormalizeExistingTimeValuesAsync();
         app.Logger.LogInformation("Existing form time data normalized: {NormalizedCount} record(s).", normalizedCount);
+
+        var normalizedDepartmentCount = await submissions.NormalizeExistingDepartmentValuesAsync();
+        app.Logger.LogInformation("Existing form department data normalized: {NormalizedCount} record(s).", normalizedDepartmentCount);
     }
     catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException or TaskCanceledException)
     {
-        app.Logger.LogWarning(exception, "Existing form time data could not be normalized at startup. New and displayed values remain protected by the form conversion logic.");
+        app.Logger.LogWarning(exception, "Existing form data could not be normalized at startup. New and displayed values remain protected by the form conversion logic.");
     }
 }
 

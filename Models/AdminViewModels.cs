@@ -74,7 +74,11 @@ public sealed class AdminDashboardViewModel
         }
     };
     public IReadOnlyList<AdminChartBarViewModel> DepartmentChartData { get; init; } = [];
+    public IReadOnlyDictionary<string, IReadOnlyList<AdminDashboardDetailViewModel>> DepartmentChartDetails { get; init; } =
+        new Dictionary<string, IReadOnlyList<AdminDashboardDetailViewModel>>(StringComparer.OrdinalIgnoreCase);
     public IReadOnlyList<AdminChartBarViewModel> DashboardRoleData { get; init; } = [];
+    public IReadOnlyDictionary<string, IReadOnlyList<AdminDashboardDetailViewModel>> RoleChartDetails { get; init; } =
+        new Dictionary<string, IReadOnlyList<AdminDashboardDetailViewModel>>(StringComparer.OrdinalIgnoreCase);
     public string RoleChartTitle => DashboardMode switch
     {
         "employee" => "Employee accounts by department",
@@ -131,6 +135,25 @@ public sealed class AdminDashboardViewModel
     public int DashboardSubmissionPercent => TotalEmployeeSubmissions + TotalSupervisorSubmissions <= 0
         ? 0
         : (int)Math.Round(DashboardSubmissionCount * 100.0 / (TotalEmployeeSubmissions + TotalSupervisorSubmissions));
+}
+
+public sealed class AdminFormPreviewViewModel
+{
+    public string Module { get; init; } = "employee";
+    public string PreviewUrl { get; init; } = string.Empty;
+}
+
+public sealed class AdminDashboardDetailViewModel
+{
+    public string Name { get; init; } = string.Empty;
+    public string Email { get; init; } = string.Empty;
+    public string CompanyDomain { get; init; } = string.Empty;
+    public string Role { get; init; } = string.Empty;
+    public string Department { get; init; } = string.Empty;
+    public string Position { get; init; } = string.Empty;
+    public DateTime? RegisteredAt { get; init; }
+    public DateTime? SubmittedAt { get; init; }
+    public DateTime? OccurredAt { get; init; }
 }
 
 public sealed class AdminDepartmentStatViewModel
@@ -284,6 +307,54 @@ public sealed class AdminAuditViewModel
     public bool AuditConfigured { get; init; }
     public string? AuditWarning { get; init; }
     public int PageCount => PageSize <= 0 ? 1 : Math.Max(1, (int)Math.Ceiling(Total / (double)PageSize));
+}
+
+public sealed class AdminPaginationViewModel
+{
+    public int Page { get; init; } = 1;
+    public int PageCount { get; init; } = 1;
+    public int PageSize { get; init; } = 10;
+    public int Total { get; init; }
+    public int ItemCount { get; init; }
+    public string SummaryLabel { get; init; } = "items";
+    public string RouteName { get; init; } = string.Empty;
+    public string PageParameterName { get; init; } = "page";
+    public IReadOnlyDictionary<string, object?> RouteValues { get; init; } =
+        new Dictionary<string, object?>();
+
+    public int FirstItem => Total == 0 ? 0 : ((Math.Max(1, Page) - 1) * Math.Max(1, PageSize)) + 1;
+    public int LastItem => FirstItem == 0 ? 0 : FirstItem + Math.Max(0, ItemCount) - 1;
+
+    public IReadOnlyList<int?> PageNumbers
+    {
+        get
+        {
+            var pageCount = Math.Max(1, PageCount);
+            if (pageCount <= 7)
+                return Enumerable.Range(1, pageCount).Select(page => (int?)page).ToArray();
+
+            var currentPage = Math.Clamp(Page, 1, pageCount);
+            var start = Math.Max(2, currentPage - 1);
+            var end = Math.Min(pageCount - 1, currentPage + 1);
+            if (currentPage <= 4)
+            {
+                start = 2;
+                end = 4;
+            }
+            else if (currentPage >= pageCount - 3)
+            {
+                start = pageCount - 3;
+                end = pageCount - 1;
+            }
+
+            var pages = new List<int?> { 1 };
+            if (start > 2) pages.Add(null);
+            for (var page = start; page <= end; page++) pages.Add(page);
+            if (end < pageCount - 1) pages.Add(null);
+            pages.Add(pageCount);
+            return pages;
+        }
+    }
 }
 
 /// <summary>Filters and rows of the administrator's User Maintenance page.</summary>

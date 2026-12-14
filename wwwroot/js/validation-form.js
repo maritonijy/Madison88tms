@@ -484,15 +484,20 @@
 
     const token = form.querySelector('input[name="__RequestVerificationToken"]')?.value;
     let draftTimeout;
+    let draftAuditTimer;
+    let draftAuditRequested = false;
     let savingDraft = false;
     let draftDirty = false;
     let activeDraftSave = Promise.resolve(false);
-    const saveDraft = () => {
+    const saveDraft = (auditAfterIdle = false) => {
         if (!form.dataset.draftUrl) return Promise.resolve(false);
         if (savingDraft) {
             draftDirty = true;
+            if (auditAfterIdle) draftAuditRequested = true;
             return activeDraftSave;
         }
+        const shouldAudit = auditAfterIdle || draftAuditRequested;
+        draftAuditRequested = false;
         savingDraft = true;
         activeDraftSave = (async () => {
             let succeeded = true;
@@ -506,7 +511,11 @@
                 try {
                     const response = await fetch(form.dataset.draftUrl, {
                         method: "POST",
-                        headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8", "RequestVerificationToken": token || "" },
+                        headers: {
+                            "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+                            "RequestVerificationToken": token || "",
+                            ...(shouldAudit ? { "X-Draft-Audit": "idle" } : {})
+                        },
                         body: new URLSearchParams(data)
                     });
                     succeeded = response.ok;
@@ -519,13 +528,16 @@
             return succeeded;
         })().finally(() => {
             savingDraft = false;
+            if (draftAuditRequested) void saveDraft(true);
         });
         return activeDraftSave;
     };
     const scheduleDraft = () => {
         draftDirty = true;
         clearTimeout(draftTimeout);
+        clearTimeout(draftAuditTimer);
         draftTimeout = setTimeout(saveDraft, 700);
+        draftAuditTimer = setTimeout(() => { void saveDraft(true); }, 60000);
     };
     form.addEventListener("input", scheduleDraft);
     form.addEventListener("change", scheduleDraft);
@@ -537,6 +549,7 @@
         if (confirmationPending) return;
         if (!form.checkValidity()) return;
         clearTimeout(draftTimeout);
+        clearTimeout(draftAuditTimer);
         convertAllAverageFields();
         for (const row of rows.querySelectorAll(".task-row")) syncTimeRange(row);
     });

@@ -27,7 +27,7 @@ public sealed class AdminSettingsDocument
             ["Costing"] = ["Costing Supervisor", "Supply Chain Assistant", "Asia Merchandising Manager"],
             ["Human Resources & Administration"] = ["HR Business Partner and Manager", "HR and Admin Specialist", "HR and Admin Coordinator", "HR & Admin Associate"],
             ["Information Technology"] = ["System Administrator", "Associate Software Engineer", "IT Systems Manager"],
-            ["Logistic"] = ["Global Logistics Specialist", "Logistics Coordinator", "Supply Chain Coordinator", "Logistics Supervisor", "Associate Logistics Manager"],
+            ["Logistics"] = ["Global Logistics Specialist", "Logistics Coordinator", "Supply Chain Coordinator", "Logistics Supervisor", "Associate Logistics Manager"],
             ["Planning"] = ["Planning Manager", "Associate Operations Manager & Lead Process Improvement", "Production Planning Supervisor", "Supply Chain Coordinator", "Production Planner I", "Supply Chain Assistant", "Planning Associate"],
             ["Purchasing"] = ["Supply Chain Coordinator", "Global Purchasing Specialist", "Purchasing Assistant", "Supply Chain Assistant", "Supply Chain / HR & Admin Assistant", "Purchasing Coordinator", "Associate Purchasing Manager"]
         },
