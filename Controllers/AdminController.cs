@@ -1086,7 +1086,9 @@ public sealed class AdminController(
                 {
                     UserId = group.Key,
                     EmployeeName = record.EmployeeName,
-                    SheetName = record.EmployeeName
+                    SheetName = SplitSubmittedName(record.EmployeeName).Surname is { Length: > 0 } surname
+                        ? surname
+                        : record.EmployeeName
                 };
             })
             .OrderBy(sheet => sheet.EmployeeName, StringComparer.OrdinalIgnoreCase)
