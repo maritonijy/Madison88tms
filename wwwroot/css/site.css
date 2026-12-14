@@ -1011,7 +1011,7 @@ body.auth-landing {
 .records-spreadsheet th, .records-spreadsheet td { min-width: 150px; padding: 10px 12px; vertical-align: top; overflow-wrap: anywhere; word-break: normal; }
 .records-spreadsheet th { line-height: 1.35; }
 .records-spreadsheet td { white-space: pre-wrap; line-height: 1.4; }
-.records-spreadsheet th:first-child, .records-spreadsheet td:first-child { min-width: 190px; }
+.records-spreadsheet th:first-child, .records-spreadsheet td:first-child { min-width: 150px; }
 .records-spreadsheet th:nth-child(3), .records-spreadsheet td:nth-child(3) { min-width: 220px; }
 .records-spreadsheet th:nth-child(11), .records-spreadsheet td:nth-child(11) { min-width: 240px; }
 .records-spreadsheet th:nth-child(n+22):not(:last-child), .records-spreadsheet td:nth-child(n+22):not(:last-child) { min-width: 260px; }
@@ -1052,6 +1052,7 @@ body.auth-landing {
 .employee-sheet-description { padding: 10px 2px 0; }
 .record-row-actions { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
 .record-row-actions a, .record-delete { border: 0; padding: 0; background: none; color: #175c80; cursor: pointer; font: inherit; font-weight: 700; text-decoration: none; }
+.records-spreadsheet .record-row-actions { gap: 8px; }
 .record-delete { color: #a23f37; }
 .record-metadata { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; margin: 0; }
 .record-metadata div { min-width: 0; padding: 13px; border: 1px solid var(--line); border-radius: 8px; background: #f8fafc; overflow-wrap: break-word; overflow-wrap: anywhere; word-break: break-word; }

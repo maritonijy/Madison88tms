@@ -2370,6 +2370,7 @@ html[data-theme] .admin-row-actions a.admin-badge:first-child:focus-visible {
 
 .admin-dashboard-detail-item {
     display: grid;
+    grid-template-columns: minmax(118px, 136px) minmax(0, 1fr);
     gap: 3px;
     padding: 10px 12px;
     border: 1px solid var(--line);
@@ -2381,9 +2382,37 @@ html[data-theme] .admin-row-actions a.admin-badge:first-child:focus-visible {
     color: var(--ink);
 }
 
+.admin-dashboard-detail-date {
+    display: grid;
+    align-content: start;
+    gap: 3px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.35;
+}
+
+.admin-dashboard-detail-date span {
+    color: var(--ink);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.admin-dashboard-detail-content {
+    display: grid;
+    min-width: 0;
+    gap: 3px;
+}
+
 .admin-dashboard-detail-item span {
     color: var(--muted);
     font-size: 12px;
+}
+
+@media (max-width: 520px) {
+    .admin-dashboard-detail-item {
+        grid-template-columns: 1fr;
+    }
 }
 
 @media (max-width: 760px) {

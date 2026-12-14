@@ -163,7 +163,7 @@
             const oldValue = select.value || select.dataset.savedTask || "";
             select.replaceChildren(placeholderOption("Choose a task or process"));
             const options = [...tasks];
-            if (taskCatalogUnavailable && oldValue && !options.includes(oldValue)) options.unshift(oldValue);
+            if (oldValue && !options.includes(oldValue)) options.unshift(oldValue);
             if (!options.includes("Other task")) options.push("Other task");
             options.forEach(task => select.add(new Option(task, task)));
             if (options.includes(oldValue)) select.value = oldValue;

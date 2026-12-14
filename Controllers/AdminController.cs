@@ -263,9 +263,11 @@ public sealed class AdminController(
                         accountById.TryGetValue(record.UserId, out var account);
                         return new AdminDashboardDetailViewModel
                         {
-                            Name = string.IsNullOrWhiteSpace(record.EmployeeName) ? record.Email : record.EmployeeName,
-                            Email = record.Email,
-                            CompanyDomain = GetEmailDomain(record.Email),
+                            Name = string.IsNullOrWhiteSpace(record.EmployeeName)
+                                ? account?.DisplayName ?? record.Email
+                                : record.EmployeeName,
+                            Email = string.IsNullOrWhiteSpace(record.Email) ? account?.Email ?? string.Empty : record.Email,
+                            CompanyDomain = GetEmailDomain(string.IsNullOrWhiteSpace(record.Email) ? account?.Email : record.Email),
                             Role = "Employee submission",
                             Department = record.Department,
                             Position = record.Position,

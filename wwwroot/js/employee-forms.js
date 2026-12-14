@@ -104,11 +104,11 @@
     });
     const answerCount = Math.max(questions.length, ...rows.map(row => row.answers.length));
     const allHeaders = [
+        "Action",
         ...headers,
         ...activitiesColumns.map(([label]) => `B - ${label}`),
         ...Array.from({ length: answerCount }, (_, index) =>
-            `C - ${index + 1}. ${questions[index] || `Answer ${index + 1}`}`),
-        "Action"
+            `C - ${index + 1}. ${questions[index] || `Answer ${index + 1}`}`)
     ];
     const head = table.tHead;
     const headerRow = head.insertRow();
@@ -173,15 +173,37 @@
         for (const row of filtered) {
             const tr = body.insertRow();
             tr.dataset.timestamp = String(row.timestamp);
+
+            const actionCell = tr.insertCell();
+            const actions = document.createElement("div");
+            actions.className = "record-row-actions";
+
+            const viewLink = document.createElement("a");
+            viewLink.href = `/formdetails/${encodeURIComponent(get(row.record, "Id"))}`;
+            viewLink.textContent = "View";
+            viewLink.setAttribute("aria-label", `View ${row.employeeName} employee submission`);
+            actions.append(viewLink);
+
+            const validationUrl = table.dataset.validationUrl;
+            if (validationUrl) {
+                const separator = document.createElement("span");
+                separator.setAttribute("aria-hidden", "true");
+                separator.textContent = "·";
+                actions.append(separator);
+
+                const validateLink = document.createElement("a");
+                const querySeparator = validationUrl.includes("?") ? "&" : "?";
+                validateLink.href = `${validationUrl}${querySeparator}employeeSubmissionId=${encodeURIComponent(get(row.record, "Id"))}&newForm=true`;
+                validateLink.textContent = "Validate";
+                validateLink.setAttribute("aria-label", `Validate ${row.employeeName} employee submission`);
+                actions.append(validateLink);
+            }
+            actionCell.append(actions);
+
             for (const value of row.values) {
                 const cell = tr.insertCell();
                 cell.textContent = value;
             }
-            const actionCell = tr.insertCell();
-            const link = document.createElement("a");
-            link.href = `/formdetails/${encodeURIComponent(get(row.record, "Id"))}`;
-            link.textContent = "View / Open Form";
-            actionCell.append(link);
         }
         if (searchEmpty) searchEmpty.hidden = filtered.length > 0;
         return filtered;
@@ -226,7 +248,7 @@
             if (/^[\t\r ]*[=+\-@]/.test(result)) result = `'${result}`;
             return `"${result.replaceAll('"', '""')}"`;
         };
-        const csvRows = [allHeaders.slice(0, -1), ...exportedRows.map(row => row.values)];
+        const csvRows = [allHeaders.slice(1), ...exportedRows.map(row => row.values)];
         const csv = "\uFEFF" + csvRows.map(row => row.map(csvCell).join(",")).join("\r\n");
         const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
         const anchor = document.createElement("a");

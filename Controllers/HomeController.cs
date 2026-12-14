@@ -45,11 +45,39 @@ public class HomeController : Controller
     [Authorize(Policy = "SupervisorOnly")]
     [HttpGet("/supervisorform", Name = "SupervisorFormPage")]
     [HttpGet("/managerform", Name = "ManagerFormPage")]
-    public async Task<IActionResult> Index(CancellationToken cancellationToken, [FromQuery] bool newForm = false)
+    public async Task<IActionResult> Index(
+        CancellationToken cancellationToken,
+        [FromQuery] bool newForm = false,
+        [FromQuery] Guid? employeeSubmissionId = null)
     {
         var settings = await _settings.GetAsync(cancellationToken);
         var model = new ValidationFormViewModel();
-        if (!newForm && GetIdentity(out var userId, out var accessToken))
+        if (employeeSubmissionId is { } selectedEmployeeSubmissionId && IsSupervisorAccount())
+        {
+            var assignedDepartment = GetAssignedFormDepartment();
+            if (string.IsNullOrWhiteSpace(assignedDepartment))
+                return Forbid();
+
+            try
+            {
+                var employeeRecord = await _submissions.GetEmployeeSubmissionByDepartmentAsync(
+                    assignedDepartment,
+                    selectedEmployeeSubmissionId,
+                    cancellationToken);
+                if (employeeRecord is null)
+                    return NotFound();
+
+                model = await BuildValidationModelFromEmployeeAsync(employeeRecord, assignedDepartment, cancellationToken);
+                ViewData["PrefilledEmployeeName"] = employeeRecord.EmployeeName;
+            }
+            catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
+            {
+                _logger.LogError(exception, "Could not load employee submission {EmployeeSubmissionId} for validation.", selectedEmployeeSubmissionId);
+                ViewData["ValidationPrefillError"] = "The employee submission could not be loaded for validation. You can start a blank validation form instead.";
+                model.Department = assignedDepartment;
+            }
+        }
+        else if (!newForm && GetIdentity(out var userId, out var accessToken))
         {
             try
             {
@@ -765,6 +793,145 @@ public class HomeController : Controller
     public IActionResult Privacy()
     {
         return View();
+    }
+
+    private async Task<ValidationFormViewModel> BuildValidationModelFromEmployeeAsync(
+        EmployeeSubmission employeeRecord,
+        string assignedDepartment,
+        CancellationToken cancellationToken)
+    {
+        var employeeForm = employeeRecord.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
+            ? new EmployeeFormDataViewModel()
+            : employeeRecord.FormData.Deserialize<EmployeeFormDataViewModel>(
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                ?? new EmployeeFormDataViewModel();
+
+        var position = employeeForm.Fields.PositionRole.Trim();
+        if (!ValidationFormViewModel.DepartmentRoles.TryGetValue(assignedDepartment, out var validPositions)
+            || !validPositions.Contains(position, StringComparer.Ordinal))
+        {
+            position = employeeRecord.Position.Trim();
+        }
+        if (ValidationFormViewModel.DepartmentRoles.TryGetValue(assignedDepartment, out validPositions)
+            && !validPositions.Contains(position, StringComparer.Ordinal))
+        {
+            position = validPositions.FirstOrDefault() ?? string.Empty;
+        }
+
+        var reviewerFirstName = string.Empty;
+        var reviewerLastName = string.Empty;
+        if (GetIdentity(out var reviewerId, out _))
+        {
+            try
+            {
+                var account = await _auth.GetAccountStateAsync(reviewerId, cancellationToken);
+                reviewerFirstName = account?.FirstName.Trim() ?? string.Empty;
+                reviewerLastName = account?.LastName.Trim() ?? string.Empty;
+            }
+            catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
+            {
+                _logger.LogDebug(exception, "Could not load reviewer profile while pre-filling employee validation.");
+            }
+        }
+
+        var studyDate = employeeRecord.StudyDate?.ToDateTime(TimeOnly.MinValue);
+        if (studyDate is null
+            && DateOnly.TryParse(employeeForm.Fields.StudyDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedStudyDate))
+        {
+            studyDate = parsedStudyDate.ToDateTime(TimeOnly.MinValue);
+        }
+
+        var rows = employeeForm.Activities
+            .Select(activity => MapEmployeeActivityToValidationRow(activity))
+            .ToList();
+        if (rows.Count == 0)
+            rows.Add(new ValidationTaskRow());
+
+        return new ValidationFormViewModel
+        {
+            SupervisorFirstName = reviewerFirstName,
+            SupervisorLastName = reviewerLastName,
+            SupervisorName = string.Join(' ', new[] { reviewerFirstName, reviewerLastName }
+                .Where(value => !string.IsNullOrWhiteSpace(value))),
+            Department = assignedDepartment,
+            Position = position,
+            Headcount = 1,
+            EmployeeCount = 1,
+            StudyDate = studyDate,
+            Rows = rows,
+            Answers = Enumerable.Range(0, ValidationFormViewModel.Questions.Length)
+                .Select(_ => new ValidationAnswer())
+                .ToList()
+        };
+    }
+
+    private static ValidationTaskRow MapEmployeeActivityToValidationRow(EmployeeActivityViewModel activity)
+    {
+        var task = string.IsNullOrWhiteSpace(activity.Task) ? "Other task" : activity.Task.Trim();
+        var activeMinutes = activity.AverageActiveMinutes > 0
+            ? activity.AverageActiveMinutes
+            : activity.DurationMinutes;
+        if (activeMinutes <= 0)
+            activeMinutes = 0.01m;
+
+        var volume = activity.VolumeValue > 0
+            ? Math.Max(1, decimal.ToInt32(Math.Round(activity.VolumeValue, MidpointRounding.AwayFromZero)))
+            : 1;
+        var startTime = ParseEmployeeTime(activity.StartTime, new TimeOnly(8, 0));
+        var endTime = ParseEmployeeTime(activity.EndTime, startTime.AddMinutes(Math.Max(1, (double)activeMinutes)));
+        if (endTime <= startTime)
+            endTime = startTime.AddMinutes(Math.Max(1, (double)activeMinutes));
+
+        return new ValidationTaskRow
+        {
+            Task = task,
+            OtherTask = string.Equals(task, "Other task", StringComparison.OrdinalIgnoreCase)
+                ? activity.OtherTask.Trim()
+                : null,
+            Frequency = FindConfiguredOption(activity.Frequency, ValidationFormViewModel.Frequencies),
+            VolumePerDay = volume,
+            AverageMinutes = Math.Round(activeMinutes, 2, MidpointRounding.AwayFromZero),
+            AverageHours = Math.Round(activeMinutes / 60m, 2, MidpointRounding.AwayFromZero),
+            StartTime = startTime,
+            EndTime = endTime,
+            // These fields are deliberately left blank/zero for the reviewer to validate.
+            TaskPercentage = 0,
+            TeamPercentage = 0,
+            LogMatch = string.Empty,
+            Difference = string.Empty,
+            WaitingCause = FindWaitingCause(activity.DelayCause),
+            OtherCause = string.Equals(activity.DelayCause, "E", StringComparison.OrdinalIgnoreCase)
+                ? activity.OtherDelayCause.Trim()
+                : null,
+            ReworkPercentage = 0,
+            WorkMode = FindConfiguredOption(activity.WorkMode, ValidationFormViewModel.WorkModes),
+            Basis = string.Empty
+        };
+    }
+
+    private static TimeOnly ParseEmployeeTime(string value, TimeOnly fallback)
+    {
+        var formats = new[] { "h:mm tt", "hh:mm tt", "H:mm", "HH:mm", "H:mm:ss", "HH:mm:ss" };
+        return TimeOnly.TryParseExact(value?.Trim(), formats, CultureInfo.InvariantCulture,
+            DateTimeStyles.AllowWhiteSpaces, out var parsed)
+            || TimeOnly.TryParse(value?.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out parsed)
+            ? parsed
+            : fallback;
+    }
+
+    private static string FindConfiguredOption(string value, IReadOnlyList<string> options)
+    {
+        var match = options.FirstOrDefault(option => string.Equals(option, value?.Trim(), StringComparison.OrdinalIgnoreCase));
+        return match ?? options.FirstOrDefault() ?? string.Empty;
+    }
+
+    private static string FindWaitingCause(string value)
+    {
+        var normalized = value?.Trim() ?? string.Empty;
+        var match = ValidationFormViewModel.WaitingCauseOptions.FirstOrDefault(option =>
+            string.Equals(option.Value, normalized, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(option.Label, normalized, StringComparison.OrdinalIgnoreCase));
+        return match?.Value ?? ValidationFormViewModel.WaitingCauseOptions.FirstOrDefault()?.Value ?? string.Empty;
     }
 
     private static string BuildReport(ValidationFormViewModel model, string accountRole)

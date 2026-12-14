@@ -115,14 +115,32 @@
             entries.forEach(entry => {
                 const item = document.createElement("article");
                 item.className = "admin-dashboard-detail-item";
+                const activityDate = isRole
+                    ? entry.registeredAt
+                    : entry.submittedAt || entry.occurredAt;
+                const dateColumn = document.createElement("div");
+                dateColumn.className = "admin-dashboard-detail-date";
+                const dateLabel = document.createElement("span");
+                dateLabel.textContent = isRole ? "Created" : "Submitted";
+                dateColumn.appendChild(dateLabel);
+                if (activityDate) {
+                    const date = document.createElement("time");
+                    date.dateTime = activityDate;
+                    date.textContent = new Date(activityDate).toLocaleString();
+                    dateColumn.appendChild(date);
+                }
+                item.appendChild(dateColumn);
+
+                const content = document.createElement("div");
+                content.className = "admin-dashboard-detail-content";
                 const name = document.createElement("strong");
                 const emailDomain = entry.companyDomain || (entry.email || "").split("@")[1] || "";
                 name.textContent = entry.name || emailDomain || "Account";
-                item.appendChild(name);
+                content.appendChild(name);
                 if (entry.email) {
                     const email = document.createElement("span");
                     email.textContent = entry.email;
-                    item.appendChild(email);
+                    content.appendChild(email);
                 }
                 const meta = document.createElement("span");
                 const details = [entry.role, entry.position, entry.department].filter(Boolean);
@@ -132,7 +150,8 @@
                 if (!entry.registeredAt && !entry.submittedAt && entry.occurredAt)
                     details.push(new Date(entry.occurredAt).toLocaleString());
                 meta.textContent = details.join(" · ");
-                item.appendChild(meta);
+                content.appendChild(meta);
+                item.appendChild(content);
                 dashboardDetailsList.appendChild(item);
             });
         }

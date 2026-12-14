@@ -98,6 +98,17 @@
             {
                 <p class="draft-status" role="status">@draftError</p>
             }
+            @if (ViewData["ValidationPrefillError"] is string validationPrefillError)
+            {
+                <p class="draft-status" role="alert">@validationPrefillError</p>
+            }
+            @if (ViewData["PrefilledEmployeeName"] is string prefilledEmployeeName
+                && !string.IsNullOrWhiteSpace(prefilledEmployeeName))
+            {
+                <p class="draft-status" role="status">
+                    Employee submission loaded for <strong>@prefilledEmployeeName</strong>. Complete the validation fields and submit the review.
+                </p>
+            }
             @if (string.IsNullOrWhiteSpace(Model.Department))
             {
                 <p class="draft-status" role="alert">Your account does not have a valid assigned department. Contact an administrator before completing this form.</p>

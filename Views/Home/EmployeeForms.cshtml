@@ -7,6 +7,10 @@
         ? string.Equals(ViewData["PreviewAccountType"] as string, "Manager", StringComparison.OrdinalIgnoreCase)
         : User.HasClaim("account_type", "Manager");
     var workspaceLabel = isManager ? "MANAGER WORKSPACE" : "SUPERVISOR WORKSPACE";
+    var previewRole = isManager ? "manager" : "supervisor";
+    var validationUrl = isPreview
+        ? Url.RouteUrl("AdminFormPreviewContentPage", new { module = previewRole, previewRole })
+        : Url.RouteUrl(isManager ? "ManagerFormPage" : "SupervisorFormPage", new { newForm = true });
 }
 <!doctype html>
 <html lang="en">
@@ -97,7 +101,8 @@
                         </div>
                         <div class="records-table-wrap records-spreadsheet-wrap" id="employeeResponsesPanel" role="tabpanel"
                              aria-labelledby="employeeSheetAll" tabindex="0">
-                            <table class="records-table records-spreadsheet" id="employeeFormsTable">
+                            <table class="records-table records-spreadsheet" id="employeeFormsTable"
+                                   data-validation-url="@validationUrl" data-preview="@(isPreview ? "true" : "false")">
                                 <thead></thead>
                                 <tbody></tbody>
                             </table>
