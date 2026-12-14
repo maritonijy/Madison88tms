@@ -92,6 +92,11 @@
     const dashboardDetailsTitle = document.getElementById("dashboardDetailsTitle");
     const dashboardDetailsSummary = document.getElementById("dashboardDetailsSummary");
     const dashboardDetailsList = document.getElementById("dashboardDetailsList");
+    const detailValue = (entry, key) => {
+        if (!entry || typeof entry !== "object") return undefined;
+        const actualKey = Object.keys(entry).find(candidate => candidate.toLowerCase() === key.toLowerCase());
+        return actualKey === undefined ? undefined : entry[actualKey];
+    };
 
     function openDashboardDetails(kind, label) {
         if (!dashboardDetailsDialog || !dashboardDetailsList) return;
@@ -116,8 +121,8 @@
                 const item = document.createElement("article");
                 item.className = "admin-dashboard-detail-item";
                 const activityDate = isRole
-                    ? entry.registeredAt
-                    : entry.submittedAt || entry.occurredAt;
+                    ? detailValue(entry, "registeredAt")
+                    : detailValue(entry, "submittedAt") || detailValue(entry, "occurredAt");
                 const dateColumn = document.createElement("div");
                 dateColumn.className = "admin-dashboard-detail-date";
                 const dateLabel = document.createElement("span");
@@ -134,21 +139,20 @@
                 const content = document.createElement("div");
                 content.className = "admin-dashboard-detail-content";
                 const name = document.createElement("strong");
-                const emailDomain = entry.companyDomain || (entry.email || "").split("@")[1] || "";
-                name.textContent = entry.name || emailDomain || "Account";
+                const email = detailValue(entry, "email") || "";
+                name.textContent = detailValue(entry, "name") || email || "Account";
                 content.appendChild(name);
-                if (entry.email) {
-                    const email = document.createElement("span");
-                    email.textContent = entry.email;
-                    content.appendChild(email);
+                if (email) {
+                    const emailElement = document.createElement("span");
+                    emailElement.textContent = email;
+                    content.appendChild(emailElement);
                 }
                 const meta = document.createElement("span");
-                const details = [entry.role, entry.position, entry.department].filter(Boolean);
-                if (emailDomain) details.push(`Company domain: ${emailDomain}`);
-                if (entry.registeredAt) details.push(`Registered: ${new Date(entry.registeredAt).toLocaleString()}`);
-                if (entry.submittedAt) details.push(`Submitted: ${new Date(entry.submittedAt).toLocaleString()}`);
-                if (!entry.registeredAt && !entry.submittedAt && entry.occurredAt)
-                    details.push(new Date(entry.occurredAt).toLocaleString());
+                const details = [
+                    detailValue(entry, "role"),
+                    detailValue(entry, "position"),
+                    detailValue(entry, "department")
+                ].filter(Boolean);
                 meta.textContent = details.join(" · ");
                 content.appendChild(meta);
                 item.appendChild(content);
