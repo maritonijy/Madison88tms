@@ -96,12 +96,15 @@
                               data-list-url="@Url.RouteUrl("MyFormsPage")"
                               data-submission-id="@ViewData["EmployeeSubmissionId"]" novalidate>
                             @Html.AntiForgeryToken()
-                            <section class="form-card" aria-labelledby="employee-info-heading">
-                                <div class="section-title"><span>A</span>
+                            <section class="form-card ms-form-section" aria-labelledby="employee-info-heading">
+                                <div class="ms-section-header">
+                                    <div class="section-title"><span>A</span>
                                     <div>
                                         <h2 id="employee-info-heading">Employee Information</h2>
                                     </div>
                                 </div>
+                                </div>
+                                <div class="ms-section-body">
                                 <div class="field-grid">
                                         <div class="field"><label for="employeeFirstName">First Name <b>*</b></label><input id="employeeFirstName"
                                                                                                                           name="employeeFirstName" autocomplete="given-name" placeholder="First Name" required /></div>
@@ -134,14 +137,18 @@
                                                 }
                                             </select></div>
                                         </div>
+                                         </div>
                                     </section>
 
-                                    <section class="form-card" aria-labelledby="activity-heading">
-                                        <div class="section-title"><span>B</span>
+                                    <section class="form-card ms-form-section" aria-labelledby="activity-heading">
+                                        <div class="ms-section-header">
+                                            <div class="section-title"><span>B</span>
                                             <div>
                                                 <h2 id="activity-heading">Activity Log</h2>
                                             </div>
                                         </div>
+                                        </div>
+                                        <div class="ms-section-body">
                                         <p class="section-description">Choose a core task for your position. Use “Other task” when the activity
                                             is not listed.</p>
                                         <p class="section-description time-format-notice">Note: The time you enter may be automatically adjusted by the system to match our required time format.</p>
@@ -181,14 +188,18 @@
                                             </div>
                                             <div class="table-actions"><button class="button button-secondary" type="button" id="addActivity">Add
                                                 Activity</button><span id="activityMessage" class="inline-message" role="alert"></span></div>
+                                        </div>
                                             </section>
 
-                                            <section class="form-card" aria-labelledby="questions-heading">
-                                                <div class="section-title"><span>C</span>
+                                            <section class="form-card ms-form-section" aria-labelledby="questions-heading">
+                                                <div class="ms-section-header">
+                                                    <div class="section-title"><span>C</span>
                                                     <div>
                                                         <h2 id="questions-heading">End-of-Day Questions</h2>
                                                     </div>
                                                 </div>
+                                                </div>
+                                                <div class="ms-section-body">
                                                 <p class="section-description">Answer based on what occurred during the study day. Enter N/A if a
                                                     question does not apply.</p>
                                                     <div class="question-list">
@@ -201,6 +212,7 @@
                                                                 </div>
                                                             }
                                                         </div>
+                                                </div>
                                                     </section>
 
                                                     <footer class="form-footer">

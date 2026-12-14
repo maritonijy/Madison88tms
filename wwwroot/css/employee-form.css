@@ -35,6 +35,32 @@
     gap: 14px;
 }
 
+/* Microsoft Forms-style layout: section identity is separated from its fields/questions. */
+.ms-form-section {
+    padding: 0;
+    overflow: hidden;
+}
+
+.ms-section-header {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--line);
+    background: var(--soft);
+}
+
+.ms-section-header .section-title,
+.ms-section-header .section-heading,
+.ms-section-header .section-heading-spread {
+    margin-bottom: 0;
+}
+
+.ms-section-body {
+    padding: 24px;
+}
+
+.ms-section-body > .section-description:first-child {
+    margin-top: 0;
+}
+
 .header-topline { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
 .header-topline > div:first-child { flex: 1 1 auto; min-width: 0; }
 
@@ -210,11 +236,15 @@ textarea { min-height: 92px; resize: vertical; }
     .employee-page { width: min(calc(100% - 28px), 1280px); margin: 18px auto 36px; }
     .page-header { padding: 23px 21px 19px; }
     .form-card, .form-footer { padding: 22px 20px; }
+    .ms-form-section { padding: 0; }
+    .ms-section-header, .ms-section-body { padding: 20px; }
 }
 
 @media (max-width: 600px) {
     .employee-page { width: calc(100% - 20px); margin: 10px auto 24px; }
     .page-header, .form-card, .form-footer { padding: 16px; }
+    .ms-form-section { padding: 0; }
+    .ms-section-header, .ms-section-body { padding: 16px; }
     .header-topline { display: block; }
     .employee-header-actions { flex-wrap: wrap; margin-top: 14px; }
     .section-title h2 { overflow-wrap: anywhere; }

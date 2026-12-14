@@ -120,14 +120,17 @@
                 @Html.AntiForgeryToken()
                 <input asp-for="SubmissionId" type="hidden" />
 
-                <section class="panel section-panel" aria-labelledby="supervisor-heading">
-                    <div class="section-heading">
+                <section class="panel section-panel ms-form-section" aria-labelledby="supervisor-heading">
+                    <div class="ms-section-header">
+                        <div class="section-heading">
                         <span class="section-number">A</span>
                         <div>
                             <p class="eyebrow">REVIEW OWNER</p>
                             <h2 id="supervisor-heading">@(isManager ? "Manager name" : "Supervisor Name")</h2>
                         </div>
                     </div>
+                    </div>
+                    <div class="ms-section-body">
                     <div class="field-grid">
                         <div class="field">
                             <label asp-for="SupervisorFirstName">First Name <span class="required">*</span></label>
@@ -191,10 +194,12 @@
                                 <span asp-validation-for="StudyDate" class="field-error"></span>
                             </div>
                         </div>
+                    </div>
                     </section>
 
-                    <section class="panel section-panel" aria-labelledby="tasks-heading">
-                        <div class="section-heading section-heading-spread">
+                    <section class="panel section-panel ms-form-section" aria-labelledby="tasks-heading">
+                        <div class="ms-section-header">
+                            <div class="section-heading section-heading-spread">
                             <div class="section-heading">
                                 <span class="section-number">B</span>
                                 <div>
@@ -204,6 +209,8 @@
                             </div>
                             <span class="section-caption">Enter one task or process per row</span>
                         </div>
+                        </div>
+                        <div class="ms-section-body">
                         <p class="section-description time-format-notice">Note: The time you enter may be automatically adjusted by the system to match our required time format.</p>
                         <div class="table-frame">
                             <table class="task-table" id="taskTable">
@@ -373,16 +380,20 @@
             <div class="table-footer">
                 <button class="button button-secondary" id="addRow" type="button">Add task</button>
             </div>
+        </div>
         </section>
 
-        <section class="panel section-panel" aria-labelledby="questions-heading">
-            <div class="section-heading">
+        <section class="panel section-panel ms-form-section" aria-labelledby="questions-heading">
+            <div class="ms-section-header">
+                <div class="section-heading">
                 <span class="section-number section-c-number">C</span>
                 <div>
                     <p class="eyebrow">OBSERVATIONS</p>
                     <h2 id="questions-heading">Neutral validation questions</h2>
                 </div>
             </div>
+            </div>
+            <div class="ms-section-body">
             <div class="question-list">
                 @for (var i = 0; i < ValidationFormViewModel.Questions.Length; i++)
                 {
@@ -399,6 +410,7 @@
                         </div>
                     }
                 </div>
+            </div>
             </section>
 
             <footer class="form-actions">
