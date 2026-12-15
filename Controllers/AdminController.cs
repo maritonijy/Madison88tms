@@ -820,7 +820,7 @@ public sealed class AdminController(
         var pageSize = settingsDocument.DefaultPageSize;
         var query = new AuditLogQuery(
             email?.Trim() ?? string.Empty,
-            category?.Trim() ?? string.Empty,
+            NormalizeAuditCategory(category),
             action?.Trim() ?? string.Empty,
             from?.Date,
             to?.Date.AddDays(1),
@@ -1206,7 +1206,7 @@ public sealed class AdminController(
         await audit.InitializeAsync(cancellationToken);
         if (!audit.IsConfigured || !audit.IsAvailable) return null;
 
-        var normalizedCategory = category?.Trim() ?? string.Empty;
+        var normalizedCategory = NormalizeAuditCategory(category);
         var query = new AuditLogQuery(
             string.Empty,
             normalizedCategory,
@@ -1242,6 +1242,11 @@ public sealed class AdminController(
         if (!string.IsNullOrWhiteSpace(q)) parts.Add($"Search: {q.Trim()}");
         return string.Join(" | ", parts);
     }
+
+    private static string NormalizeAuditCategory(string? category) =>
+        string.Equals(category?.Trim(), "Users", StringComparison.OrdinalIgnoreCase)
+            ? "Account"
+            : category?.Trim() ?? string.Empty;
 
     [HttpGet("/admin/acceptance", Name = "AdminAcceptancePage")]
     public async Task<IActionResult> Acceptance(CancellationToken cancellationToken)
@@ -1549,7 +1554,7 @@ public sealed class AdminController(
         var pageSize = settingsDocument.DefaultPageSize;
         var data = await LoadAsync(cancellationToken);
         var managerIds = data.Accounts
-            .Where(account => account.AccountType == "Manager")
+            .Where(account => string.Equals(account.AccountType, "Manager", StringComparison.OrdinalIgnoreCase))
             .Select(account => account.Id)
             .ToHashSet();
 
@@ -1897,7 +1902,7 @@ public sealed class AdminController(
 
         var (entries, total) = await audit.SearchAsync(new AuditLogQuery(
             email?.Trim() ?? string.Empty,
-            category?.Trim() ?? string.Empty,
+            NormalizeAuditCategory(category),
             action?.Trim() ?? string.Empty,
             from?.Date,
             to?.Date.AddDays(1),
@@ -2122,7 +2127,7 @@ public sealed class AdminController(
         foreach (var submission in data.SupervisorSubmissions)
         {
             var account = accounts.GetValueOrDefault(submission.UserId);
-            var isManager = account?.AccountType == "Manager";
+            var isManager = string.Equals(account?.AccountType, "Manager", StringComparison.OrdinalIgnoreCase);
             entries.Add(new AdminReportEntryViewModel
             {
                 Type = isManager ? "Manager" : "Supervisor",
