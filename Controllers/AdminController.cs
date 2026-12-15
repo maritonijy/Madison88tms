@@ -327,7 +327,8 @@ public sealed class AdminController(
                     && string.Equals(account.Department, chartItem.Label, StringComparison.OrdinalIgnoreCase));
 
             roleChartDetails[chartItem.Label] = matchingAccounts
-                .OrderBy(account => account.DisplayName, StringComparer.OrdinalIgnoreCase)
+                .OrderByDescending(account => account.CreatedAt ?? DateTimeOffset.MinValue)
+                .ThenBy(account => account.DisplayName, StringComparer.OrdinalIgnoreCase)
                 .Select(account => new AdminDashboardDetailViewModel
                 {
                     Name = account.DisplayName,
