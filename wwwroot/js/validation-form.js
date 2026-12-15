@@ -507,7 +507,7 @@
                             });
                             if (!response.ok) throw new Error(`Draft save failed (${response.status}).`);
                             succeeded = true;
-                            draftStatus && (draftStatus.textContent = "Draft saved to your account.");
+                            draftStatus && (draftStatus.textContent = "Draft saved to your account. You can log out or close this window and continue editing it later.");
                             break;
                         } catch (error) {
                             succeeded = false;

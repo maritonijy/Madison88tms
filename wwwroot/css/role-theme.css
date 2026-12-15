@@ -374,6 +374,15 @@ html[data-theme] .section-number {
     color: var(--role-on-action);
 }
 
+html[data-theme="light"] .hero-mark,
+html[data-theme="light"] .section-title > span,
+html[data-theme="light"] .section-number,
+html[data-theme="light"] .question-number {
+    border-color: var(--line);
+    background: var(--soft);
+    color: var(--navy);
+}
+
 html[data-theme] .remove-row,
 html[data-theme] .remove-activity {
     border-color: var(--red);

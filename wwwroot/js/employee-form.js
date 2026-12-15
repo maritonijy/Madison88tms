@@ -411,7 +411,7 @@
                             body: payload
                         });
                         if (!response.ok) throw new Error(`Draft save failed (${response.status}).`);
-                        draftStatus.textContent = "Draft saved to your account.";
+                        draftStatus.textContent = "Draft saved to your account. You can log out or close this window and continue editing it later.";
                         return true;
                     } catch (error) {
                         lastError = error;
