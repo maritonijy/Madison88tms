@@ -542,11 +542,10 @@
             scheduleDraft();
         }
     });
-    let isConfirmingSubmission = false;
     let isSubmitting = false;
     form.addEventListener("submit", async event => {
         event.preventDefault();
-        if (isConfirmingSubmission || isSubmitting) return;
+        if (isSubmitting) return;
         const submitMode = event.submitter?.value || "submit";
         if (submitMode === "save" && !form.dataset.submissionId) {
             message.textContent = "This form is not linked to a saved record. Return to My Forms and open it again to edit.";
@@ -558,27 +557,6 @@
         }
         if (!validateForm()) return;
         const isEdit = submitMode === "save" || Boolean(form.dataset.submissionId);
-        isConfirmingSubmission = true;
-        let confirmed;
-        try {
-            confirmed = await window.confirmAction({
-                title: submitMode === "save" || isEdit ? "Confirm update" : "Confirm submission",
-                message: submitMode === "save"
-                    ? "Are you sure you want to save your changes to this form?"
-                    : isEdit
-                        ? "Are you sure you want to update and submit this form?"
-                        : "Are you sure you want to submit this form?"
-            });
-        } catch (error) {
-            message.textContent = error.message;
-            return;
-        } finally {
-            isConfirmingSubmission = false;
-        }
-        if (!confirmed) {
-            if (event.submitter) window.buttonFeedback?.stop(event.submitter);
-            return;
-        }
         clearTimeout(draftTimer);
         clearTimeout(draftAuditTimer);
         isSubmitting = true;

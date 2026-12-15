@@ -24,6 +24,44 @@ create table if not exists public.employee_submissions (
     updated_at timestamptz not null default now()
 );
 
+alter table public.validation_submissions
+    add column if not exists employee_submission_id uuid null,
+    add column if not exists updated_at timestamptz null,
+    add column if not exists reviewer_role text null,
+    add column if not exists review_status text null;
+
+alter table public.validation_drafts
+    add column if not exists employee_submission_id uuid null;
+
+do $$
+begin
+    if not exists (
+        select 1
+        from pg_constraint
+        where conname = 'validation_submissions_employee_submission_id_fkey'
+          and conrelid = 'public.validation_submissions'::regclass
+    ) then
+        alter table public.validation_submissions
+            add constraint validation_submissions_employee_submission_id_fkey
+            foreign key (employee_submission_id)
+            references public.employee_submissions (id)
+            on delete set null;
+    end if;
+
+    if not exists (
+        select 1
+        from pg_constraint
+        where conname = 'validation_drafts_employee_submission_id_fkey'
+          and conrelid = 'public.validation_drafts'::regclass
+    ) then
+        alter table public.validation_drafts
+            add constraint validation_drafts_employee_submission_id_fkey
+            foreign key (employee_submission_id)
+            references public.employee_submissions (id)
+            on delete set null;
+    end if;
+end $$;
+
 create index if not exists ix_validation_submissions_user_created
     on public.validation_submissions (user_id, created_at desc);
 
@@ -32,6 +70,15 @@ create index if not exists ix_employee_submissions_user_created
 
 create index if not exists ix_employee_submissions_department_created
     on public.employee_submissions (department, created_at desc);
+
+create index if not exists ix_validation_submissions_employee_submission
+    on public.validation_submissions (employee_submission_id, created_at desc);
+
+create index if not exists ix_validation_submissions_role_status
+    on public.validation_submissions (reviewer_role, review_status, created_at desc);
+
+create index if not exists ix_validation_drafts_employee_submission
+    on public.validation_drafts (employee_submission_id);
 
 alter table public.employee_submissions enable row level security;
 
@@ -58,3 +105,4 @@ create policy "Users can delete their own employee submissions"
 
 grant select, insert, update, delete on public.validation_submissions to authenticated;
 grant select, insert, update, delete on public.employee_submissions to authenticated;
+grant select, insert, update, delete on public.validation_drafts to authenticated;

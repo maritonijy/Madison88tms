@@ -8,7 +8,11 @@ create table if not exists public.validation_submissions (
     employee_count integer not null check (employee_count >= 1),
     study_date date,
     form_data jsonb not null,
-    created_at timestamptz not null default now()
+    created_at timestamptz not null default now(),
+    employee_submission_id uuid null,
+    updated_at timestamptz null,
+    reviewer_role text null,
+    review_status text null
 );
 
 alter table public.validation_submissions enable row level security;
@@ -26,7 +30,8 @@ create policy "Users can read their own validation submissions"
 create table if not exists public.validation_drafts (
     user_id uuid primary key references auth.users (id) on delete cascade,
     form_data jsonb not null,
-    updated_at timestamptz not null default now()
+    updated_at timestamptz not null default now(),
+    employee_submission_id uuid null
 );
 
 alter table public.validation_drafts enable row level security;
@@ -51,3 +56,9 @@ drop policy if exists "Users can delete their own validation draft" on public.va
 create policy "Users can delete their own validation draft"
     on public.validation_drafts for delete to authenticated
     using (auth.uid() = user_id);
+
+-- PostgREST requires table privileges in addition to RLS policies. These grants
+-- allow signed-in users to use the form and draft endpoints safely within the
+-- policies above.
+grant select, insert, update, delete on public.validation_submissions to authenticated;
+grant select, insert, update, delete on public.validation_drafts to authenticated;

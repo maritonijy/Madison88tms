@@ -8,6 +8,9 @@ public sealed class ValidationFormViewModel : IValidatableObject
     [JsonIgnore]
     public Guid? SubmissionId { get; set; }
 
+    [JsonPropertyName("employee_submission_id")]
+    public Guid? EmployeeSubmissionId { get; set; }
+
     private static readonly Dictionary<string, string[]> _departmentRoles =
         new(StringComparer.OrdinalIgnoreCase)
         {

@@ -422,16 +422,12 @@
     form.addEventListener("input", updateInvalidFieldStyles);
     form.addEventListener("change", updateInvalidFieldStyles);
 
-    let confirmationPending = false;
-    let confirmationApproved = false;
     let submissionInProgress = false;
     form.addEventListener("submit", event => {
         if (submissionInProgress) {
             event.preventDefault();
             return;
         }
-        const wasConfirmationApproved = confirmationApproved;
-        confirmationApproved = false;
         highlightInvalidFields = true;
         convertAllAverageFields();
         for (const row of rows.querySelectorAll(".task-row")) syncTimeRange(row);
@@ -449,37 +445,7 @@
             summary.focus({ preventScroll: true });
             return;
         }
-        if (wasConfirmationApproved) {
-            submissionInProgress = true;
-            return;
-        }
-
-        event.preventDefault();
-        if (confirmationPending) return;
-        confirmationPending = true;
-        const submitter = event.submitter;
-        const saveMode = submitter?.value || "submit";
-        const isEdit = Boolean(form.querySelector('input[name="SubmissionId"]')?.value);
-        window.confirmAction({
-            title: saveMode === "save" || isEdit ? "Confirm update" : "Confirm submission",
-            message: saveMode === "save"
-                ? "Are you sure you want to save your changes to this form?"
-                : isEdit
-                    ? "Are you sure you want to update and submit this form?"
-                    : "Are you sure you want to submit this form?"
-        }).then(confirmed => {
-            confirmationPending = false;
-            if (!confirmed) {
-                if (submitter) window.buttonFeedback?.stop(submitter);
-                return;
-            }
-            confirmationApproved = true;
-            if (submitter) form.requestSubmit(submitter);
-            else form.requestSubmit();
-        }).catch(error => {
-            confirmationPending = false;
-            showSaveMessage(error.message);
-        });
+        submissionInProgress = true;
     });
 
     const token = form.querySelector('input[name="__RequestVerificationToken"]')?.value;
@@ -546,7 +512,6 @@
         if (event.target.closest(".remove-row")) scheduleDraft();
     });
     form.addEventListener("submit", event => {
-        if (confirmationPending) return;
         if (!form.checkValidity()) return;
         clearTimeout(draftTimeout);
         clearTimeout(draftAuditTimer);

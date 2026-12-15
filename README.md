@@ -17,7 +17,8 @@ Open the HTTPS local URL printed by ASP.NET Core.
 1. Create a Supabase project on its Free plan and copy its Project URL and publishable/anon key.
 2. Run `Database/schema.sql` in the Supabase SQL Editor. It creates both tables and their row-level security policies. Re-running it is safe for its policies, but it does not retrofit missing columns onto an older table; use the matching supplemental SQL scripts for existing projects.
 3. Run `Database/completed_forms_crud.sql` in the Supabase SQL Editor. It adds employee completed-form storage and the owner-only update/delete policies needed by **My Forms**. This is an additive script and is safe to rerun.
-4. Set the project settings locally with .NET user secrets (do not commit keys):
+4. For an existing project, run `Database/validation_review_relationships.sql` after the completed-forms script. It adds nullable validation-to-employee links, review metadata, and indexes only; it does not update, delete, or rewrite existing records.
+5. Set the project settings locally with .NET user secrets (do not commit keys):
 
    ```powershell
    dotnet user-secrets init

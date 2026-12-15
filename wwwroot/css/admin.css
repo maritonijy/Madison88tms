@@ -1926,6 +1926,21 @@ button.admin-badge:hover {
     text-decoration: none;
 }
 
+.admin-report-empty-state {
+    border: 1px solid #e1b735;
+    background: linear-gradient(135deg, #fff8c9 0%, #ffd85f 100%);
+    color: #5b4300;
+    box-shadow: 0 8px 20px rgba(177, 125, 10, .14);
+    font-weight: 700;
+}
+
+html[data-theme="dark"] .admin-report-empty-state {
+    border-color: #e1b735;
+    background: linear-gradient(135deg, #4a3a13 0%, #8a641a 100%);
+    color: #fff3b0;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, .25);
+}
+
 /* The role theme's global link color must not override report action text. */
 html[data-theme] a.admin-report-pill-primary,
 html[data-theme] a.admin-report-pill-primary:hover,

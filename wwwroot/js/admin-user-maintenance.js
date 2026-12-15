@@ -85,6 +85,7 @@
 
     // Edit dialog values
     const editForm = editDialog?.querySelector("form");
+    let statusConfirmationPending = false;
 
     function setField(name, value) {
         const field = editForm?.querySelector(`[data-edit-field="${name}"]`);
@@ -94,6 +95,7 @@
 
     for (const button of document.querySelectorAll("[data-user-edit]")) {
         button.addEventListener("click", () => {
+            if (editForm) editForm.dataset.originalStatus = button.dataset.status || "";
             setField("id", button.dataset.userId);
             setField("firstName", button.dataset.firstName);
             setField("lastName", button.dataset.lastName);
@@ -112,6 +114,31 @@
             openDialog(editDialog);
         });
     }
+
+    editForm?.addEventListener("submit", event => {
+        const status = normalize(editForm.querySelector('[data-edit-field="status"]')?.value);
+        const originalStatus = normalize(editForm.dataset.originalStatus);
+        if (originalStatus === "inactive" || status !== "inactive" || editForm.dataset.confirmBypass === "true") {
+            delete editForm.dataset.confirmBypass;
+            return;
+        }
+
+        event.preventDefault();
+        if (statusConfirmationPending) return;
+        statusConfirmationPending = true;
+        window.confirmAction({
+            title: "Deactivate account",
+            message: "Are you sure you want to deactivate this account? The user will be signed out and unable to sign in."
+        }).then(confirmed => {
+            if (!confirmed) return;
+            editForm.dataset.confirmBypass = "true";
+            editForm.requestSubmit();
+        }).catch(error => {
+            console.error("Account deactivation could not be confirmed.", error);
+        }).finally(() => {
+            statusConfirmationPending = false;
+        });
+    });
 
     // Submit the server-backed filter as the user searches or changes a dropdown.
     // The debounce prevents a request on every keystroke while keeping results current.

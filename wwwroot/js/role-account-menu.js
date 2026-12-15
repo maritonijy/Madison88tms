@@ -49,35 +49,18 @@
         applyTheme(nextTheme);
     });
 
-    logoutButton?.addEventListener("click", async () => {
+    logoutButton?.addEventListener("click", () => {
         if (!logoutForm) {
             console.error("Logout is unavailable because the logout form is missing.");
             return;
         }
-        if (typeof window.confirmAction !== "function") {
-            console.error("Logout is unavailable because the confirmation dialog is not loaded.");
-            return;
-        }
         logoutButton.disabled = true;
-        try {
-            const confirmed = await window.confirmAction({
-                title: "Log out",
-                message: "Are you sure you want to log out?",
-                confirmFirst: true
-            });
-            if (confirmed) {
-                if (menuPanel && menuToggle) {
-                    menuPanel.hidden = true;
-                    menuToggle.setAttribute("aria-expanded", "false");
-                }
-                if (typeof logoutForm.requestSubmit === "function") logoutForm.requestSubmit();
-                else HTMLFormElement.prototype.submit.call(logoutForm);
-            }
-        } catch (error) {
-            console.error("Logout could not be confirmed.", error);
-        } finally {
-            logoutButton.disabled = false;
+        if (menuPanel && menuToggle) {
+            menuPanel.hidden = true;
+            menuToggle.setAttribute("aria-expanded", "false");
         }
+        if (typeof logoutForm.requestSubmit === "function") logoutForm.requestSubmit();
+        else HTMLFormElement.prototype.submit.call(logoutForm);
     });
 
     document.addEventListener("click", event => {

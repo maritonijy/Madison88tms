@@ -9,6 +9,8 @@ public sealed class ValidationSubmission
     public Guid Id { get; set; } = Guid.NewGuid();
     [JsonPropertyName("user_id")]
     public Guid UserId { get; set; }
+    [JsonPropertyName("employee_submission_id")]
+    public Guid? EmployeeSubmissionId { get; set; }
     [JsonPropertyName("supervisor_name")]
     public string SupervisorName { get; set; } = string.Empty;
     [JsonPropertyName("department")]
@@ -25,4 +27,10 @@ public sealed class ValidationSubmission
     public JsonElement FormData { get; set; }
     [JsonPropertyName("created_at")]
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    [JsonPropertyName("updated_at")]
+    public DateTime? UpdatedAt { get; set; }
+    [JsonPropertyName("reviewer_role")]
+    public string? ReviewerRole { get; set; }
+    [JsonPropertyName("review_status")]
+    public string? ReviewStatus { get; set; }
 }

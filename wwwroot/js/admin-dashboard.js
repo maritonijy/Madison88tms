@@ -5,6 +5,47 @@
         if (window.__adminDailyPeriodNavigationInstalled) return;
         window.__adminDailyPeriodNavigationInstalled = true;
 
+        async function refreshDailySection(url, pushHistory) {
+            const currentSection = document.querySelector(".admin-daily-dashboard");
+            if (!currentSection || currentSection.getAttribute("aria-busy") === "true") return;
+
+            const scrollState = window.M88ScrollState?.capture();
+            currentSection.setAttribute("aria-busy", "true");
+            try {
+                const response = await fetch(url, {
+                    credentials: "same-origin",
+                    headers: {
+                        "Accept": "text/html",
+                        "X-Requested-With": "XMLHttpRequest"
+                    }
+                });
+                if (!response.ok) throw new Error(`Dashboard navigation failed (${response.status}).`);
+
+                const html = await response.text();
+                const documentFragment = new DOMParser().parseFromString(html, "text/html");
+                const nextSection = documentFragment.querySelector(".admin-daily-dashboard");
+                if (!nextSection) throw new Error("The refreshed dashboard section was not found.");
+
+                // Keep the existing section mounted so layout and page scroll do
+                // not reset while the selected period changes.
+                currentSection.innerHTML = nextSection.innerHTML;
+                if (pushHistory) window.history.pushState({ dailyPeriod: true }, "", url);
+                window.M88ScrollState?.begin(scrollState);
+                window.requestAnimationFrame(() => window.M88ScrollState?.restore(scrollState));
+            } catch (error) {
+                console.error("The dashboard period could not be updated without a refresh.", error);
+                const notice = document.createElement("p");
+                notice.className = "admin-notice admin-notice-error";
+                notice.setAttribute("role", "alert");
+                notice.textContent = "This dashboard period could not be updated. Please try again.";
+                currentSection.prepend(notice);
+                window.M88ScrollState?.restore(scrollState);
+            } finally {
+                currentSection.removeAttribute("aria-busy");
+                window.M88ScrollState?.finish();
+            }
+        }
+
         document.addEventListener("click", async event => {
             const target = event.target;
             const link = target instanceof Element
@@ -23,39 +64,10 @@
             }
 
             event.preventDefault();
-            const scrollState = window.M88ScrollState?.begin();
-            currentSection.setAttribute("aria-busy", "true");
-
-            try {
-                const response = await fetch(link.href, {
-                    credentials: "same-origin",
-                    headers: {
-                        "Accept": "text/html",
-                        "X-Requested-With": "XMLHttpRequest"
-                    }
-                });
-                if (!response.ok) throw new Error(`Dashboard navigation failed (${response.status}).`);
-
-                const html = await response.text();
-                const documentFragment = new DOMParser().parseFromString(html, "text/html");
-                const nextSection = documentFragment.querySelector(".admin-daily-dashboard");
-                if (!nextSection) throw new Error("The refreshed dashboard section was not found.");
-
-                // Keep the existing section in the document so browser scroll
-                // anchoring does not jump to the top when the period changes.
-                currentSection.innerHTML = nextSection.innerHTML;
-                window.history.pushState({ dailyPeriod: true }, "", link.href);
-                window.M88ScrollState?.restore(scrollState);
-            } catch (error) {
-                console.error("The dashboard period could not be updated without a refresh.", error);
-                window.location.assign(link.href);
-            } finally {
-                currentSection.removeAttribute("aria-busy");
-                window.M88ScrollState?.finish();
-            }
+            void refreshDailySection(link.href, true);
         }, true);
 
-        window.addEventListener("popstate", () => window.location.reload());
+        window.addEventListener("popstate", () => void refreshDailySection(window.location.href, false));
     }
 
     installDailyPeriodNavigation();

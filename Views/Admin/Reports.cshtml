@@ -13,7 +13,7 @@
 }
 @if (TempData["AdminReportWarning"] is string reportWarning)
 {
-    <p class="admin-notice admin-notice-info" role="status">@reportWarning</p>
+    <p class="admin-notice admin-notice-info admin-report-empty-state" role="status">@reportWarning</p>
 }
 
 <section class="records-card">
@@ -52,8 +52,8 @@
                 <h3>Employee Form Submissions</h3>
                 <p>Completed employee activity forms with task, time, delay, and question responses.</p>
                 <div class="admin-audit-report-actions">
-                    <a class="admin-report-pill admin-report-pill-primary" target="_self"
-                       href="@Url.RouteUrl("AdminReportsPage", new { type = "Employee", reportView = true })">View</a>
+                    <a class="admin-report-pill admin-report-pill-primary" asp-route="AdminReportsPage"
+                       asp-route-type="Employee" asp-route-reportView="true">View</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsPdf" asp-route-type="Employee">PDF</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsCsv" asp-route-type="Employee">CSV</a>
                 </div>
@@ -68,8 +68,8 @@
                 <h3>Supervisor Validations</h3>
                 <p>Supervisor review forms, task rows, employee coverage, and validation answers.</p>
                 <div class="admin-audit-report-actions">
-                    <a class="admin-report-pill admin-report-pill-primary" target="_self"
-                       href="@Url.RouteUrl("AdminReportsPage", new { type = "Supervisor", reportView = true })">View</a>
+                    <a class="admin-report-pill admin-report-pill-primary" asp-route="AdminReportsPage"
+                       asp-route-type="Supervisor" asp-route-reportView="true">View</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsPdf" asp-route-type="Supervisor">PDF</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsCsv" asp-route-type="Supervisor">CSV</a>
                 </div>
@@ -84,8 +84,8 @@
                 <h3>Manager Validations</h3>
                 <p>Manager-level validation forms and the employee groups covered by each review.</p>
                 <div class="admin-audit-report-actions">
-                    <a class="admin-report-pill admin-report-pill-primary" target="_self"
-                       href="@Url.RouteUrl("AdminReportsPage", new { type = "Manager", reportView = true })">View</a>
+                    <a class="admin-report-pill admin-report-pill-primary" asp-route="AdminReportsPage"
+                       asp-route-type="Manager" asp-route-reportView="true">View</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsPdf" asp-route-type="Manager">PDF</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsCsv" asp-route-type="Manager">CSV</a>
                 </div>
@@ -100,7 +100,8 @@
                 <h3>Employee Directory</h3>
                 <p>Employee accounts, department, position, submission count, and sign-in activity.</p>
                 <div class="admin-audit-report-actions">
-                    <a class="admin-report-pill admin-report-pill-primary" target="_self" href="@Url.RouteUrl("AdminEmployeesPage", new { directoryView = true })">View</a>
+                    <a class="admin-report-pill admin-report-pill-primary" asp-route="AdminEmployeesPage"
+                       asp-route-directoryView="true">View</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminEmployeeDirectoryPdf">PDF</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminEmployeeDirectoryCsv">CSV</a>
                 </div>
@@ -115,8 +116,8 @@
                 <h3>Complete Form Register</h3>
                 <p>One export-ready index of every employee, supervisor, and manager form entry.</p>
                 <div class="admin-audit-report-actions">
-                    <a class="admin-report-pill admin-report-pill-primary" target="_self"
-                       href="@Url.RouteUrl("AdminReportsPage", new { reportView = true })">View</a>
+                    <a class="admin-report-pill admin-report-pill-primary" asp-route="AdminReportsPage"
+                       asp-route-reportView="true">View</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsPdf">PDF</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsCsv">CSV</a>
                 </div>
@@ -241,7 +242,7 @@
 
     @if (Model.Entries.Count == 0)
     {
-        <p class="records-empty">No form entries match this filter.</p>
+        <p class="records-empty admin-report-empty-state">No form entries match this filter.</p>
     }
     else
     {

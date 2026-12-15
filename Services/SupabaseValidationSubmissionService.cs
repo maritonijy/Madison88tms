@@ -38,13 +38,17 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
     {
         var payload = new Dictionary<string, object?>
         {
+            ["employee_submission_id"] = submission.EmployeeSubmissionId,
             ["supervisor_name"] = submission.SupervisorName,
             ["department"] = submission.Department,
             ["position"] = submission.Position,
             ["headcount"] = submission.Headcount,
             ["employee_count"] = submission.EmployeeCount,
             ["study_date"] = submission.StudyDate,
-            ["form_data"] = submission.FormData
+            ["form_data"] = submission.FormData,
+            ["updated_at"] = submission.UpdatedAt ?? DateTime.UtcNow,
+            ["reviewer_role"] = submission.ReviewerRole,
+            ["review_status"] = submission.ReviewStatus
         };
         return await ChangeOwnedAsync(HttpMethod.Patch, "validation_submissions", submission.UserId, submission.Id, payload, accessToken, cancellationToken);
     }
@@ -216,9 +220,24 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
     public async Task SaveDraftDataAsync(Guid userId, JsonElement formData, string accessToken, CancellationToken cancellationToken = default)
     {
         var projectUrl = GetProjectUrl();
+        Guid? employeeSubmissionId = null;
+        if (formData.ValueKind == JsonValueKind.Object
+            && formData.TryGetProperty("employee_submission_id", out var sourceId)
+            && sourceId.ValueKind == JsonValueKind.String
+            && Guid.TryParse(sourceId.GetString(), out var parsedSourceId))
+        {
+            employeeSubmissionId = parsedSourceId;
+        }
+
         using var request = CreateRequest(HttpMethod.Post,
             new Uri(projectUrl, "/rest/v1/validation_drafts?on_conflict=user_id"), accessToken);
-        request.Content = JsonContent.Create(new { user_id = userId, form_data = formData, updated_at = DateTimeOffset.UtcNow });
+        request.Content = JsonContent.Create(new
+        {
+            user_id = userId,
+            employee_submission_id = employeeSubmissionId,
+            form_data = formData,
+            updated_at = DateTimeOffset.UtcNow
+        });
         request.Headers.Add("Prefer", "resolution=merge-duplicates,return=minimal");
         using var response = await http.SendAsync(request, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);

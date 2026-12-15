@@ -119,6 +119,7 @@
                   data-draft-url="@(Model.SubmissionId.HasValue ? "" : Url.RouteUrl("SupervisorDraftSave"))">
                 @Html.AntiForgeryToken()
                 <input asp-for="SubmissionId" type="hidden" />
+                <input asp-for="EmployeeSubmissionId" type="hidden" />
 
                 <section class="panel section-panel ms-form-section" aria-labelledby="supervisor-heading">
                     <div class="ms-section-header">

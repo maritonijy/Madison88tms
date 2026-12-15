@@ -68,6 +68,7 @@ public class HomeController : Controller
                     return NotFound();
 
                 model = await BuildValidationModelFromEmployeeAsync(employeeRecord, assignedDepartment, cancellationToken);
+                model.EmployeeSubmissionId = selectedEmployeeSubmissionId;
                 ViewData["PrefilledEmployeeName"] = employeeRecord.EmployeeName;
             }
             catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
@@ -534,12 +535,18 @@ public class HomeController : Controller
         catch (SupabaseRestException exception)
         {
             _logger.LogError("Supabase rejected employee draft save with HTTP {StatusCode}: {ResponseBody}", (int)exception.SupabaseStatusCode, exception.ResponseBody);
-            return StatusCode(StatusCodes.Status503ServiceUnavailable);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+            {
+                message = "The draft could not be saved. Run the latest database setup scripts in Supabase, then try again."
+            });
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
         {
             _logger.LogError(exception, "Could not save the signed-in employee's workday draft.");
-            return StatusCode(StatusCodes.Status503ServiceUnavailable);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+            {
+                message = "The draft could not be saved. Check the Supabase configuration and database setup, then try again."
+            });
         }
     }
 
@@ -684,6 +691,31 @@ public class HomeController : Controller
             ModelState.Remove(nameof(model.Department));
         }
 
+        if (model.EmployeeSubmissionId is { } employeeSubmissionId
+            && !string.IsNullOrWhiteSpace(department))
+        {
+            try
+            {
+                var linkedEmployeeSubmission = await _submissions.GetEmployeeSubmissionByDepartmentAsync(
+                    department,
+                    employeeSubmissionId,
+                    cancellationToken);
+                if (linkedEmployeeSubmission is null)
+                {
+                    ModelState.AddModelError(nameof(model.EmployeeSubmissionId),
+                        "The linked employee submission is not available for this department.");
+                }
+            }
+            catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
+            {
+                _logger.LogError(exception,
+                    "Could not verify linked employee submission {EmployeeSubmissionId} before saving validation.",
+                    employeeSubmissionId);
+                ModelState.AddModelError(nameof(model.EmployeeSubmissionId),
+                    "The linked employee submission could not be verified. Try again.");
+            }
+        }
+
         model.EnsureNamePartsFromLegacy();
         model.CombineNameParts();
         ModelState.Remove(nameof(model.SupervisorName));
@@ -704,13 +736,17 @@ public class HomeController : Controller
         {
             Id = isEditSave ? model.SubmissionId!.Value : Guid.NewGuid(),
             UserId = userId,
+            EmployeeSubmissionId = model.EmployeeSubmissionId,
             SupervisorName = model.SupervisorName,
             Department = department,
             Position = model.Position,
             Headcount = model.Headcount,
             EmployeeCount = model.EmployeeCount,
             StudyDate = model.StudyDate is { } studyDate ? DateOnly.FromDateTime(studyDate) : null,
-            FormData = JsonSerializer.SerializeToElement(model)
+            FormData = JsonSerializer.SerializeToElement(model),
+            UpdatedAt = DateTime.UtcNow,
+            ReviewerRole = ReportAccountRole(),
+            ReviewStatus = "Submitted"
         };
         try
         {

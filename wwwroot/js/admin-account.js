@@ -31,29 +31,13 @@
         applyTheme(root.dataset.theme === "dark" ? "light" : "dark", true);
     });
 
-    logoutButton?.addEventListener("click", async () => {
+    logoutButton?.addEventListener("click", () => {
         if (!logoutForm) {
             console.error("Logout is unavailable because the logout form is missing.");
             return;
         }
-        if (typeof window.confirmAction !== "function") {
-            console.error("Logout is unavailable because the confirmation dialog is not loaded.");
-            return;
-        }
         logoutButton.disabled = true;
-        try {
-            const confirmed = await window.confirmAction({
-                title: "Log out",
-                message: "Are you sure you want to log out?"
-            });
-            if (confirmed) {
-                if (typeof logoutForm.requestSubmit === "function") logoutForm.requestSubmit();
-                else HTMLFormElement.prototype.submit.call(logoutForm);
-            }
-        } catch (error) {
-            console.error("Logout could not be confirmed.", error);
-        } finally {
-            logoutButton.disabled = false;
-        }
+        if (typeof logoutForm.requestSubmit === "function") logoutForm.requestSubmit();
+        else HTMLFormElement.prototype.submit.call(logoutForm);
     });
 })();
