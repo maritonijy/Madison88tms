@@ -32,6 +32,13 @@ where user_id in (
     join target_accounts t on lower(u.email) = t.email
 );
 
+delete from public.employee_drafts
+where user_id in (
+    select u.id
+    from auth.users u
+    join target_accounts t on lower(u.email) = t.email
+);
+
 delete from public.user_signups
 where lower(email) in (select email from target_accounts)
    or user_id in (

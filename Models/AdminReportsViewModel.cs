@@ -20,7 +20,7 @@ public sealed class AdminReportsViewModel
     public int Page { get; init; } = 1;
     public int PageSize { get; init; } = 10;
     public int Total { get; init; }
-    public IReadOnlyList<string> Types { get; init; } = ["Employee", "Supervisor", "Manager"];
+    public IReadOnlyList<string> Types { get; init; } = ["Employee", "Manager", "Supervisor"];
     public IReadOnlyList<string> Departments { get; init; } = [];
     public int PageCount => PageSize <= 0 ? 1 : Math.Max(1, (int)Math.Ceiling(Total / (double)PageSize));
 }

@@ -65,7 +65,6 @@ public sealed class AuditLogService : IAuditLogService
 {
     private const string TableName = "public.audit_logs";
     private static readonly TimeSpan InitializationRetryDelay = TimeSpan.FromMinutes(5);
-    private static readonly string[] LegacyFormCategories = ["Employee Forms", "Supervisor Forms", "Validation Forms"];
     private readonly string _connectionString;
     private readonly SupabaseRestStore _rest;
     private readonly bool _useSupabase;
@@ -477,46 +476,16 @@ public sealed class AuditLogService : IAuditLogService
         ICollection<NpgsqlParameter> parameters,
         string category)
     {
-        if (string.Equals(category, "Drafts", StringComparison.OrdinalIgnoreCase))
-        {
-            filters.Add("(category = @category or category = @legacy_draft_category or (category = any(@legacy_form_categories) and action ilike @draft_action))");
-            parameters.Add(new NpgsqlParameter("@category", "Drafts"));
-            parameters.Add(new NpgsqlParameter("@legacy_draft_category", "Draft"));
-            parameters.Add(new NpgsqlParameter("@legacy_form_categories", LegacyFormCategories));
-            parameters.Add(new NpgsqlParameter("@draft_action", "%draft%"));
-            return;
-        }
-
-        if (string.Equals(category, "Submission", StringComparison.OrdinalIgnoreCase))
-        {
-            filters.Add("(category = @category or (category = any(@legacy_form_categories) and (action ilike @submitted_action or action ilike @updated_action)))");
-            parameters.Add(new NpgsqlParameter("@category", "Submission"));
-            parameters.Add(new NpgsqlParameter("@legacy_form_categories", LegacyFormCategories));
-            parameters.Add(new NpgsqlParameter("@submitted_action", "%submitted%"));
-            parameters.Add(new NpgsqlParameter("@updated_action", "%updated%"));
-            return;
-        }
-
+        // Category is the original value recorded with the audit event. Keep
+        // historical values separate so a selected category cannot return a
+        // different category through action-based compatibility matching.
         filters.Add("category = @category");
         parameters.Add(new NpgsqlParameter("@category", category));
     }
 
     private static string BuildSupabaseCategoryFilter(string category)
     {
-        var encodedCategory = Uri.EscapeDataString(category);
-        if (string.Equals(category, "Drafts", StringComparison.OrdinalIgnoreCase))
-        {
-            var legacy = string.Join(',', LegacyFormCategories.Select(Uri.EscapeDataString));
-            return $"or=(category.eq.{encodedCategory},category.eq.Draft,and(category.in.({legacy}),action.ilike.*draft*))";
-        }
-
-        if (string.Equals(category, "Submission", StringComparison.OrdinalIgnoreCase))
-        {
-            var legacy = string.Join(',', LegacyFormCategories.Select(Uri.EscapeDataString));
-            return $"or=(category.eq.{encodedCategory},and(category.in.({legacy}),or(action.ilike.*submitted*,action.ilike.*updated*)))";
-        }
-
-        return $"category=eq.{encodedCategory}";
+        return $"category=eq.{Uri.EscapeDataString(category)}";
     }
 
     private static int? ReadTotalFromContentRange(HttpResponseMessage response)

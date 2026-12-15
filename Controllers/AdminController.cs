@@ -39,13 +39,13 @@ public sealed class AdminController(
     // remain selectable as well.
     private static readonly IReadOnlyList<string> AuditCategoryOptions =
     [
-        "Account",
-        "Admin",
         "Authentication",
-        "Downloads",
+        "Account",
+        "Users",
+        "Admin",
         "Drafts",
-        "Exports",
-        "Submission"
+        "Forms",
+        "Downloads"
     ];
 
     [HttpGet("/admin", Name = "AdminDashboardPage")]
@@ -421,7 +421,7 @@ public sealed class AdminController(
                     });
                 var tooltipText = rowsForDay.Length == 0
                     ? $"{day:dd MMM}: No responses recorded"
-                    : $"{day:dd MMM}: {string.Join("; ", departmentDetails)}";
+                    : $"{day:dd MMM}:\n{string.Join("\n", departmentDetails)}";
                 return new { Day = day, Count = rowsForDay.Length, TooltipText = tooltipText };
             })
             .ToArray();
@@ -664,7 +664,7 @@ public sealed class AdminController(
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
                 .ToArray(),
-            Roles = ["Employee", "Supervisor", "Manager"],
+            Roles = ["Employee", "Manager", "Supervisor"],
             CreatedAccounts = createdAccounts,
             TotalSubmissions = records.Length,
             LoadedSubmissions = records.Count(record => string.IsNullOrWhiteSpace(department)
@@ -847,7 +847,9 @@ public sealed class AdminController(
             Search = query.Search,
             From = from?.Date,
             To = to?.Date,
-            Actions = await audit.ListDistinctAsync("action", cancellationToken),
+            Actions = (await audit.ListDistinctAsync("action", cancellationToken))
+                .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
+                .ToArray(),
             Categories = MergeAuditCategories(await audit.ListDistinctAsync("category", cancellationToken)),
             UserTypes = MergeUserTypes(await audit.ListDistinctAsync("account_type", cancellationToken)),
             Departments = MergeAuditDepartments(
@@ -1298,9 +1300,7 @@ public sealed class AdminController(
     }
 
     private static string NormalizeAuditCategory(string? category) =>
-        string.Equals(category?.Trim(), "Users", StringComparison.OrdinalIgnoreCase)
-            ? "Account"
-            : category?.Trim() ?? string.Empty;
+        category?.Trim() ?? string.Empty;
 
     [HttpGet("/admin/acceptance", Name = "AdminAcceptancePage")]
     public async Task<IActionResult> Acceptance(CancellationToken cancellationToken)
@@ -1927,7 +1927,7 @@ public sealed class AdminController(
         var token = string.IsNullOrWhiteSpace(department)
             ? "AllEmployees"
             : ExcelWorkbookBuilder.ExcelFileToken(department);
-        await AuditAsync("Exports", "Exported employee data to Excel", "Export",
+        await AuditAsync("Downloads", "Exported employee data to Excel", "Export",
             string.IsNullOrWhiteSpace(department) ? "all" : department,
             $"{(string.IsNullOrWhiteSpace(department) ? "All departments" : department)}: {records.Length} response(s), {sheets.Count} worksheet(s).");
 
@@ -2006,7 +2006,7 @@ public sealed class AdminController(
 
         var bytes = ExcelWorkbookBuilder.CreateWorkbook(
             [new ExcelWorksheetExport("Audit Logs", rows)]);
-        await AuditAsync("Exports", "Exported audit log to Excel", "AuditLog", null,
+        await AuditAsync("Downloads", "Exported audit log to Excel", "AuditLog", null,
             $"{entries.Count} of {total} matching entr(y/ies) exported.");
 
         return File(bytes, ExcelContentType, $"Madison88_AuditLog_{DateTimeOffset.UtcNow:yyyyMMdd}.xlsx");
@@ -2116,7 +2116,7 @@ public sealed class AdminController(
                 .Skip((currentPage - 1) * pageSize)
                 .Take(pageSize)
                 .ToArray(),
-            AccountTypes = ["Employee", "Supervisor", "Manager"],
+            AccountTypes = ["Employee", "Manager", "Supervisor"],
             Departments = departments,
             DataWarning = data.Warning,
             CreateForm = new AdminManagedUserFormModel(),
@@ -2452,11 +2452,8 @@ public sealed class AdminController(
             .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
-    private static IReadOnlyList<string> MergeAuditCategories(IReadOnlyList<string> stored) =>
+    private static IReadOnlyList<string> MergeAuditCategories(IReadOnlyList<string> _) =>
         AuditCategoryOptions
-            .Concat(stored)
-            .Where(value => !string.IsNullOrWhiteSpace(value))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 

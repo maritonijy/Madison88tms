@@ -124,7 +124,7 @@ public class HomeController : Controller
             {
                 try
                 {
-                    draft = await _submissions.GetDraftDataAsync(userId, accessToken, cancellationToken) ?? draft;
+                    draft = await _submissions.GetEmployeeDraftDataAsync(userId, accessToken, cancellationToken) ?? draft;
                 }
                 catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
                 {
@@ -166,7 +166,7 @@ public class HomeController : Controller
             basisOptions = settings.BasisOptions
         };
         ViewData["EmployeeCustomFields"] = settings.EmployeeCustomFields;
-            await AuditAsync("Submission", "Opened employee form", "Form");
+            await AuditAsync("Forms", "Opened employee form", "Form");
         return View();
     }
 
@@ -222,7 +222,7 @@ public class HomeController : Controller
                 .OrderByDescending(record => record.CreatedAt)
                 .ThenByDescending(record => record.Id)
                 .ToList();
-            await AuditAsync("Submission", "Viewed my forms", "Form", null, $"{records.Count} form record(s) listed.");
+            await AuditAsync("Forms", "Viewed my forms", "Form", null, $"{records.Count} form record(s) listed.");
         return View(records);
     }
 
@@ -243,7 +243,7 @@ public class HomeController : Controller
             var emails = await _auth.GetEmailsByUserIdsAsync(submissions.Select(record => record.UserId).Distinct().ToArray(), cancellationToken);
             records.AddRange(submissions.Select(record => ToDepartmentFormRecord(record, emails)));
             records = records.OrderByDescending(record => record.CreatedAt).ToList();
-            await AuditAsync("Submission", "Viewed department employee forms", "Department", department,
+            await AuditAsync("Forms", "Viewed department employee forms", "Department", department,
                 $"{records.Count} response(s) reviewed.", department);
             return View(new EmployeeDepartmentFormsViewModel
             {
@@ -308,7 +308,7 @@ public class HomeController : Controller
                 .ToArray();
             var bytes = EmployeeFormsPdfBuilder.Create(records, department);
 
-            await AuditAsync("Exports", "Downloaded department employee forms as PDF", "Department", department,
+            await AuditAsync("Downloads", "Downloaded department employee forms as PDF", "Department", department,
                 $"{records.Length} response(s) exported as legal landscape PDF.", department);
             return File(
                 bytes,
@@ -353,7 +353,7 @@ public class HomeController : Controller
                 sheets.Add(ExcelWorkbookBuilder.BuildEmployeeResponseSheet(employeeSheet.SheetName, employeeRecords));
             }
 
-            await AuditAsync("Exports", "Exported department employee forms to Excel", "Department", department,
+            await AuditAsync("Downloads", "Exported department employee forms to Excel", "Department", department,
                 $"{records.Length} response(s) exported.", department);
             return File(
                 ExcelWorkbookBuilder.CreateWorkbook(sheets),
@@ -380,7 +380,7 @@ public class HomeController : Controller
             || rows.Sum(row => row.Sum(cell => (long)(cell?.Length ?? 0))) > 5_000_000)
             return BadRequest(new { message = "The Excel export contains too much data to process." });
 
-        await AuditAsync("Exports", "Exported my forms to Excel", "Form", null, $"{rows.Count} row(s) exported.");
+        await AuditAsync("Downloads", "Exported my forms to Excel", "Form", null, $"{rows.Count} row(s) exported.");
         var bytes = ExcelWorkbookBuilder.CreateWorkbook([new ExcelWorksheetExport("My Forms", rows)]);
         var fileName = $"MyForms_{DateTimeOffset.UtcNow:yyyyMMdd}.xlsx";
         return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
@@ -391,7 +391,7 @@ public class HomeController : Controller
     public async Task<IActionResult> FormDetails(Guid id, CancellationToken cancellationToken)
     {
         if (!GetIdentity(out var userId, out var accessToken)) return Challenge();
-        await AuditAsync("Submission", "Opened form details", "Form", id.ToString(), "Requested a completed form.");
+        await AuditAsync("Forms", "Opened form details", "Form", id.ToString(), "Requested a completed form.");
         try
         {
             if (IsEmployeeAccount())
@@ -463,7 +463,7 @@ public class HomeController : Controller
     public async Task<IActionResult> EditForm(Guid id, CancellationToken cancellationToken)
     {
         if (!GetIdentity(out var userId, out var accessToken)) return Challenge();
-            await AuditAsync("Submission", "Opened form for editing", "Form", id.ToString(), "Requested an editable form.");
+            await AuditAsync("Forms", "Opened form for editing", "Form", id.ToString(), "Requested an editable form.");
         try
         {
             if (IsEmployeeAccount())
@@ -531,7 +531,7 @@ public class HomeController : Controller
                 : IsSupervisorAccount() && await _submissions.DeleteSupervisorSubmissionAsync(userId, id, accessToken, cancellationToken);
             if (!deleted) return NotFound();
             TempData["FormNotice"] = "Your form was deleted successfully.";
-            await AuditAsync("Submission", "Deleted form", "Form", id.ToString(), "A completed form was deleted.");
+            await AuditAsync("Forms", "Deleted form", "Form", id.ToString(), "A completed form was deleted.");
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
         {
@@ -647,14 +647,14 @@ public class HomeController : Controller
             {
                 try
                 {
-                    await _submissions.DeleteDraftAsync(userId, accessToken, cancellationToken);
+                    await _submissions.DeleteEmployeeDraftAsync(userId, accessToken, cancellationToken);
                 }
                 catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
                 {
                     _logger.LogWarning(exception, "The employee form was saved, but its draft could not be removed.");
                 }
             }
-            await AuditAsync("Submission", id.HasValue ? "Updated employee form" : "Submitted employee form",
+            await AuditAsync("Forms", id.HasValue ? "Updated employee form" : "Submitted employee form",
                 "Form", submission.Id.ToString(), $"{employeeName} ({position}) submitted for {department}.");
             return Json(new { id = submission.Id });
         }
@@ -841,7 +841,7 @@ public class HomeController : Controller
             TempData["FormNotice"] = saveMode == "submit"
                 ? "Your manager/supervisor form was submitted and saved to your account."
                 : "Your manager/supervisor form was updated.";
-            await AuditAsync("Submission", saveMode == "submit" ? "Updated validation form" : "Saved validation form",
+            await AuditAsync("Forms", saveMode == "submit" ? "Updated validation form" : "Saved validation form",
                 "Form", model.SubmissionId?.ToString(), $"{model.SupervisorName} saved the validation form for {model.Department}.");
             return RedirectToRoute("MyFormsPage");
         }
@@ -849,7 +849,7 @@ public class HomeController : Controller
         if (saveMode == "submit")
         {
             TempData["FormNotice"] = "Your manager/supervisor form was submitted and saved to your account.";
-            await AuditAsync("Submission", "Submitted validation form",
+            await AuditAsync("Forms", "Submitted validation form",
                 "Form", model.SubmissionId?.ToString(), $"{model.SupervisorName} submitted the validation form for {model.Department}.");
             return RedirectToRoute("MyFormsPage");
         }

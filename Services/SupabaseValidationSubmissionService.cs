@@ -97,6 +97,7 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
         normalizedCount += await NormalizeFormDataTableAsync("employee_submissions", FormTimeDataNormalizer.TryNormalizeEmployee, cancellationToken);
         normalizedCount += await NormalizeFormDataTableAsync("validation_submissions", FormTimeDataNormalizer.TryNormalizeValidation, cancellationToken);
         normalizedCount += await NormalizeFormDataTableAsync("validation_drafts", FormTimeDataNormalizer.TryNormalizeValidation, cancellationToken);
+        normalizedCount += await NormalizeFormDataTableAsync("employee_drafts", FormTimeDataNormalizer.TryNormalizeEmployee, cancellationToken);
         return normalizedCount;
     }
 
@@ -108,6 +109,7 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
         normalizedCount += await NormalizeDepartmentTableAsync("employee_submissions", cancellationToken);
         normalizedCount += await NormalizeDepartmentTableAsync("validation_submissions", cancellationToken);
         normalizedCount += await NormalizeDepartmentTableAsync("validation_drafts", cancellationToken);
+        normalizedCount += await NormalizeDepartmentTableAsync("employee_drafts", cancellationToken);
         return normalizedCount;
     }
 
@@ -201,14 +203,23 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
 
     public async Task<JsonElement?> GetDraftDataAsync(Guid userId, string accessToken, CancellationToken cancellationToken = default)
     {
-        var projectUrl = GetProjectUrl();
-        using var request = CreateRequest(HttpMethod.Get,
-            new Uri(projectUrl, $"/rest/v1/validation_drafts?select=form_data&user_id=eq.{userId}"), accessToken);
-        using var response = await http.SendAsync(request, cancellationToken);
-        await EnsureSuccessAsync(response, cancellationToken);
-        using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
-        if (document.RootElement.GetArrayLength() == 0) return null;
-        return document.RootElement[0].GetProperty("form_data").Clone();
+        return await GetDraftDataFromTableAsync("validation_drafts", userId, accessToken, cancellationToken);
+    }
+
+    public async Task<JsonElement?> GetEmployeeDraftDataAsync(Guid userId, string accessToken, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var employeeDraft = await GetDraftDataFromTableAsync("employee_drafts", userId, accessToken, cancellationToken);
+            if (employeeDraft is not null) return employeeDraft;
+        }
+        catch (SupabaseRestException exception) when (exception.SupabaseStatusCode == HttpStatusCode.NotFound)
+        {
+            // Older deployments may not have run employee_drafts.sql yet. The
+            // legacy fallback keeps existing drafts available until migration.
+        }
+
+        return await GetDraftDataFromTableAsync("validation_drafts", userId, accessToken, cancellationToken);
     }
 
     public async Task SaveDraftAsync(Guid userId, ValidationFormViewModel model, string accessToken, CancellationToken cancellationToken = default)
@@ -219,18 +230,19 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
 
     public async Task SaveDraftDataAsync(Guid userId, JsonElement formData, string accessToken, CancellationToken cancellationToken = default)
     {
-        await SaveDraftDataAsync(userId, formData, accessToken, includeEmployeeSubmissionId: true, cancellationToken: cancellationToken);
+        await SaveDraftDataAsync(userId, formData, accessToken, "validation_drafts", includeEmployeeSubmissionId: true, cancellationToken: cancellationToken);
     }
 
     public async Task SaveEmployeeDraftDataAsync(Guid userId, JsonElement formData, string accessToken, CancellationToken cancellationToken = default)
     {
-        await SaveDraftDataAsync(userId, formData, accessToken, includeEmployeeSubmissionId: false, cancellationToken: cancellationToken);
+        await SaveDraftDataAsync(userId, formData, accessToken, "employee_drafts", includeEmployeeSubmissionId: false, cancellationToken: cancellationToken);
     }
 
     private async Task SaveDraftDataAsync(
         Guid userId,
         JsonElement formData,
         string accessToken,
+        string table,
         bool includeEmployeeSubmissionId,
         CancellationToken cancellationToken)
     {
@@ -245,7 +257,7 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
         }
 
         using var request = CreateRequest(HttpMethod.Post,
-            new Uri(projectUrl, "/rest/v1/validation_drafts?on_conflict=user_id"), accessToken);
+            new Uri(projectUrl, $"/rest/v1/{table}?on_conflict=user_id"), accessToken);
         var payload = new Dictionary<string, object?>
         {
             ["user_id"] = userId,
@@ -262,9 +274,50 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
 
     public async Task DeleteDraftAsync(Guid userId, string accessToken, CancellationToken cancellationToken = default)
     {
+        await DeleteDraftFromTableAsync("validation_drafts", userId, accessToken, cancellationToken);
+    }
+
+    public async Task DeleteEmployeeDraftAsync(Guid userId, string accessToken, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await DeleteDraftFromTableAsync("employee_drafts", userId, accessToken, cancellationToken);
+        }
+        catch (SupabaseRestException exception) when (exception.SupabaseStatusCode == HttpStatusCode.NotFound)
+        {
+            // Older deployments use the legacy table until the migration is run.
+        }
+
+        // Remove a legacy employee draft after a successful submission so it is
+        // not restored by the compatibility fallback on a later visit.
+        await DeleteDraftFromTableAsync("validation_drafts", userId, accessToken, cancellationToken);
+    }
+
+    private async Task<JsonElement?> GetDraftDataFromTableAsync(
+        string table,
+        Guid userId,
+        string accessToken,
+        CancellationToken cancellationToken)
+    {
+        var projectUrl = GetProjectUrl();
+        using var request = CreateRequest(HttpMethod.Get,
+            new Uri(projectUrl, $"/rest/v1/{table}?select=form_data&user_id=eq.{userId}"), accessToken);
+        using var response = await http.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+        if (document.RootElement.GetArrayLength() == 0) return null;
+        return document.RootElement[0].GetProperty("form_data").Clone();
+    }
+
+    private async Task DeleteDraftFromTableAsync(
+        string table,
+        Guid userId,
+        string accessToken,
+        CancellationToken cancellationToken)
+    {
         var projectUrl = GetProjectUrl();
         using var request = CreateRequest(HttpMethod.Delete,
-            new Uri(projectUrl, $"/rest/v1/validation_drafts?user_id=eq.{userId}"), accessToken);
+            new Uri(projectUrl, $"/rest/v1/{table}?user_id=eq.{userId}"), accessToken);
         using var response = await http.SendAsync(request, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
     }
@@ -307,8 +360,8 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
         foreach (var row in rows)
         {
             if (!normalize(row.FormData, out var normalized)) continue;
-            var keyName = table == "validation_drafts" ? "user_id" : "id";
-            var key = table == "validation_drafts" ? row.UserId : row.Id;
+            var keyName = IsDraftTable(table) ? "user_id" : "id";
+            var key = IsDraftTable(table) ? row.UserId : row.Id;
             if (key is null) continue;
 
             var projectUrl = GetProjectUrl();
@@ -338,8 +391,8 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
             var formDataChanged = FormDepartmentDataNormalizer.TryNormalize(row.FormData, out var normalizedFormData);
             if (!departmentChanged && !formDataChanged) continue;
 
-            var keyName = table == "validation_drafts" ? "user_id" : "id";
-            var key = table == "validation_drafts" ? row.UserId : row.Id;
+            var keyName = IsDraftTable(table) ? "user_id" : "id";
+            var key = IsDraftTable(table) ? row.UserId : row.Id;
             if (key is null) continue;
 
             var payload = new Dictionary<string, object?>();
@@ -370,7 +423,7 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
         const int pageSize = 1000;
         for (var offset = 0; ; offset += pageSize)
         {
-            var select = table == "validation_drafts" ? "user_id,form_data" : "id,user_id,form_data";
+            var select = IsDraftTable(table) ? "user_id,form_data" : "id,user_id,form_data";
             using var request = CreateServiceRoleRequest(
                 HttpMethod.Get,
                 new Uri(projectUrl, $"/rest/v1/{table}?select={select}"),
@@ -393,7 +446,7 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
         const int pageSize = 1000;
         for (var offset = 0; ; offset += pageSize)
         {
-            var select = table == "validation_drafts"
+            var select = IsDraftTable(table)
                 ? "user_id,form_data"
                 : "id,user_id,department,form_data";
             using var request = CreateServiceRoleRequest(
@@ -437,6 +490,9 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
     }
 
     private delegate bool FormDataNormalizer(JsonElement source, out JsonElement normalized);
+
+    private static bool IsDraftTable(string table) =>
+        table is "validation_drafts" or "employee_drafts";
 
     private Uri GetProjectUrl()
     {

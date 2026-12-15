@@ -62,3 +62,34 @@ create policy "Users can delete their own validation draft"
 -- policies above.
 grant select, insert, update, delete on public.validation_submissions to authenticated;
 grant select, insert, update, delete on public.validation_drafts to authenticated;
+
+create table if not exists public.employee_drafts (
+    user_id uuid primary key references auth.users (id) on delete cascade,
+    form_data jsonb not null check (jsonb_typeof(form_data) = 'object'),
+    updated_at timestamptz not null default now()
+);
+
+alter table public.employee_drafts enable row level security;
+
+drop policy if exists "Users can read their own employee draft" on public.employee_drafts;
+create policy "Users can read their own employee draft"
+    on public.employee_drafts for select to authenticated
+    using (auth.uid() = user_id);
+
+drop policy if exists "Users can insert their own employee draft" on public.employee_drafts;
+create policy "Users can insert their own employee draft"
+    on public.employee_drafts for insert to authenticated
+    with check (auth.uid() = user_id);
+
+drop policy if exists "Users can update their own employee draft" on public.employee_drafts;
+create policy "Users can update their own employee draft"
+    on public.employee_drafts for update to authenticated
+    using (auth.uid() = user_id)
+    with check (auth.uid() = user_id);
+
+drop policy if exists "Users can delete their own employee draft" on public.employee_drafts;
+create policy "Users can delete their own employee draft"
+    on public.employee_drafts for delete to authenticated
+    using (auth.uid() = user_id);
+
+grant select, insert, update, delete on public.employee_drafts to authenticated;
