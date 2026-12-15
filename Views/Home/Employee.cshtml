@@ -7,7 +7,14 @@
     var employeeDraft = ViewData["EmployeeDraft"] is JsonElement savedDraft
         ? savedDraft
         : JsonSerializer.SerializeToElement<object?>(null);
+    var employeePreviousSectionA = ViewData["EmployeePreviousSectionA"] is JsonElement previousSectionA
+        ? previousSectionA
+        : JsonSerializer.SerializeToElement<object?>(null);
     var questions = EmployeeFormDataViewModel.Questions;
+    var employeeCustomFields = ViewData["EmployeeCustomFields"] as IReadOnlyList<AdminCustomFieldDefinition> ?? [];
+    var employeeCustomFieldsA = employeeCustomFields.Where(field => field.Section == "A").ToList();
+    var employeeCustomFieldsB = employeeCustomFields.Where(field => field.Section == "B").ToList();
+    var employeeCustomFieldsC = employeeCustomFields.Where(field => field.Section == "C").ToList();
     var formOptions = ViewData["TmsFormOptions"] ?? new
     {
         frequencies = ValidationFormViewModel.Frequencies,
@@ -137,6 +144,36 @@
                                                 }
                                             </select></div>
                                         </div>
+                                        @if (employeeCustomFieldsA.Count > 0)
+                                        {
+                                            <div class="field-grid custom-field-grid">
+                                                @foreach (var customField in employeeCustomFieldsA)
+                                                {
+                                                    var customId = $"employee_custom_{customField.Key}";
+                                                    var customName = $"customFields[{customField.Key}]";
+                                                    var customRequired = customField.Required ? "required" : null;
+                                                    <div class="field">
+                                                        <label for="@customId">@customField.Label @if (customField.Required) { <b>*</b> }</label>
+                                                        @if (customField.FieldType == "dropdown")
+                                                        {
+                                                            <select id="@customId" name="@customName" data-custom-field="@customField.Key" required="@customRequired">
+                                                                <option value="" selected disabled hidden>Choose @customField.Label</option>
+                                                                @foreach (var option in customField.Options)
+                                                                {
+                                                                    <option value="@option">@option</option>
+                                                                }
+                                                            </select>
+                                                        }
+                                                        else
+                                                        {
+                                                            var inputType = customField.FieldType is "number" or "date" or "time" ? customField.FieldType : "text";
+                                                            <input id="@customId" name="@customName" type="@inputType" data-custom-field="@customField.Key"
+                                                                   required="@customRequired" placeholder="@customField.Label" />
+                                                        }
+                                                    </div>
+                                                }
+                                            </div>
+                                        }
                                          </div>
                                     </section>
 
@@ -168,6 +205,10 @@
                                                             <th>Average Time / Transaction (In Minutes)</th>
                                                             <th>System / Tool Used</th>
                                                             <th>Work Mode</th>
+                                                            @foreach (var customField in employeeCustomFieldsB)
+                                                            {
+                                                                <th>@customField.Label</th>
+                                                            }
                                                             <th><span class="visually-hidden">Actions</span></th>
                                                         </tr>
                                                     </thead>
@@ -181,7 +222,7 @@
                                                             <td></td>
                                                             <td id="totalActive"></td>
                                                             <td id="totalAverage"></td>
-                                                            <td colspan="3"></td>
+                                                            <td colspan="@(3 + employeeCustomFieldsB.Count)"></td>
                                                         </tr>
                                                     </tfoot>
                                                 </table>
@@ -211,6 +252,34 @@
                                                                     placeholder="Write your response, or enter N/A"></textarea></div>
                                                                 </div>
                                                             }
+                                                        @foreach (var customField in employeeCustomFieldsC)
+                                                        {
+                                                            var customId = $"employee_custom_{customField.Key}";
+                                                            var customName = $"customFields[{customField.Key}]";
+                                                            var customRequired = customField.Required ? "required" : null;
+                                                            <div class="question-item custom-question-item">
+                                                                <span class="question-number">+</span>
+                                                                <div class="field">
+                                                                    <label for="@customId">@customField.Label @if (customField.Required) { <b>*</b> }</label>
+                                                                    @if (customField.FieldType == "dropdown")
+                                                                    {
+                                                                        <select id="@customId" name="@customName" data-custom-field="@customField.Key" required="@customRequired">
+                                                                            <option value="" selected disabled hidden>Choose @customField.Label</option>
+                                                                            @foreach (var option in customField.Options)
+                                                                            {
+                                                                                <option value="@option">@option</option>
+                                                                            }
+                                                                        </select>
+                                                                    }
+                                                                    else
+                                                                    {
+                                                                        var inputType = customField.FieldType is "number" or "date" or "time" ? customField.FieldType : "text";
+                                                                        <input id="@customId" name="@customName" type="@inputType" data-custom-field="@customField.Key"
+                                                                               required="@customRequired" placeholder="@customField.Label" />
+                                                                    }
+                                                                </div>
+                                                            </div>
+                                                        }
                                                         </div>
                                                 </div>
                                                     </section>
@@ -220,7 +289,6 @@
                                                         <div class="footer-actions">
                                                             <button class="button button-primary" type="submit" name="saveMode" value="submit">Submit</button>
                                                         </div>
-                                                        <p id="formMessage" class="form-message" role="alert" aria-live="polite"></p>
                                                     </footer>
                                                 </form>
                                                 <form id="logoutForm" asp-route="LogoutPage" method="post" hidden>@Html.AntiForgeryToken()
@@ -230,8 +298,12 @@
                                                     type="application/json">@Html.Raw(JsonSerializer.Serialize(ValidationFormViewModel.DepartmentRoles))</script>
                                             <script id="saved-employee-draft"
                                                     type="application/json">@Html.Raw(JsonSerializer.Serialize(employeeDraft))</script>
+                                            <script id="previous-employee-section-a"
+                                                    type="application/json">@Html.Raw(JsonSerializer.Serialize(employeePreviousSectionA))</script>
                                             <script id="tms-form-options"
                                                     type="application/json">@Html.Raw(JsonSerializer.Serialize(formOptions))</script>
+                                            <script id="tms-custom-fields"
+                                                    type="application/json">@Html.Raw(JsonSerializer.Serialize(employeeCustomFields.Select(field => new { key = field.Key, label = field.Label, fieldType = field.FieldType, required = field.Required, options = field.Options })))</script>
                                             <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
                                             <script src="~/js/employee-form.js" asp-append-version="true"></script>
                                             <script src="~/js/role-account-menu.js" asp-append-version="true"></script>

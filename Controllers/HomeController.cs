@@ -103,6 +103,7 @@ public class HomeController : Controller
             waitingCauses = settings.WaitingCauses.Select(option => new { value = option.Value, label = option.Label }),
             basisOptions = settings.BasisOptions
         };
+        ViewData["ValidationCustomFields"] = settings.ValidationCustomFields;
         return View(model);
     }
 
@@ -116,19 +117,47 @@ public class HomeController : Controller
         ViewData["EmployeeProfileDepartment"] = FormDepartmentDataNormalizer.NormalizeLabel(
             User.FindFirstValue("profile_department"));
         var draft = JsonSerializer.SerializeToElement<object?>(null);
-        if (!newForm && GetIdentity(out var userId, out var accessToken))
+        var previousSectionA = JsonSerializer.SerializeToElement<object?>(null);
+        if (GetIdentity(out var userId, out var accessToken))
         {
-            try
+            if (!newForm)
             {
-                draft = await _submissions.GetDraftDataAsync(userId, accessToken, cancellationToken) ?? draft;
+                try
+                {
+                    draft = await _submissions.GetDraftDataAsync(userId, accessToken, cancellationToken) ?? draft;
+                }
+                catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
+                {
+                    _logger.LogWarning(exception, "Could not load the signed-in employee's workday draft.");
+                    ViewData["EmployeeDraftError"] = "Your saved draft could not be loaded. You can keep editing and it will be saved again.";
+                }
             }
-            catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
+
+            var draftIsEmpty = draft.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined
+                || (draft.ValueKind == JsonValueKind.Object && !draft.EnumerateObject().Any());
+            if (newForm || draftIsEmpty)
             {
-                _logger.LogWarning(exception, "Could not load the signed-in employee's workday draft.");
-                ViewData["EmployeeDraftError"] = "Your saved draft could not be loaded. You can keep editing and it will be saved again.";
+                try
+                {
+                    var previousSubmission = (await _submissions.ListEmployeeSubmissionsAsync(
+                            userId, accessToken, cancellationToken))
+                        .OrderByDescending(record => record.CreatedAt)
+                        .ThenByDescending(record => record.Id)
+                        .FirstOrDefault();
+                    if (previousSubmission is not null)
+                    {
+                        previousSectionA = BuildEmployeeSectionAPrefill(previousSubmission, settings.EmployeeCustomFields);
+                        ViewData["EmployeePreviousSectionANotice"] = "Section A was prefilled from your latest submitted form. Study Date and Total Working Hours were left blank.";
+                    }
+                }
+                catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
+                {
+                    _logger.LogWarning(exception, "Could not load the signed-in employee's previous submission for Section A prefill.");
+                }
             }
         }
         ViewData["EmployeeDraft"] = draft;
+        ViewData["EmployeePreviousSectionA"] = previousSectionA;
         ViewData["TmsFormOptions"] = new
         {
             frequencies = settings.Frequencies,
@@ -136,6 +165,7 @@ public class HomeController : Controller
             waitingCauses = settings.WaitingCauses.Select(option => new { value = option.Value, label = option.Label }),
             basisOptions = settings.BasisOptions
         };
+        ViewData["EmployeeCustomFields"] = settings.EmployeeCustomFields;
             await AuditAsync("Submission", "Opened employee form", "Form");
         return View();
     }
@@ -453,6 +483,7 @@ public class HomeController : Controller
                     waitingCauses = settings.WaitingCauses.Select(option => new { value = option.Value, label = option.Label }),
                     basisOptions = settings.BasisOptions
                 };
+                ViewData["EmployeeCustomFields"] = settings.EmployeeCustomFields;
                 return View("Employee");
             }
             if (IsSupervisorAccount())
@@ -475,6 +506,7 @@ public class HomeController : Controller
                     waitingCauses = settings.WaitingCauses.Select(option => new { value = option.Value, label = option.Label }),
                     basisOptions = settings.BasisOptions
                 };
+                ViewData["ValidationCustomFields"] = settings.ValidationCustomFields;
                 return View("Index", model);
             }
             return Forbid();
@@ -527,7 +559,7 @@ public class HomeController : Controller
 
         try
         {
-            await _submissions.SaveDraftDataAsync(userId, assignedFormData, accessToken, cancellationToken);
+            await _submissions.SaveEmployeeDraftDataAsync(userId, assignedFormData, accessToken, cancellationToken);
             if (ShouldRecordDraftAudit(userId))
                 await AuditAsync("Drafts", "Saved employee form draft", "Draft", null, "Workday draft saved after one minute of inactivity.");
             return NoContent();
@@ -1334,6 +1366,55 @@ public class HomeController : Controller
         return string.IsNullOrWhiteSpace(safeName)
             ? "Employee"
             : safeName[..Math.Min(safeName.Length, 31)];
+    }
+
+    private static JsonElement BuildEmployeeSectionAPrefill(
+        EmployeeSubmission submission,
+        IReadOnlyList<AdminCustomFieldDefinition> customFieldDefinitions)
+    {
+        EmployeeFormDataViewModel form;
+        try
+        {
+            form = submission.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
+                ? new EmployeeFormDataViewModel()
+                : submission.FormData.Deserialize<EmployeeFormDataViewModel>(
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                    ?? new EmployeeFormDataViewModel();
+        }
+        catch (JsonException)
+        {
+            form = new EmployeeFormDataViewModel();
+        }
+        var employeeName = string.IsNullOrWhiteSpace(form.Fields.EmployeeName)
+            ? submission.EmployeeName
+            : form.Fields.EmployeeName;
+        var nameParts = SplitEmployeeName(employeeName);
+        var sectionACustomFields = customFieldDefinitions
+            .Where(field => string.Equals(field.Section, "A", StringComparison.OrdinalIgnoreCase))
+            .Where(field => form.CustomFields.ContainsKey(field.Key))
+            .ToDictionary(field => field.Key, field => form.CustomFields[field.Key], StringComparer.OrdinalIgnoreCase);
+
+        return JsonSerializer.SerializeToElement(new
+        {
+            fields = new
+            {
+                employeeName,
+                employeeFirstName = string.IsNullOrWhiteSpace(form.Fields.EmployeeFirstName)
+                    ? nameParts.GivenNames
+                    : form.Fields.EmployeeFirstName,
+                employeeLastName = string.IsNullOrWhiteSpace(form.Fields.EmployeeLastName)
+                    ? nameParts.Surname
+                    : form.Fields.EmployeeLastName,
+                departmentTeam = submission.Department,
+                positionRole = string.IsNullOrWhiteSpace(form.Fields.PositionRole)
+                    ? submission.Position
+                    : form.Fields.PositionRole,
+                immediateSupervisor = form.Fields.ImmediateSupervisor,
+                studyDate = string.Empty,
+                totalWorkingHours = string.Empty
+            },
+            customFields = sectionACustomFields
+        });
     }
 
     private static (string Surname, string GivenNames) SplitEmployeeName(string name)

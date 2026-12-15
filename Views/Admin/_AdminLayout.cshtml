@@ -75,8 +75,8 @@
                 <a class="admin-sidebar-link" asp-route="AdminReportsPage" title="Reports"
                    aria-current="@(currentAction == "Reports" ? "page" : null)">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M5 3.5h9l5 5V20.5H5z" />
-                        <path d="M14 3.5v5h5M8.5 16v-3M12 16v-5M15.5 16v-7" />
+                        <path d="M4 19.5h16M6.5 17V10M11 17V6.5M15.5 17v-4M20 17V4.5" />
+                        <path d="M5.5 8.5 10 5l4.5 3 4-4" />
                     </svg>
                     <span>Reports</span>
                 </a>
@@ -84,8 +84,8 @@
                 <a class="admin-sidebar-link" asp-route="AdminAuditPage" title="Audit Logs"
                    aria-current="@(currentAction == "Audit" ? "page" : null)">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M5 4.5h14v15H5z" />
-                        <path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4" />
+                        <circle cx="10.5" cy="10.5" r="6.5" />
+                        <path d="m15.5 15.5 4.5 4.5M10.5 7v3.8l2.5 1.7" />
                     </svg>
                     <span>Audit Logs</span>
                 </a>
@@ -93,16 +93,28 @@
                 <a class="admin-sidebar-link" asp-route="AdminFormPreviewPage" title="Form Preview"
                    aria-current="@(currentAction == "FormPreview" ? "page" : null)">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <rect x="4" y="3" width="16" height="18" rx="2" />
-                        <path d="M8 8h8M8 12h8M8 16h5" />
+                        <path d="M3 12s3.2-5.5 9-5.5S21 12 21 12s-3.2 5.5-9 5.5S3 12 3 12Z" />
+                        <circle cx="12" cy="12" r="2.5" />
                     </svg>
                     <span>Form Preview</span>
                 </a>
 
+                <a class="admin-sidebar-link" asp-route="AdminFormConfigurationPage" title="Form Configuration"
+                   aria-current="@(currentAction == "FormConfiguration" ? "page" : null)">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M4 5h16M4 12h16M4 19h16" />
+                        <circle cx="9" cy="5" r="2" />
+                        <circle cx="15" cy="12" r="2" />
+                        <circle cx="11" cy="19" r="2" />
+                    </svg>
+                    <span>Form Configuration</span>
+                </a>
+
                 <a class="admin-sidebar-link" asp-route="AdminSettingsPage" title="Settings"
                    aria-current="@(currentAction == "Settings" ? "page" : null)">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M3 12a1 1 0 0 1 1 1h12a1 1 0 0 1 0 2h-2a1 1 0 0 1-1-1H4a1 1 0 0 1-1-1zm0-6a1 1 0 0 1 1 1h12a1 1 0 0 1 0 2h-2a1 1 0 0 1-1-1H4a1 1 0 0 1-1-1zm6 12a1 1 0 0 1 1 1h4a1 1 0 0 1 0 2h-2a1 1 0 0 1-1-1H4a1 1 0 0 1-1-1zm-6-8a1 1 0 0 0-1 1v2h2V4a1 1 0 0 0-2 0zM7 4.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5z" />
+                    <svg viewBox="0 0 24 24" aria-hidden="true" data-sidebar-icon="settings">
+                        <path d="M9.7 3.7 10.6 2h2.8l.9 1.7 1.8.8 1.9-.4 2 2-1 1.6.7 1.9 1.7.9v2.8l-1.7.9-.7 1.9 1 1.6-2 2-1.9-.4-1.8.8-.9 1.7h-2.8l-.9-1.7-1.8-.8-1.9.4-2-2 1-1.6-.7-1.9-1.7-.9v-2.8l1.7-.9.7-1.9-1-1.6 2-2 1.9.4 1.8-.8Z" />
+                        <circle cx="12" cy="12" r="3" />
                     </svg>
                     <span>Settings</span>
                 </a>

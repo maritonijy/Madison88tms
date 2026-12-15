@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace SupervisorValidation.Models;
 
@@ -18,6 +19,10 @@ public sealed class AdminSettingsDocument
     public List<AdminChoiceOption> WaitingCauses { get; set; } = [];
     public List<string> WorkModes { get; set; } = [];
     public List<string> BasisOptions { get; set; } = [];
+    public List<string> EmployeeQuestions { get; set; } = [];
+    public List<string> ValidationQuestions { get; set; } = [];
+    public List<AdminCustomFieldDefinition> EmployeeCustomFields { get; set; } = [];
+    public List<AdminCustomFieldDefinition> ValidationCustomFields { get; set; } = [];
 
     public static AdminSettingsDocument CreateDefault() => new()
     {
@@ -42,7 +47,9 @@ public sealed class AdminSettingsDocument
             new("N", "None")
         ],
         WorkModes = ["Manual", "System-assisted", "Both"],
-        BasisOptions = ["System Report", "Observed", "Estimate"]
+        BasisOptions = ["System Report", "Observed", "Estimate"],
+        EmployeeQuestions = EmployeeFormDataViewModel.Questions.ToList(),
+        ValidationQuestions = ValidationFormViewModel.Questions.ToList()
     };
 }
 
@@ -50,6 +57,25 @@ public sealed class AdminChoiceOption(string value, string label)
 {
     public string Value { get; set; } = value;
     public string Label { get; set; } = label;
+}
+
+public sealed class AdminCustomFieldDefinition
+{
+    public string Key { get; set; } = string.Empty;
+    public string Label { get; set; } = string.Empty;
+    public string Section { get; set; } = "A";
+    public string FieldType { get; set; } = "text";
+    public bool Required { get; set; }
+    public List<string> Options { get; set; } = [];
+    [JsonIgnore]
+    public string OptionsText { get; set; } = string.Empty;
+}
+
+public sealed class AdminCustomFieldRowViewModel
+{
+    public AdminCustomFieldDefinition Field { get; init; } = new();
+    public string Prefix { get; init; } = string.Empty;
+    public int Index { get; init; }
 }
 
 public sealed class AdminSettingsViewModel
@@ -67,6 +93,10 @@ public sealed class AdminSettingsViewModel
     public string WaitingCausesText { get; init; } = string.Empty;
     public string WorkModesText { get; init; } = string.Empty;
     public string BasisOptionsText { get; init; } = string.Empty;
+    public string EmployeeQuestionsText { get; init; } = string.Empty;
+    public string ValidationQuestionsText { get; init; } = string.Empty;
+    public List<AdminCustomFieldDefinition> EmployeeCustomFields { get; init; } = [];
+    public List<AdminCustomFieldDefinition> ValidationCustomFields { get; init; } = [];
     public bool IsStored { get; init; }
     public string? StorageWarning { get; init; }
 
@@ -87,6 +117,10 @@ public sealed class AdminSettingsViewModel
             settings.WaitingCauses.Select(option => $"{option.Value} | {option.Label}")),
         WorkModesText = string.Join(Environment.NewLine, settings.WorkModes),
         BasisOptionsText = string.Join(Environment.NewLine, settings.BasisOptions),
+        EmployeeQuestionsText = string.Join(Environment.NewLine, settings.EmployeeQuestions),
+        ValidationQuestionsText = string.Join(Environment.NewLine, settings.ValidationQuestions),
+        EmployeeCustomFields = settings.EmployeeCustomFields,
+        ValidationCustomFields = settings.ValidationCustomFields,
         IsStored = isStored,
         StorageWarning = warning
     };
@@ -129,6 +163,8 @@ public sealed class AdminSettingsPostModel
 
     [Required]
     public string BasisOptionsText { get; set; } = string.Empty;
+    public string EmployeeQuestionsText { get; set; } = string.Empty;
+    public string ValidationQuestionsText { get; set; } = string.Empty;
 
     public AdminSettingsDocument ToDocument()
     {
@@ -146,7 +182,9 @@ public sealed class AdminSettingsPostModel
             Frequencies = ParseLines(FrequenciesText),
             WaitingCauses = ParseChoiceOptions(WaitingCausesText),
             WorkModes = ParseLines(WorkModesText),
-            BasisOptions = ParseLines(BasisOptionsText)
+            BasisOptions = ParseLines(BasisOptionsText),
+            EmployeeQuestions = ParseLines(EmployeeQuestionsText),
+            ValidationQuestions = ParseLines(ValidationQuestionsText)
         };
 
         return settings;
@@ -233,5 +271,62 @@ public sealed class AdminSettingsSectionPostModel
             default:
                 throw new ArgumentException("The selected settings section is not supported.", nameof(Section));
         }
+    }
+}
+
+public sealed class AdminFormConfigurationViewModel
+{
+    public string DepartmentPositionsText { get; init; } = string.Empty;
+    public string EmployeeQuestionsText { get; init; } = string.Empty;
+    public string ValidationQuestionsText { get; init; } = string.Empty;
+    public string FrequenciesText { get; init; } = string.Empty;
+    public string WaitingCausesText { get; init; } = string.Empty;
+    public string WorkModesText { get; init; } = string.Empty;
+    public string BasisOptionsText { get; init; } = string.Empty;
+    public List<AdminCustomFieldDefinition> EmployeeCustomFields { get; init; } = [];
+    public List<AdminCustomFieldDefinition> ValidationCustomFields { get; init; } = [];
+    public string? Notice { get; init; }
+    public string? Error { get; init; }
+
+    public static AdminFormConfigurationViewModel From(
+        AdminSettingsDocument settings,
+        string? notice = null,
+        string? error = null) => new()
+    {
+        DepartmentPositionsText = string.Join(Environment.NewLine,
+            settings.DepartmentPositions.Select(entry => $"{entry.Key} | {string.Join(" | ", entry.Value)}")),
+        EmployeeQuestionsText = string.Join(Environment.NewLine, settings.EmployeeQuestions),
+        ValidationQuestionsText = string.Join(Environment.NewLine, settings.ValidationQuestions),
+        FrequenciesText = string.Join(Environment.NewLine, settings.Frequencies),
+        WaitingCausesText = string.Join(Environment.NewLine,
+            settings.WaitingCauses.Select(option => $"{option.Value} | {option.Label}")),
+        WorkModesText = string.Join(Environment.NewLine, settings.WorkModes),
+        BasisOptionsText = string.Join(Environment.NewLine, settings.BasisOptions),
+        EmployeeCustomFields = settings.EmployeeCustomFields,
+        ValidationCustomFields = settings.ValidationCustomFields,
+        Notice = notice,
+        Error = error
+    };
+}
+
+public sealed class AdminFormConfigurationPostModel
+{
+    [Required] public string DepartmentPositionsText { get; set; } = string.Empty;
+    [Required] public string EmployeeQuestionsText { get; set; } = string.Empty;
+    [Required] public string ValidationQuestionsText { get; set; } = string.Empty;
+    [Required] public string FrequenciesText { get; set; } = string.Empty;
+    [Required] public string WaitingCausesText { get; set; } = string.Empty;
+    [Required] public string WorkModesText { get; set; } = string.Empty;
+    [Required] public string BasisOptionsText { get; set; } = string.Empty;
+
+    public void ApplyTo(AdminSettingsDocument settings)
+    {
+        settings.DepartmentPositions = AdminSettingsPostModel.ParseDepartmentPositions(DepartmentPositionsText);
+        settings.EmployeeQuestions = AdminSettingsPostModel.ParseLines(EmployeeQuestionsText);
+        settings.ValidationQuestions = AdminSettingsPostModel.ParseLines(ValidationQuestionsText);
+        settings.Frequencies = AdminSettingsPostModel.ParseLines(FrequenciesText);
+        settings.WaitingCauses = AdminSettingsPostModel.ParseChoiceOptions(WaitingCausesText);
+        settings.WorkModes = AdminSettingsPostModel.ParseLines(WorkModesText);
+        settings.BasisOptions = AdminSettingsPostModel.ParseLines(BasisOptionsText);
     }
 }

@@ -11,6 +11,9 @@ public sealed class ValidationFormViewModel : IValidatableObject
     [JsonPropertyName("employee_submission_id")]
     public Guid? EmployeeSubmissionId { get; set; }
 
+    [JsonPropertyName("custom_fields")]
+    public Dictionary<string, string> CustomFields { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     private static readonly Dictionary<string, string[]> _departmentRoles =
         new(StringComparer.OrdinalIgnoreCase)
         {
@@ -130,6 +133,7 @@ public sealed class ValidationFormViewModel : IValidatableObject
         _waitingCauseOptions = NormalizeChoiceOptions(settings.WaitingCauses, _waitingCauseOptions);
         _workModes = NormalizeOptions(settings.WorkModes, _workModes);
         _basisOptions = NormalizeOptions(settings.BasisOptions, _basisOptions);
+        _questions = NormalizeOptions(settings.ValidationQuestions, _questions);
     }
 
     private static string[] NormalizeOptions(IEnumerable<string> values, string[] fallback) =>
@@ -373,6 +377,9 @@ public sealed class ValidationTaskRow
 
     [Required]
     public string Basis { get; set; } = string.Empty;
+
+    [JsonPropertyName("custom_fields")]
+    public Dictionary<string, string> CustomFields { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 public sealed class ValidationAnswer

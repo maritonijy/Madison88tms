@@ -879,6 +879,58 @@ public sealed class AdminController(
         });
     }
 
+    [HttpGet("/admin/form-configuration", Name = "AdminFormConfigurationPage")]
+    public async Task<IActionResult> FormConfiguration(CancellationToken cancellationToken)
+    {
+        var document = await settings.GetAsync(cancellationToken);
+        await AuditAsync("Admin", "Viewed form configuration", "FormConfiguration", null, string.Empty);
+        return View(AdminFormConfigurationViewModel.From(document));
+    }
+
+    [HttpPost("/admin/form-configuration/save", Name = "AdminSaveFormConfiguration")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveFormConfiguration(
+        AdminFormConfigurationPostModel model,
+        CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["AdminFormConfigurationError"] = "Complete each configuration area before saving.";
+            return RedirectToRoute("AdminFormConfigurationPage");
+        }
+
+        var document = await settings.GetAsync(cancellationToken);
+        var before = JsonSerializer.Serialize(document);
+        model.ApplyTo(document);
+        var after = JsonSerializer.Serialize(document);
+        if (string.Equals(before, after, StringComparison.Ordinal))
+        {
+            TempData["AdminFormConfigurationNotice"] =
+                "No configuration changes were made. The existing configuration was kept.";
+            TempData["AdminFormConfigurationNoChanges"] = "true";
+            await AuditAsync("Admin", "No form configuration changes", "FormConfiguration", null,
+                "Save was requested without changing the existing form configuration.");
+            return RedirectToRoute("AdminFormConfigurationPage");
+        }
+
+        var result = await settings.SaveAsync(document, cancellationToken);
+        if (!result.Saved)
+        {
+            TempData["AdminFormConfigurationError"] =
+                result.Warning ?? "Form configuration could not be saved.";
+            await AuditAsync("Admin", "Failed to save form configuration", "FormConfiguration", null,
+                result.Warning ?? "Unknown form configuration storage error.", false);
+            return RedirectToRoute("AdminFormConfigurationPage");
+        }
+
+        TempData["AdminFormConfigurationNotice"] =
+            "Form configuration saved. New forms will use the updated questions and choices.";
+        TempData.Remove("AdminFormConfigurationNoChanges");
+        await AuditAsync("Admin", "Updated form configuration", "FormConfiguration", null,
+            $"Updated {document.EmployeeQuestions.Count} employee question(s), {document.ValidationQuestions.Count} validation question(s), and shared form choices.");
+        return RedirectToRoute("AdminFormConfigurationPage");
+    }
+
     [HttpGet("/admin/form-preview/content", Name = "AdminFormPreviewContentPage")]
     public async Task<IActionResult> FormPreviewContent(
         [FromQuery] string? module = "employee",
@@ -910,6 +962,8 @@ public sealed class AdminController(
             waitingCauses = settingsDocument.WaitingCauses.Select(option => new { value = option.Value, label = option.Label }),
             basisOptions = settingsDocument.BasisOptions
         };
+        ViewData["EmployeeCustomFields"] = settingsDocument.EmployeeCustomFields;
+        ViewData["ValidationCustomFields"] = settingsDocument.ValidationCustomFields;
 
         if (selectedModule == "myforms")
         {

@@ -61,6 +61,7 @@ public sealed class AdminSettingsStore(IHostEnvironment environment, ILogger<Adm
 
             settings = Normalize(settings);
             ValidationFormViewModel.ApplySettings(settings);
+            EmployeeFormDataViewModel.ApplySettings(settings);
             _cached = settings;
             return settings;
         }
@@ -94,6 +95,7 @@ public sealed class AdminSettingsStore(IHostEnvironment environment, ILogger<Adm
             _hasPersistedSettings = true;
             _storageWarning = null;
             ValidationFormViewModel.ApplySettings(normalized);
+            EmployeeFormDataViewModel.ApplySettings(normalized);
             return (true, null);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
@@ -122,8 +124,49 @@ public sealed class AdminSettingsStore(IHostEnvironment environment, ILogger<Adm
         settings.WaitingCauses = NormalizeChoiceList(settings.WaitingCauses, defaults.WaitingCauses);
         settings.WorkModes = NormalizeList(settings.WorkModes, defaults.WorkModes);
         settings.BasisOptions = NormalizeList(settings.BasisOptions, defaults.BasisOptions);
+        settings.EmployeeQuestions = NormalizeList(settings.EmployeeQuestions, defaults.EmployeeQuestions);
+        settings.ValidationQuestions = NormalizeList(settings.ValidationQuestions, defaults.ValidationQuestions);
+        settings.EmployeeCustomFields = NormalizeCustomFields(settings.EmployeeCustomFields);
+        settings.ValidationCustomFields = NormalizeCustomFields(settings.ValidationCustomFields);
         return settings;
     }
+
+    private static List<AdminCustomFieldDefinition> NormalizeCustomFields(
+        IEnumerable<AdminCustomFieldDefinition>? fields) =>
+        fields?
+            .Where(field => !string.IsNullOrWhiteSpace(field.Key) && !string.IsNullOrWhiteSpace(field.Label))
+            .Select(field => new AdminCustomFieldDefinition
+            {
+                Key = NormalizeKey(field.Key),
+                Label = field.Label.Trim(),
+                Section = NormalizeSection(field.Section),
+                FieldType = NormalizeFieldType(field.FieldType),
+                Required = field.Required,
+                Options = (string.IsNullOrWhiteSpace(field.OptionsText)
+                        ? (IEnumerable<string>)(field.Options ?? [])
+                        : field.OptionsText.Split([",", "\r\n", "\n"], StringSplitOptions.RemoveEmptyEntries))
+                    .Select(option => option.Trim())
+                    .Where(option => option.Length > 0)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList()
+            })
+            .Where(field => field.Key.Length > 0)
+            .GroupBy(field => field.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.First())
+            .ToList() ?? [];
+
+    private static string NormalizeKey(string value) =>
+        new string(value.Trim().ToLowerInvariant()
+            .Select(character => char.IsLetterOrDigit(character) ? character : '_')
+            .ToArray()).Trim('_');
+
+    private static string NormalizeFieldType(string? value) =>
+        value?.Trim().ToLowerInvariant() is "dropdown" or "number" or "date" or "time"
+            ? value.Trim().ToLowerInvariant()
+            : "text";
+
+    private static string NormalizeSection(string? value) =>
+        value?.Trim().ToUpperInvariant() is "B" or "C" ? value.Trim().ToUpperInvariant() : "A";
 
     private static List<AdminChoiceOption> NormalizeChoiceList(
         IEnumerable<AdminChoiceOption>? value,

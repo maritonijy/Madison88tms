@@ -219,6 +219,21 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
 
     public async Task SaveDraftDataAsync(Guid userId, JsonElement formData, string accessToken, CancellationToken cancellationToken = default)
     {
+        await SaveDraftDataAsync(userId, formData, accessToken, includeEmployeeSubmissionId: true, cancellationToken: cancellationToken);
+    }
+
+    public async Task SaveEmployeeDraftDataAsync(Guid userId, JsonElement formData, string accessToken, CancellationToken cancellationToken = default)
+    {
+        await SaveDraftDataAsync(userId, formData, accessToken, includeEmployeeSubmissionId: false, cancellationToken: cancellationToken);
+    }
+
+    private async Task SaveDraftDataAsync(
+        Guid userId,
+        JsonElement formData,
+        string accessToken,
+        bool includeEmployeeSubmissionId,
+        CancellationToken cancellationToken)
+    {
         var projectUrl = GetProjectUrl();
         Guid? employeeSubmissionId = null;
         if (formData.ValueKind == JsonValueKind.Object
@@ -231,13 +246,15 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
 
         using var request = CreateRequest(HttpMethod.Post,
             new Uri(projectUrl, "/rest/v1/validation_drafts?on_conflict=user_id"), accessToken);
-        request.Content = JsonContent.Create(new
+        var payload = new Dictionary<string, object?>
         {
-            user_id = userId,
-            employee_submission_id = employeeSubmissionId,
-            form_data = formData,
-            updated_at = DateTimeOffset.UtcNow
-        });
+            ["user_id"] = userId,
+            ["form_data"] = formData,
+            ["updated_at"] = DateTimeOffset.UtcNow
+        };
+        if (includeEmployeeSubmissionId)
+            payload["employee_submission_id"] = employeeSubmissionId;
+        request.Content = JsonContent.Create(payload);
         request.Headers.Add("Prefer", "resolution=merge-duplicates,return=minimal");
         using var response = await http.SendAsync(request, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);

@@ -109,6 +109,16 @@
                     <div><dt>Immediate Supervisor</dt><dd>@Display(employeeFields.ImmediateSupervisor)</dd></div>
                     <div><dt>Total Working Hours</dt><dd>@Display(employeeFields.TotalWorkingHours)</dd></div>
                 </dl>
+                @if (employee.CustomFields.Count > 0)
+                {
+                    <h3 class="record-subheading">Additional fields</h3>
+                    <dl class="record-metadata">
+                        @foreach (var customField in employee.CustomFields)
+                        {
+                            <div><dt>@customField.Key</dt><dd>@Display(customField.Value)</dd></div>
+                        }
+                    </dl>
+                }
             }
             else if (supervisor is not null)
             {
@@ -118,6 +128,16 @@
                     <div><dt>Team Headcount (FTE)</dt><dd>@supervisor.Headcount.ToString("0.##", CultureInfo.InvariantCulture)</dd></div>
                     <div><dt>Employees Included</dt><dd>@supervisor.EmployeeCount</dd></div>
                 </dl>
+                @if (supervisor.CustomFields.Count > 0)
+                {
+                    <h3 class="record-subheading">Additional fields</h3>
+                    <dl class="record-metadata">
+                        @foreach (var customField in supervisor.CustomFields)
+                        {
+                            <div><dt>@customField.Key</dt><dd>@Display(customField.Value)</dd></div>
+                        }
+                    </dl>
+                }
             }
         </section>
 
@@ -133,7 +153,7 @@
                 {
                     <div class="records-table-wrap">
                         <table class="records-table form-detail-table">
-                            <thead><tr><th>Core Task</th><th>Start-End Time</th><th>Frequency</th><th>Volume</th><th>Duration</th><th>Waiting / Delay</th><th>Delay Cause</th><th>Active Time</th><th>Average / Transaction</th><th>System / Tool</th><th>Work Mode</th></tr></thead>
+                            <thead><tr><th>Core Task</th><th>Start-End Time</th><th>Frequency</th><th>Volume</th><th>Duration</th><th>Waiting / Delay</th><th>Delay Cause</th><th>Active Time</th><th>Average / Transaction</th><th>System / Tool</th><th>Work Mode</th><th>Additional fields</th></tr></thead>
                             <tbody>
                                 @foreach (var activity in employeeActivities)
                                 {
@@ -149,10 +169,11 @@
                                         <td>@DecimalHours(activity.AverageActiveMinutes)</td>
                                         <td>@Display(activity.SystemUsed)</td>
                                         <td>@Display(activity.WorkMode)</td>
+                                        <td>@(activity.CustomFields.Count == 0 ? "—" : string.Join("; ", activity.CustomFields.Select(field => $"{field.Key}: {Display(field.Value)}")))</td>
                                     </tr>
                                 }
                             </tbody>
-                            <tfoot><tr><th colspan="3">Totals</th><td>@employeeTotalVolume.ToString("0.##", CultureInfo.InvariantCulture)</td><td>@DecimalHours(employeeTotalDuration)</td><td>@DecimalHours(employeeTotalWaiting)</td><td>—</td><td>@DecimalHours(employeeTotalActive)</td><td>@DecimalHours(employeeTotalVolume == 0 ? 0 : employeeTotalActive / employeeTotalVolume)</td><td colspan="2">—</td></tr></tfoot>
+                            <tfoot><tr><th colspan="3">Totals</th><td>@employeeTotalVolume.ToString("0.##", CultureInfo.InvariantCulture)</td><td>@DecimalHours(employeeTotalDuration)</td><td>@DecimalHours(employeeTotalWaiting)</td><td>—</td><td>@DecimalHours(employeeTotalActive)</td><td>@DecimalHours(employeeTotalVolume == 0 ? 0 : employeeTotalActive / employeeTotalVolume)</td><td colspan="3">—</td></tr></tfoot>
                         </table>
                     </div>
                 }
@@ -180,7 +201,7 @@
                 {
                     <div class="records-table-wrap">
                         <table class="records-table form-detail-table">
-                            <thead><tr><th>Task / Process</th><th>Task %</th><th>Frequency</th><th>Volume / Day</th><th>Average Decimal Hours</th><th>Start</th><th>End</th><th>Team %</th><th>Matches Employee Log</th><th>Difference / Remarks</th><th>Waiting Cause</th><th>Rework %</th><th>Work Mode</th><th>Basis</th></tr></thead>
+                            <thead><tr><th>Task / Process</th><th>Task %</th><th>Frequency</th><th>Volume / Day</th><th>Average Decimal Hours</th><th>Start</th><th>End</th><th>Team %</th><th>Matches Employee Log</th><th>Difference / Remarks</th><th>Waiting Cause</th><th>Rework %</th><th>Work Mode</th><th>Basis</th><th>Additional fields</th></tr></thead>
                             <tbody>
                                 @foreach (var row in supervisorRows)
                                 {
@@ -192,10 +213,11 @@
                                         <td>@row.TeamPercentage.ToString("0.##")%</td><td>@Display(row.LogMatch)</td><td>@Display(row.Difference)</td>
                                         <td>@Display(row.WaitingCause)@(row.WaitingCause == "Other (Specify)" && !string.IsNullOrWhiteSpace(row.OtherCause) ? $": {row.OtherCause}" : "")</td>
                                         <td>@row.ReworkPercentage.ToString("0.##")%</td><td>@Display(row.WorkMode)</td><td>@Display(row.Basis)</td>
+                                        <td>@(row.CustomFields.Count == 0 ? "—" : string.Join("; ", row.CustomFields.Select(field => $"{field.Key}: {Display(field.Value)}")))</td>
                                     </tr>
                                 }
                             </tbody>
-                            <tfoot><tr><th>Totals / Averages</th><td>@supervisorAverageTaskPercentage.ToString("0.##", CultureInfo.InvariantCulture)%</td><td>—</td><td>@supervisorTotalVolume</td><td>@supervisorRows.Sum(row => row.AverageDecimalHours).ToString("0.00", CultureInfo.InvariantCulture) hours</td><td colspan="2">@supervisorTotalDurationHours.ToString("0.00", CultureInfo.InvariantCulture) hours</td><td>@supervisorAverageTeamPercentage.ToString("0.##", CultureInfo.InvariantCulture)%</td><td>—</td><td>—</td><td>—</td><td>@supervisorAverageReworkPercentage.ToString("0.##", CultureInfo.InvariantCulture)%</td><td colspan="2">—</td></tr></tfoot>
+                            <tfoot><tr><th>Totals / Averages</th><td>@supervisorAverageTaskPercentage.ToString("0.##", CultureInfo.InvariantCulture)%</td><td>—</td><td>@supervisorTotalVolume</td><td>@supervisorRows.Sum(row => row.AverageDecimalHours).ToString("0.00", CultureInfo.InvariantCulture) hours</td><td colspan="2">@supervisorTotalDurationHours.ToString("0.00", CultureInfo.InvariantCulture) hours</td><td>@supervisorAverageTeamPercentage.ToString("0.##", CultureInfo.InvariantCulture)%</td><td>—</td><td>—</td><td>—</td><td>@supervisorAverageReworkPercentage.ToString("0.##", CultureInfo.InvariantCulture)%</td><td colspan="3">—</td></tr></tfoot>
                         </table>
                     </div>
                 }

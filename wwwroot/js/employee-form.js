@@ -7,6 +7,8 @@
     const rows = document.getElementById("activityRows");
     const roleMap = JSON.parse(document.getElementById("department-roles").textContent);
     const formOptions = JSON.parse(document.getElementById("tms-form-options")?.textContent || "{}");
+    const configuredCustomFields = JSON.parse(document.getElementById("tms-custom-fields")?.textContent || "[]");
+    const configuredCustomFieldsB = configuredCustomFields.filter(field => field.section === "B");
     const configuredFrequencies = Array.isArray(formOptions.frequencies) && formOptions.frequencies.length
         ? formOptions.frequencies
         : ["Daily", "Weekly", "Monthly", "Quarterly", "Per season (FS)", "Per season (SS)", "Semi-annual", "Annually"];
@@ -26,7 +28,6 @@
             { value: "E", label: "Other (specify)" },
             { value: "N", label: "None" }
         ];
-    const message = document.getElementById("formMessage");
     const activityMessage = document.getElementById("activityMessage");
     const draftStatus = document.getElementById("draftStatus");
     const draftToken = form.querySelector('input[name="__RequestVerificationToken"]')?.value || "";
@@ -36,6 +37,27 @@
     let draftAuditTimer;
     let draftAuditRequested = false;
     let draftQueue = Promise.resolve(true);
+    let feedbackDialog;
+    let feedbackTimer;
+
+    function showFormFeedback(title, text, kind = "error", duration = 2000) {
+        if (!feedbackDialog) {
+            feedbackDialog = document.createElement("dialog");
+            feedbackDialog.className = "form-feedback-dialog";
+            feedbackDialog.setAttribute("aria-live", "assertive");
+            document.body.append(feedbackDialog);
+        }
+
+        clearTimeout(feedbackTimer);
+        feedbackDialog.className = `form-feedback-dialog form-feedback-${kind}`;
+        feedbackDialog.innerHTML = `<div class="form-feedback-content"><p>${escapeHtml(text)}</p></div>`;
+        if (!feedbackDialog.open && typeof feedbackDialog.showModal === "function") feedbackDialog.showModal();
+        else feedbackDialog.setAttribute("open", "");
+        feedbackTimer = window.setTimeout(() => {
+            if (feedbackDialog?.open) feedbackDialog.close();
+            else feedbackDialog?.removeAttribute("open");
+        }, duration);
+    }
 
     const taskCatalogRequest = fetch("/core-task-catalog.json")
         .then(response => {
@@ -74,6 +96,16 @@
         return fileToken(surname.charAt(0).toUpperCase() + surname.slice(1).toLowerCase());
     };
     const selectOptions = (values, placeholder) => `<option value="" disabled hidden selected>${placeholder}</option>${values.map(value => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join("")}`;
+    const customFieldMarkup = (field, prefix, value = "") => {
+        const name = `${prefix}.CustomFields[${field.key}]`;
+        const required = field.required ? "required" : "";
+        if (field.fieldType === "dropdown") {
+            const options = (field.options || []).map(option => `<option value="${escapeHtml(option)}" ${String(option) === String(value) ? "selected" : ""}>${escapeHtml(option)}</option>`).join("");
+            return `<select name="${name}" data-row-custom-field="${escapeHtml(field.key)}" ${required} aria-label="${escapeHtml(field.label)}"><option value="" disabled hidden ${value ? "" : "selected"}>Choose ${escapeHtml(field.label)}</option>${options}</select>`;
+        }
+        const inputType = ["number", "date", "time"].includes(field.fieldType) ? field.fieldType : "text";
+        return `<input type="${inputType}" name="${name}" value="${escapeHtml(value)}" data-row-custom-field="${escapeHtml(field.key)}" ${required} placeholder="${escapeHtml(field.label)}" aria-label="${escapeHtml(field.label)}">`;
+    };
     const delayCauseOptions = () => configuredDelayCauses
         .map(option => `<option value="${escapeHtml(option.value)}">${escapeHtml(option.label)}</option>`)
         .join("");
@@ -149,6 +181,7 @@
             <td><input class="average-hours" name="${prefix}.AverageActiveMinutes" placeholder="Calculated automatically" readonly aria-label="Average active time per transaction in decimal hours"></td>
             <td><input class="system-input" name="${prefix}.SystemUsed" required placeholder="N/A if none" aria-label="System or tool used"></td>
             <td><select name="${prefix}.WorkMode" required aria-label="Work mode">${selectOptions(configuredWorkModes, "Choose work mode")}</select></td>
+            ${configuredCustomFieldsB.map(field => `<td>${customFieldMarkup(field, prefix, initial.customFields?.[field.key] || "")}</td>`).join("")}
             <td><button type="button" class="remove-activity" aria-label="Remove activity row">×</button></td>
         </tr>`;
     }
@@ -298,10 +331,14 @@
             ["delayCause", row.querySelector(".delay-cause").value], ["otherDelayCause", row.querySelector(".other-delay").value],
             ["activeHours", ((Number(row.querySelector(".active-hours").dataset.minutes) / 60) || 0).toFixed(2)],
             ["averageActiveHours", ((Number(row.querySelector(".average-hours").dataset.minutes) / 60) || 0).toFixed(2)],
-            ["systemUsed", row.querySelector(".system-input").value], ["workMode", row.querySelector('[name$=".WorkMode"]').value]
+            ["systemUsed", row.querySelector(".system-input").value], ["workMode", row.querySelector('[name$=".WorkMode"]').value],
+            ["customFields", Object.fromEntries([...row.querySelectorAll("[data-row-custom-field]")]
+                .map(field => [field.dataset.rowCustomField, field.value]))]
         ]));
         const answers = [...form.querySelectorAll('textarea[name="answers"]')].map(field => field.value);
-        return { fields, activities, answers };
+        const customFields = Object.fromEntries([...form.querySelectorAll("[data-custom-field]")]
+            .map(field => [field.dataset.customField, field.value]));
+        return { fields, activities, answers, customFields };
     }
 
     function restoreDraft(saved) {
@@ -318,11 +355,38 @@
             rows.replaceChildren();
             (saved.activities?.length ? saved.activities : [{}]).forEach(activity => addRow(activity));
             form.querySelectorAll('textarea[name="answers"]').forEach((field, index) => field.value = saved.answers?.[index] || "");
+            for (const [key, value] of Object.entries(saved.customFields || {})) {
+                const field = [...form.querySelectorAll("[data-custom-field]")]
+                    .find(item => item.dataset.customField === key);
+                if (field) field.value = value ?? "";
+            }
             return saved;
         } catch (error) {
             console.warn("Could not restore the employee draft.", error);
             return null;
         }
+    }
+
+    function restoreSectionA(saved) {
+        if (!saved) return false;
+        const sectionAIds = [
+            "employeeFirstName",
+            "employeeLastName",
+            "positionRole",
+            "immediateSupervisor"
+        ];
+        for (const id of sectionAIds) {
+            const value = saved.fields?.[id];
+            const field = document.getElementById(id);
+            if (field && value !== undefined) field.value = value;
+        }
+        restoreLegacyName(saved.fields?.employeeName);
+        for (const [key, value] of Object.entries(saved.customFields || {})) {
+            const field = [...form.querySelectorAll("[data-custom-field]")]
+                .find(item => item.dataset.customField === key);
+            if (field) field.value = value ?? "";
+        }
+        return true;
     }
 
     function saveDraft(auditAfterIdle = false) {
@@ -332,19 +396,30 @@
         const payload = JSON.stringify(collectData());
         draftStatus.textContent = "Saving draft to your account…";
         draftQueue = draftQueue.catch(() => false).then(async () => {
+            let lastError;
             try {
-                const response = await fetch(form.dataset.draftUrl, {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        "RequestVerificationToken": draftToken,
-                        ...(shouldAudit ? { "X-Draft-Audit": "idle" } : {})
-                    },
-                    body: payload
-                });
-                if (!response.ok) throw new Error(`Draft save failed (${response.status}).`);
-                draftStatus.textContent = "Draft saved to your account.";
-                return true;
+                for (let attempt = 0; attempt < 3; attempt++) {
+                    try {
+                        const response = await fetch(form.dataset.draftUrl, {
+                            method: "POST",
+                        keepalive: true,
+                            headers: {
+                                "Content-Type": "application/json",
+                                "RequestVerificationToken": draftToken,
+                                ...(shouldAudit ? { "X-Draft-Audit": "idle" } : {})
+                            },
+                            body: payload
+                        });
+                        if (!response.ok) throw new Error(`Draft save failed (${response.status}).`);
+                        draftStatus.textContent = "Draft saved to your account.";
+                        return true;
+                    } catch (error) {
+                        lastError = error;
+                        if (attempt < 2)
+                            await new Promise(resolve => window.setTimeout(resolve, 300 * (attempt + 1)));
+                    }
+                }
+                throw lastError || new Error("Draft save failed.");
             } catch (error) {
                 draftStatus.textContent = "Draft could not be saved. Your current entries remain on this page.";
                 console.warn("Could not save the employee draft.", error);
@@ -368,7 +443,6 @@
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.message || "The form could not be saved. Check your connection and try again.");
         if (!saveAs && result.id) form.dataset.submissionId = result.id;
-        draftStatus.textContent = saveAs ? "A new completed form was saved to your account." : "Completed form saved to your account.";
     }
 
     function scheduleDraft() {
@@ -430,7 +504,7 @@
         for (const row of allRows()) recalculate(row);
         const printWindow = window.open("", "_blank");
         if (!printWindow) {
-            message.textContent = "Allow pop-ups for this site to open the printable form.";
+            showFormFeedback("Printable form unavailable", "Allow pop-ups for this site to open the printable form.");
             return;
         }
         openPrintReport(printWindow);
@@ -442,12 +516,11 @@
         form.querySelectorAll(".invalid-field").forEach(field => field.classList.remove("invalid-field"));
         invalidFields.forEach(field => field.classList.add("invalid-field"));
         if (invalidFields.length) {
-            message.textContent = "Please complete all required fields and correct the highlighted values.";
             invalidFields[0].focus({ preventScroll: true });
+            showFormFeedback("Form incomplete", "Please complete all required fields and review the highlighted values.");
             return false;
         }
         updateTotals();
-        message.textContent = "";
         activityMessage.textContent = "";
         return true;
     }
@@ -538,7 +611,6 @@
     form.addEventListener("input", event => {
         if (event.target.matches("input, select, textarea")) {
             event.target.classList.remove("invalid-field");
-            message.textContent = "";
             scheduleDraft();
         }
     });
@@ -548,11 +620,11 @@
         if (isSubmitting) return;
         const submitMode = event.submitter?.value || "submit";
         if (submitMode === "save" && !form.dataset.submissionId) {
-            message.textContent = "This form is not linked to a saved record. Return to My Forms and open it again to edit.";
+            showFormFeedback("Form unavailable", "This form is not linked to a saved record. Return to My Forms and open it again to edit.");
             return;
         }
         if (!taskCatalogLoaded) {
-            message.textContent = "The task list is still loading. Please wait a moment and try again.";
+            showFormFeedback("Please wait", "The task list is still loading. Please wait a moment and try again.");
             return;
         }
         if (!validateForm()) return;
@@ -562,11 +634,22 @@
         isSubmitting = true;
         try {
             await saveCompletedRecord(!isEdit);
-            window.location.assign(form.dataset.listUrl);
+            showFormFeedback(
+                isEdit ? "Form updated" : "Form submitted",
+                isEdit ? "Your employee form was updated successfully." : "Your employee form was submitted successfully.",
+                "success"
+            );
+            window.setTimeout(() => window.location.assign(form.dataset.listUrl), 3000);
         } catch (error) {
             isSubmitting = false;
-            message.textContent = error.message;
+            showFormFeedback("Submission incomplete", error.message);
         }
+    });
+    window.addEventListener("pagehide", () => {
+        if (isSubmitting || !form.dataset.draftUrl) return;
+        clearTimeout(draftTimer);
+        clearTimeout(draftAuditTimer);
+        void saveDraft();
     });
     const logoutForm = document.getElementById("logoutForm");
     logoutForm.addEventListener("submit", async event => {
@@ -589,15 +672,26 @@
         } catch (error) {
             console.warn("The signed-in employee's saved draft could not be read.", error);
         }
-        const restored = restoreDraft(savedDraft);
+        let previousSectionA = null;
+        try {
+            previousSectionA = JSON.parse(document.getElementById("previous-employee-section-a")?.textContent || "null");
+        } catch (error) {
+            console.warn("The previous employee Section A data could not be read.", error);
+        }
+        const restoredDraft = restoreDraft(savedDraft);
         department.value = form.dataset.defaultDepartment || "";
-        if (!restored) {
+        if (restoredDraft) {
+            updatePositions(savedDraft?.fields?.positionRole || "");
+            draftStatus.textContent = "Your saved employee draft was restored.";
+        } else if (previousSectionA) {
+            updatePositions(previousSectionA?.fields?.positionRole || "");
+            restoreSectionA(previousSectionA);
+            addRow();
+            draftStatus.textContent = "Section A was restored from your latest submitted form. Study Date and Total Working Hours are blank for this new form.";
+        } else {
             updatePositions();
             addRow();
             draftStatus.textContent = "Draft autosaves to your account as you work.";
-        } else {
-            updatePositions(savedDraft?.fields?.positionRole || "");
-            draftStatus.textContent = "Your saved employee draft was restored.";
         }
         updateTotals();
     });

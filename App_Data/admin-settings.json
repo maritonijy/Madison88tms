@@ -2,8 +2,7 @@
   "companyName": "Madison88 Business Solutions Asia, Inc.",
   "acceptedEmailDomains": [
     "@madison88.com",
-    ".madison88@outlook.com",
-    ".madison88@gmail.com"
+    ".madison88@outlook.com"
   ],
   "timeZone": "Asia/Manila",
   "dateTimeFormat": "MMM d, yyyy, hh:mm tt",
@@ -105,5 +104,24 @@
     "System Report",
     "Observed",
     "Estimate"
-  ]
+  ],
+  "employeeQuestions": [
+    "Which activity took the most time today? State the activity and approximate time.",
+    "Is there any additional job or task that is not included above? If so, describe it.",
+    "What, if anything, caused a delay or waiting time today?",
+    "Which activity required rework or correction today? What caused the rework, if known?",
+    "Which activities are performed repeatedly or follow the same steps most days?",
+    "Which activity required work outside the main system or involved duplicate encoding? Describe briefly.",
+    "What change could make the process clearer, faster, or less repetitive?"
+  ],
+  "validationQuestions": [
+    "Does the activity log reasonably reflect the work performed for the role? If not, identify the specific difference and the reason.",
+    "Are there recurring tasks or activities not captured in the employee log? If yes, list them.",
+    "Which tasks commonly experience backlog, overtime, waiting, or rework? State the task and the observable reason, if known.",
+    "Is current capacity generally sufficient for the observed workload? Explain using volume, time, backlog, seasonality, or other observable factors.",
+    "Which process characteristics may support simplification, standardization, system improvement, or automation? (Do not assume automation is appropriate.)",
+    "What constraints should be considered before changing the process? (e.g., approvals, controls, compliance, customer requirements, data quality, system limitations.)"
+  ],
+  "employeeCustomFields": [],
+  "validationCustomFields": []
 }

@@ -5,6 +5,8 @@
     const rows = document.getElementById("taskRows");
     const roleMap = JSON.parse(document.getElementById("department-roles").textContent);
     const formOptions = JSON.parse(document.getElementById("tms-form-options")?.textContent || "{}");
+    const configuredCustomFields = JSON.parse(document.getElementById("tms-custom-fields")?.textContent || "[]");
+    const configuredCustomFieldsB = configuredCustomFields.filter(field => field.section === "B");
     const configuredFrequencies = Array.isArray(formOptions.frequencies) && formOptions.frequencies.length
         ? formOptions.frequencies.map(value => [value, value])
         : [["Daily", "Daily"], ["Weekly", "Weekly"], ["Monthly", "Monthly"], ["Quarterly", "Quarterly"], ["Per season (FS)", "Per season (FS)"], ["Per season (SS)", "Per season (SS)"], ["Semi-annual", "Semi-annual"], ["Annually", "Annually"]];
@@ -94,6 +96,19 @@
     const selectOptions = (name, values) =>
         `<select name="Rows[INDEX].${name}" id="Rows_INDEX__${name}" class="${name === "WaitingCause" ? "waiting-cause" : ""}" required aria-label="${name}">` +
         `<option value="" disabled selected hidden>Choose ${name.toLowerCase()}</option>${values.map(([label, value]) => `<option value="${value}">${label}</option>`).join("")}</select>`;
+    const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, character => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[character]);
+    const customFieldMarkup = field => {
+        const name = `Rows[INDEX].CustomFields[${field.key}]`;
+        const required = field.required ? "required" : "";
+        if (field.fieldType === "dropdown") {
+            const options = (field.options || []).map(option => `<option value="${escapeHtml(option)}">${escapeHtml(option)}</option>`).join("");
+            return `<select name="${name}" id="Rows_INDEX__CustomFields_${escapeHtml(field.key)}" data-row-custom-field="${escapeHtml(field.key)}" ${required} aria-label="${escapeHtml(field.label)}"><option value="" disabled selected hidden>Choose ${escapeHtml(field.label)}</option>${options}</select>`;
+        }
+        const inputType = ["number", "date", "time"].includes(field.fieldType) ? field.fieldType : "text";
+        return `<input type="${inputType}" name="${name}" id="Rows_INDEX__CustomFields_${escapeHtml(field.key)}" data-row-custom-field="${escapeHtml(field.key)}" ${required} placeholder="${escapeHtml(field.label)}" aria-label="${escapeHtml(field.label)}">`;
+    };
 
     const timeRange = () =>
         '<td><div class="time-range-editor" data-time-range>' +
@@ -124,6 +139,7 @@
             <td>${percentInput("ReworkPercentage", "Rework percentage", "1")}</td>
             <td>${selectOptions("WorkMode", configuredWorkModes)}</td>
             <td>${selectOptions("Basis", configuredBasisOptions)}</td>
+            ${configuredCustomFieldsB.map(field => `<td>${customFieldMarkup(field)}</td>`).join("")}
             <td><button class="remove-row" type="button" aria-label="Remove task row">×</button></td>
         </tr>`.replaceAll("INDEX", String(index));
     }
@@ -449,6 +465,7 @@
     });
 
     const token = form.querySelector('input[name="__RequestVerificationToken"]')?.value;
+    const draftStatus = document.getElementById("draftStatus");
     let draftTimeout;
     let draftAuditTimer;
     let draftAuditRequested = false;
@@ -475,19 +492,36 @@
                     if (!data.has(select.name)) data.append(select.name, select.dataset.savedTask || select.value || "");
                 }
                 try {
-                    const response = await fetch(form.dataset.draftUrl, {
-                        method: "POST",
-                        headers: {
-                            "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-                            "RequestVerificationToken": token || "",
-                            ...(shouldAudit ? { "X-Draft-Audit": "idle" } : {})
-                        },
-                        body: new URLSearchParams(data)
-                    });
-                    succeeded = response.ok;
-                    if (!succeeded) console.warn("Draft autosave failed.");
+                    draftStatus && (draftStatus.textContent = "Saving draft to your account…");
+                    for (let attempt = 0; attempt < 3; attempt++) {
+                        try {
+                            const response = await fetch(form.dataset.draftUrl, {
+                                method: "POST",
+                                keepalive: true,
+                                headers: {
+                                    "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+                                    "RequestVerificationToken": token || "",
+                                    ...(shouldAudit ? { "X-Draft-Audit": "idle" } : {})
+                                },
+                                body: new URLSearchParams(data)
+                            });
+                            if (!response.ok) throw new Error(`Draft save failed (${response.status}).`);
+                            succeeded = true;
+                            draftStatus && (draftStatus.textContent = "Draft saved to your account.");
+                            break;
+                        } catch (error) {
+                            succeeded = false;
+                            if (attempt < 2)
+                                await new Promise(resolve => window.setTimeout(resolve, 300 * (attempt + 1)));
+                        }
+                    }
+                    if (!succeeded) {
+                        draftStatus && (draftStatus.textContent = "Draft could not be saved. It will retry when you continue editing.");
+                        console.warn("Draft autosave failed after three attempts.");
+                    }
                 } catch (error) {
                     succeeded = false;
+                    draftStatus && (draftStatus.textContent = "Draft could not be saved. It will retry when you continue editing.");
                     console.warn("Draft autosave failed.", error);
                 }
             } while (draftDirty && succeeded);
@@ -505,11 +539,26 @@
         draftTimeout = setTimeout(saveDraft, 700);
         draftAuditTimer = setTimeout(() => { void saveDraft(true); }, 60000);
     };
+    window.addEventListener("pagehide", () => {
+        if (submissionInProgress || !form.dataset.draftUrl || (!draftDirty && !savingDraft)) return;
+        clearTimeout(draftTimeout);
+        clearTimeout(draftAuditTimer);
+        void saveDraft();
+    });
     form.addEventListener("input", scheduleDraft);
     form.addEventListener("change", scheduleDraft);
     document.getElementById("addRow").addEventListener("click", scheduleDraft);
     rows.addEventListener("click", event => {
         if (event.target.closest(".remove-row")) scheduleDraft();
+    });
+
+    const logoutForm = document.getElementById("logoutForm");
+    logoutForm?.addEventListener("submit", async event => {
+        event.preventDefault();
+        clearTimeout(draftTimeout);
+        clearTimeout(draftAuditTimer);
+        if (form.dataset.draftUrl && (draftDirty || savingDraft)) await saveDraft();
+        HTMLFormElement.prototype.submit.call(logoutForm);
     });
     form.addEventListener("submit", event => {
         if (!form.checkValidity()) return;

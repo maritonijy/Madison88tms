@@ -63,7 +63,7 @@ public sealed class EmployeeDepartmentFormRecordViewModel
 
 public sealed class EmployeeFormDataViewModel
 {
-    public static readonly string[] Questions =
+    private static string[] _questions =
     [
         "Which activity took the most time today? State the activity and approximate time.",
         "Is there any additional job or task that is not included above? If so, describe it.",
@@ -74,6 +74,18 @@ public sealed class EmployeeFormDataViewModel
         "What change could make the process clearer, faster, or less repetitive?"
     ];
 
+    public static string[] Questions => _questions;
+
+    public static void ApplySettings(AdminSettingsDocument settings)
+    {
+        var configured = settings.EmployeeQuestions
+            .Select(question => question.Trim())
+            .Where(question => question.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (configured.Length > 0) _questions = configured;
+    }
+
     [JsonPropertyName("fields")]
     public EmployeeFormFieldsViewModel Fields { get; init; } = new();
 
@@ -82,6 +94,9 @@ public sealed class EmployeeFormDataViewModel
 
     [JsonPropertyName("answers")]
     public List<string> Answers { get; init; } = [];
+
+    [JsonPropertyName("customFields")]
+    public Dictionary<string, string> CustomFields { get; init; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 public sealed class EmployeeFormFieldsViewModel
@@ -154,6 +169,9 @@ public sealed class EmployeeActivityViewModel
 
     [JsonPropertyName("workMode")]
     public string WorkMode { get; init; } = string.Empty;
+
+    [JsonPropertyName("customFields")]
+    public Dictionary<string, string> CustomFields { get; init; } = new(StringComparer.OrdinalIgnoreCase);
 
     public decimal VolumeValue => ParseNumber(Volume);
     public decimal DurationMinutes => ParseNumber(DurationHours) * 60;

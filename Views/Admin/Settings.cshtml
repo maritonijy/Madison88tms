@@ -2,7 +2,7 @@
 @{
     Layout = "_AdminLayout";
     ViewData["Title"] = "Settings";
-    ViewData["Subtitle"] = "Review and update shared system rules, form choices, and account access behavior.";
+    ViewData["Subtitle"] = "Review and update shared system rules and account access behavior.";
     var settingsMessageSection = (TempData["AdminSettingsSection"] as string ?? "general").Trim().ToLowerInvariant();
     var settingsNotice = TempData["AdminSettingsNotice"] as string;
     var settingsError = TempData["AdminSettingsError"] as string;
@@ -78,7 +78,7 @@
         </section>
     </form>
 
-    <form asp-route="AdminSaveSettingsSection" method="post" class="admin-settings-section-form">
+    @*<form asp-route="AdminSaveSettingsSection" method="post" class="admin-settings-section-form">
         @Html.AntiForgeryToken()
         <input type="hidden" name="Section" value="departments" />
         <section class="records-card admin-settings-card" aria-labelledby="organization-settings-heading">
@@ -100,9 +100,10 @@
                 <button class="button button-primary settings-save-button" type="submit" hidden>Save Settings</button>
             </div>
         </section>
-    </form>
+    </form>*@
 
-    <section class="admin-settings-option-grid" aria-label="Live form configuration">
+    @* Form choices are managed in the dedicated Form Configuration page. *@
+    @*<section class="admin-settings-option-grid" aria-label="Live form configuration">
         <form asp-route="AdminSaveSettingsSection" method="post" class="admin-settings-section-form">
             @Html.AntiForgeryToken()<input type="hidden" name="Section" value="frequencies" />
             <section class="records-card admin-settings-card" aria-labelledby="frequencies-heading">
@@ -173,7 +174,7 @@
                 <button class="button button-primary settings-save-button" type="submit" hidden>Save Settings</button>
             </div>
         </section>
-    </form>
+    </form>*@
 </div>
 
 @section Scripts {

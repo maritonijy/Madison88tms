@@ -23,6 +23,7 @@ public interface IValidationSubmissionService
     Task SaveDraftAsync(Guid userId, ValidationFormViewModel model, string accessToken, CancellationToken cancellationToken = default);
     Task<JsonElement?> GetDraftDataAsync(Guid userId, string accessToken, CancellationToken cancellationToken = default);
     Task SaveDraftDataAsync(Guid userId, JsonElement formData, string accessToken, CancellationToken cancellationToken = default);
+    Task SaveEmployeeDraftDataAsync(Guid userId, JsonElement formData, string accessToken, CancellationToken cancellationToken = default);
     Task DeleteDraftAsync(Guid userId, string accessToken, CancellationToken cancellationToken = default);
     Task<int> NormalizeExistingTimeValuesAsync(CancellationToken cancellationToken = default);
     Task<int> NormalizeExistingDepartmentValuesAsync(CancellationToken cancellationToken = default);

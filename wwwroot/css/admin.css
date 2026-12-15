@@ -2355,6 +2355,59 @@ html[data-theme] .admin-row-actions a.admin-badge:first-child:focus-visible {
     color: var(--role-on-action, #fff);
 }
 
+.admin-form-configuration-intro {
+    display: grid;
+    gap: 8px;
+}
+
+.admin-form-configuration-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.admin-form-configuration-tabs button {
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 750;
+}
+
+.admin-form-configuration-tabs button:hover,
+.admin-form-configuration-tabs button.is-active {
+    border-color: var(--role-action, #2f7898);
+    background: var(--role-action, #2f7898);
+    color: var(--role-on-action, #fff);
+}
+
+.admin-form-configuration-panels {
+    display: block;
+}
+
+.admin-form-configuration-panel[hidden] {
+    display: none;
+}
+
+.admin-form-configuration-form textarea:disabled {
+    cursor: not-allowed;
+    opacity: .82;
+}
+
+.custom-field-grid {
+    margin-top: 12px;
+}
+
+.admin-form-configuration-result.is-error .admin-modal-head h2 {
+    color: var(--role-danger, #a53030);
+}
+
 .admin-form-preview-frame {
     display: block;
     width: 100%;

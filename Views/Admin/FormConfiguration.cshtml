@@ -1,0 +1,113 @@
+@model SupervisorValidation.Models.AdminFormConfigurationViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Form Configuration";
+    ViewData["Subtitle"] = "Edit form questions, departments, and dropdown choices without changing application code.";
+    var notice = TempData["AdminFormConfigurationNotice"] as string;
+    var error = TempData["AdminFormConfigurationError"] as string;
+    var noChanges = string.Equals(TempData["AdminFormConfigurationNoChanges"] as string, "true", StringComparison.OrdinalIgnoreCase);
+}
+
+<div class="admin-page admin-settings-page">
+    <section class="records-card admin-settings-card admin-form-configuration-intro">
+        <p class="eyebrow">FORM BUILDER</p>
+        <h2>Manage live form content</h2>
+        <p class="admin-muted">
+            Enter one item per line. Changes apply to new forms after saving. Existing submissions remain unchanged.
+            Keep the <code>code | label</code> format for waiting causes and the pipe-separated format for departments and positions.
+        </p>
+    </section>
+
+    <form asp-route="AdminSaveFormConfiguration" method="post" class="admin-form-configuration-form" data-form-configuration>
+        @Html.AntiForgeryToken()
+
+        <section class="records-card admin-settings-card" aria-labelledby="department-configuration-heading">
+            <div class="admin-section-heading">
+                <div>
+                    <p class="eyebrow">FOR EMPLOYEE AND SUPERVISOR / MANAGER · SECTION A</p>
+                    <h2 id="department-configuration-heading">Departments and positions</h2>
+                </div>
+            </div>
+            <p class="admin-muted">Edit the department and position choices shown in Section A. Enter one department per line and separate each position with <code>|</code>.</p>
+            <textarea name="DepartmentPositionsText" class="admin-settings-textarea" rows="8" required disabled>@Model.DepartmentPositionsText</textarea>
+            <p class="admin-form-hint">Example: <code>Information Technology | Associate Software Engineer | IT Systems Manager</code></p>
+        </section>
+
+        <div class="admin-settings-option-grid">
+            <section class="records-card admin-settings-card">
+                <div class="admin-section-heading"><div><p class="eyebrow">FOR EMPLOYEE AND SUPERVISOR / MANAGER · SECTION B</p><h2>Task frequencies</h2></div></div>
+                <p class="admin-muted">Edit the frequency dropdown used in Section B. Enter one option per line.</p>
+                <textarea name="FrequenciesText" class="admin-settings-textarea" rows="8" required disabled>@Model.FrequenciesText</textarea>
+            </section>
+            <section class="records-card admin-settings-card">
+                <div class="admin-section-heading"><div><p class="eyebrow">FOR EMPLOYEE AND SUPERVISOR / MANAGER · SECTION B</p><h2>Work modes</h2></div></div>
+                <p class="admin-muted">Edit the work-mode dropdown used in Section B. Enter one option per line.</p>
+                <textarea name="WorkModesText" class="admin-settings-textarea" rows="8" required disabled>@Model.WorkModesText</textarea>
+            </section>
+        </div>
+
+        <div class="admin-settings-option-grid">
+            <section class="records-card admin-settings-card">
+                <div class="admin-section-heading"><div><p class="eyebrow">FOR EMPLOYEE AND SUPERVISOR / MANAGER · SECTION B</p><h2>Waiting causes</h2></div></div>
+                <p class="admin-muted">Edit the delay-cause dropdown used in Section B. Format: <code>use code | label</code>, for example <code>A | Approval</code>.</p>
+                <textarea name="WaitingCausesText" class="admin-settings-textarea" rows="8" required disabled>@Model.WaitingCausesText</textarea>
+            </section>
+            <section class="records-card admin-settings-card">
+                <div class="admin-section-heading"><div><p class="eyebrow">FOR SUPERVISOR / MANAGER · SECTION B</p><h2>Validation basis</h2></div></div>
+                <p class="admin-muted">Edit the basis dropdown used in Supervisor and Manager Section B. Enter one option per line.</p>
+                <textarea name="BasisOptionsText" class="admin-settings-textarea" rows="8" required disabled>@Model.BasisOptionsText</textarea>
+            </section>
+        </div>
+
+        <div class="admin-form-configuration-panels">
+            <section class="records-card admin-settings-card admin-form-configuration-panel" id="employee-form-configuration">
+                <div class="admin-section-heading">
+                    <div>
+                        <p class="eyebrow">FOR EMPLOYEE · SECTION C</p>
+                        <h2 id="employee-questions-heading">Employee questions</h2>
+                    </div>
+                </div>
+                <p class="admin-muted">Edit the questions employees answer in Section C. Put one complete question per line; keep the wording clear and specific.</p>
+                <textarea name="EmployeeQuestionsText" class="admin-settings-textarea" rows="12" required disabled>@Model.EmployeeQuestionsText</textarea>
+            </section>
+
+            <section class="records-card admin-settings-card admin-form-configuration-panel" id="validation-form-configuration">
+                <div class="admin-section-heading">
+                    <div>
+                        <p class="eyebrow">FOR SUPERVISOR / MANAGER · SECTION C</p>
+                        <h2 id="validation-questions-heading">Validation questions</h2>
+                    </div>
+                </div>
+                <p class="admin-muted">Edit the shared validation questions for Supervisor and Manager Section C. Put one question per line; both roles use this list.</p>
+                <textarea name="ValidationQuestionsText" class="admin-settings-textarea" rows="12" required disabled>@Model.ValidationQuestionsText</textarea>
+            </section>
+        </div>
+
+        <div class="admin-settings-section-actions">
+            <button class="button button-secondary" type="button" data-form-config-edit>Edit Forms</button>
+            <button class="button button-secondary" type="button" data-form-config-cancel hidden>Cancel</button>
+            <button class="button button-primary" type="submit" data-form-config-save hidden>Save Configuration</button>
+        </div>
+    </form>
+</div>
+
+<dialog class="admin-modal admin-form-configuration-result" data-form-config-result
+        aria-labelledby="form-configuration-result-title">
+    <div class="admin-modal-card">
+        <div class="admin-modal-head">
+            <h2 id="form-configuration-result-title"></h2>
+            <button class="admin-modal-close" type="button" data-form-config-close aria-label="Close">×</button>
+        </div>
+        <p id="form-configuration-result-message"></p>
+    </div>
+</dialog>
+
+<div data-form-config-result-data
+     data-notice="@notice"
+     data-error="@error"
+     data-no-changes="@noChanges"
+     hidden></div>
+
+@section Scripts {
+    <script src="~/js/admin-form-configuration.js" asp-append-version="true"></script>
+}

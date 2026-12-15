@@ -2,10 +2,15 @@
 @using Microsoft.AspNetCore.Mvc.Rendering
 @using System.Globalization
 @using System.Text.Json
+@using SupervisorValidation.Models
 @{
     Layout = null;
     var accountType = ViewData["AccountType"] as string ?? "Supervisor";
     var isManager = accountType == "Manager";
+    var validationCustomFields = ViewData["ValidationCustomFields"] as IReadOnlyList<AdminCustomFieldDefinition> ?? [];
+    var validationCustomFieldsA = validationCustomFields.Where(field => field.Section == "A").ToList();
+    var validationCustomFieldsB = validationCustomFields.Where(field => field.Section == "B").ToList();
+    var validationCustomFieldsC = validationCustomFields.Where(field => field.Section == "C").ToList();
     var formRouteName = ViewData["FormRouteName"] as string ?? "SupervisorFormPage";
     ViewData["Title"] = isManager
         ? "Time and Motion Study - Manager Validation Form"
@@ -194,6 +199,39 @@
                                 <span asp-validation-for="StudyDate" class="field-error"></span>
                             </div>
                         </div>
+                        @if (validationCustomFieldsA.Count > 0)
+                        {
+                            <div class="field-grid custom-field-grid">
+                                @foreach (var customField in validationCustomFieldsA)
+                                {
+                                    var customId = $"validation_custom_{customField.Key}";
+                                    var customName = $"CustomFields[{customField.Key}]";
+                                    var customRequired = customField.Required ? "required" : null;
+                                    var customValue = Model.CustomFields.TryGetValue(customField.Key, out var savedCustomValue)
+                                        ? savedCustomValue
+                                        : string.Empty;
+                                    <div class="field">
+                                        <label for="@customId">@customField.Label @if (customField.Required) { <span class="required">*</span> }</label>
+                                        @if (customField.FieldType == "dropdown")
+                                        {
+                                            <select id="@customId" name="@customName" data-custom-field="@customField.Key" required="@customRequired">
+                                                <option value="" selected="@(string.IsNullOrWhiteSpace(customValue))" disabled hidden>Choose @customField.Label</option>
+                                                @foreach (var option in customField.Options)
+                                                {
+                                                    <option value="@option" selected="@(string.Equals(option, customValue, StringComparison.OrdinalIgnoreCase))">@option</option>
+                                                }
+                                            </select>
+                                        }
+                                        else
+                                        {
+                                            var inputType = customField.FieldType is "number" or "date" or "time" ? customField.FieldType : "text";
+                                            <input id="@customId" name="@customName" type="@inputType" data-custom-field="@customField.Key"
+                                                   value="@customValue" required="@customRequired" placeholder="@customField.Label" />
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
                     </div>
                     </section>
 
@@ -230,6 +268,10 @@
                                         <th scope="col">Rework (Approx. % of Transactions)</th>
                                         <th scope="col">Work Mode</th>
                                         <th scope="col">Basis</th>
+                                        @foreach (var customField in validationCustomFieldsB)
+                                        {
+                                            <th scope="col">@customField.Label</th>
+                                        }
                                         <th scope="col"><span class="visually-hidden">Actions</span></th>
                                     </tr>
                                 </thead>
@@ -354,6 +396,33 @@
                                         <option value="@item.Value">@item.Text</option>
                                     }
                                 </select><span asp-validation-for="Rows[i].Basis" class="field-error"></span></td>
+                                @foreach (var customField in validationCustomFieldsB)
+                                {
+                                    var customId = $"Rows_{i}__CustomFields_{customField.Key}";
+                                    var customName = $"Rows[{i}].CustomFields[{customField.Key}]";
+                                    var customRequired = customField.Required ? "required" : null;
+                                    var customValue = Model.Rows[i].CustomFields.TryGetValue(customField.Key, out var savedCustomValue)
+                                        ? savedCustomValue
+                                        : string.Empty;
+                                    <td>
+                                        @if (customField.FieldType == "dropdown")
+                                        {
+                                            <select id="@customId" name="@customName" data-row-custom-field="@customField.Key" required="@customRequired">
+                                                <option value="" selected="@(string.IsNullOrWhiteSpace(customValue))" disabled hidden>Choose @customField.Label</option>
+                                                @foreach (var option in customField.Options)
+                                                {
+                                                    <option value="@option" selected="@(string.Equals(option, customValue, StringComparison.OrdinalIgnoreCase))">@option</option>
+                                                }
+                                            </select>
+                                        }
+                                        else
+                                        {
+                                            var inputType = customField.FieldType is "number" or "date" or "time" ? customField.FieldType : "text";
+                                            <input id="@customId" name="@customName" type="@inputType" data-row-custom-field="@customField.Key"
+                                                   value="@customValue" required="@customRequired" placeholder="@customField.Label" />
+                                        }
+                                    </td>
+                                }
                                 <td><button class="remove-row" type="button" aria-label="Remove task row">×</button>
                                 </td>
                             </tr>
@@ -372,7 +441,7 @@
                             <td>—</td>
                             <td>—</td>
                             <td id="averageReworkPercent">—</td>
-                            <td colspan="3">—</td>
+                            <td colspan="@(3 + validationCustomFieldsB.Count)">—</td>
                         </tr>
                     </tfoot>
                 </table>
@@ -409,11 +478,43 @@
                             </div>
                         </div>
                     }
+                @foreach (var customField in validationCustomFieldsC)
+                {
+                    var customId = $"validation_custom_{customField.Key}";
+                    var customName = $"CustomFields[{customField.Key}]";
+                    var customRequired = customField.Required ? "required" : null;
+                    var customValue = Model.CustomFields.TryGetValue(customField.Key, out var savedCustomValue)
+                        ? savedCustomValue
+                        : string.Empty;
+                    <div class="question-item custom-question-item">
+                        <div class="question-number section-c-number">+</div>
+                        <div class="question-content">
+                            <label for="@customId">@customField.Label @if (customField.Required) { <span class="required">*</span> }</label>
+                            @if (customField.FieldType == "dropdown")
+                            {
+                                <select id="@customId" name="@customName" data-custom-field="@customField.Key" required="@customRequired">
+                                    <option value="" selected="@(string.IsNullOrWhiteSpace(customValue))" disabled hidden>Choose @customField.Label</option>
+                                    @foreach (var option in customField.Options)
+                                    {
+                                        <option value="@option" selected="@(string.Equals(option, customValue, StringComparison.OrdinalIgnoreCase))">@option</option>
+                                    }
+                                </select>
+                            }
+                            else
+                            {
+                                var inputType = customField.FieldType is "number" or "date" or "time" ? customField.FieldType : "text";
+                                <input id="@customId" name="@customName" type="@inputType" data-custom-field="@customField.Key"
+                                       value="@customValue" required="@customRequired" placeholder="@customField.Label" />
+                            }
+                        </div>
+                    </div>
+                }
                 </div>
             </div>
             </section>
 
             <footer class="form-actions">
+                <p id="draftStatus" class="draft-status" role="status">Draft autosaves to your account.</p>
                 <div class="save-actions">
                     <button class="button button-primary" type="submit" name="saveMode" value="submit" formtarget="_self">Submit</button>
                     </div>
@@ -429,6 +530,8 @@
                 type="application/json">@Html.Raw(JsonSerializer.Serialize(ValidationFormViewModel.DepartmentRoles))</script>
         <script id="tms-form-options"
                 type="application/json">@Html.Raw(JsonSerializer.Serialize(formOptions))</script>
+        <script id="tms-custom-fields"
+                type="application/json">@Html.Raw(JsonSerializer.Serialize(validationCustomFields.Select(field => new { key = field.Key, label = field.Label, fieldType = field.FieldType, required = field.Required, options = field.Options })))</script>
         <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
         <script src="~/js/validation-form.js" asp-append-version="true"></script>
         <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
