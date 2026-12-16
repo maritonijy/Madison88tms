@@ -43,7 +43,8 @@ public sealed record AuditLogQuery(
     int PageSize = 50,
     string AccountType = "",
     string Department = "",
-    string Search = "");
+    string Search = "",
+    IReadOnlyList<string>? ExcludedEmails = null);
 
 /// <summary>
 /// Persists a server-side trail of user actions in the application's PostgreSQL database.
@@ -325,6 +326,7 @@ public sealed class AuditLogService : IAuditLogService
             filters.Add("(email ilike @search or category ilike @search or action ilike @search or entity_type ilike @search or details ilike @search)");
             parameters.Add(new NpgsqlParameter("@search", $"%{query.Search.Trim()}%"));
         }
+        AddExcludedEmailFilters(filters, parameters, query.ExcludedEmails);
         if (query.FromUtc.HasValue)
         {
             filters.Add("occurred_at >= @from");
@@ -419,6 +421,11 @@ public sealed class AuditLogService : IAuditLogService
                 var escaped = Uri.EscapeDataString($"*{query.Search.Trim()}*");
                 parts.Add($"or=(email.ilike.{escaped},category.ilike.{escaped},action.ilike.{escaped},entity_type.ilike.{escaped},details.ilike.{escaped})");
             }
+            foreach (var excludedEmail in query.ExcludedEmails ?? [])
+            {
+                if (!string.IsNullOrWhiteSpace(excludedEmail))
+                    parts.Add($"email=not.eq.{Uri.EscapeDataString(excludedEmail.Trim())}");
+            }
             if (query.FromUtc.HasValue)
                 parts.Add($"occurred_at=gte.{Uri.EscapeDataString(SupabaseRestStore.Iso(new DateTimeOffset(DateTime.SpecifyKind(query.FromUtc.Value, DateTimeKind.Utc))))}");
             if (query.ToUtc.HasValue)
@@ -468,6 +475,21 @@ public sealed class AuditLogService : IAuditLogService
         {
             _logger.LogWarning(exception, "Audit log entries could not be read.");
             return ([], 0);
+        }
+    }
+
+    private static void AddExcludedEmailFilters(
+        List<string> filters,
+        List<NpgsqlParameter> parameters,
+        IReadOnlyList<string>? excludedEmails)
+    {
+        var index = 0;
+        foreach (var excludedEmail in excludedEmails ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(excludedEmail)) continue;
+            var parameterName = $"@excluded_email_{index++}";
+            filters.Add($"lower(email) <> lower({parameterName})");
+            parameters.Add(new NpgsqlParameter(parameterName, excludedEmail.Trim()));
         }
     }
 

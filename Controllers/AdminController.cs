@@ -20,6 +20,15 @@ public sealed class AdminController(
 {
     private const string ExcelContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
+    // These accounts are reserved for workflow and form-functionality checks.
+    // Their records remain available for testing but are excluded from dashboard analytics.
+    private static readonly IReadOnlySet<string> DashboardExcludedAccountEmails =
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "toni.madison88@outlook.com",
+            "mhark@madison88.com"
+        };
+
     /// <summary>Module checks verified against this build, shown on the acceptance page.</summary>
     private static readonly IReadOnlyList<string> AcceptanceChecks =
     [
@@ -75,10 +84,22 @@ public sealed class AdminController(
                 : "employee"
             : dashboardMode;
 
-        var allRecords = BuildRecords(data.EmployeeSubmissions, data.Accounts).ToArray();
+        var excludedTestAccountIds = data.Accounts
+            .Where(account => DashboardExcludedAccountEmails.Contains(account.Email.Trim()))
+            .Select(account => account.Id)
+            .ToHashSet();
+        var dashboardEmployeeSubmissions = data.EmployeeSubmissions
+            .Where(submission => !excludedTestAccountIds.Contains(submission.UserId))
+            .ToArray();
+        var dashboardValidationSubmissions = data.SupervisorSubmissions
+            .Where(submission => !excludedTestAccountIds.Contains(submission.UserId))
+            .ToArray();
+        var allRecords = BuildRecords(dashboardEmployeeSubmissions, data.Accounts)
+            .Where(record => !DashboardExcludedAccountEmails.Contains(record.Email.Trim()))
+            .ToArray();
         var departmentOptions = ValidationFormViewModel.DepartmentRoles.Keys
             .Concat(allRecords.Select(record => record.Department))
-            .Concat(data.SupervisorSubmissions.Select(submission => submission.Department))
+            .Concat(dashboardValidationSubmissions.Select(submission => submission.Department))
             .Where(name => !string.IsNullOrWhiteSpace(name))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
@@ -91,7 +112,7 @@ public sealed class AdminController(
 
         var records = allRecords.Where(record => DepartmentMatches(record.Department)).ToArray();
         var forms = records.Select(record => ExcelWorkbookBuilder.DeserializeEmployeeForm(record.FormDataJson)).ToArray();
-        var dashboardSupervisorSubmissions = data.SupervisorSubmissions
+        var dashboardSupervisorSubmissions = dashboardValidationSubmissions
             .Where(submission => DepartmentMatches(submission.Department))
             .ToArray();
         var managerIds = data.Accounts
@@ -175,6 +196,7 @@ public sealed class AdminController(
             : data.Accounts.Where(account => DepartmentMatches(account.Department)).ToArray();
         dashboardAccounts = dashboardAccounts
             .Where(account => account.AccountType is "Employee" or "Supervisor" or "Manager")
+            .Where(account => !DashboardExcludedAccountEmails.Contains(account.Email.Trim()))
             .ToArray();
 
         var accountById = data.Accounts
@@ -308,9 +330,9 @@ public sealed class AdminController(
             }
         }
 
-        var latestSubmissionAtByUser = data.EmployeeSubmissions
+        var latestSubmissionAtByUser = dashboardEmployeeSubmissions
             .Select(submission => new { submission.UserId, submission.CreatedAt })
-            .Concat(data.SupervisorSubmissions.Select(submission => new { submission.UserId, submission.CreatedAt }))
+            .Concat(dashboardValidationSubmissions.Select(submission => new { submission.UserId, submission.CreatedAt }))
             .GroupBy(item => item.UserId)
             .ToDictionary(group => group.Key, group => group.Max(item => item.CreatedAt));
         var roleChartDetails = new Dictionary<string, IReadOnlyList<AdminDashboardDetailViewModel>>(StringComparer.OrdinalIgnoreCase);
@@ -515,7 +537,12 @@ public sealed class AdminController(
                 _ => string.Empty
             };
             var auditResult = await audit.SearchAsync(
-                new AuditLogQuery(Page: dashboardAuditPage, PageSize: pageSize, AccountType: auditAccountType, Department: selectedDepartment),
+                new AuditLogQuery(
+                    Page: dashboardAuditPage,
+                    PageSize: pageSize,
+                    AccountType: auditAccountType,
+                    Department: selectedDepartment,
+                    ExcludedEmails: DashboardExcludedAccountEmails.ToArray()),
                 cancellationToken);
             recentAudit = auditResult.Entries;
             recentAuditTotal = auditResult.Total;
