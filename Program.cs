@@ -3,10 +3,26 @@ using SupervisorValidation.Models;
 using SupervisorValidation.Services;
 using SupervisorValidation.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Keep the local development cookie and anti-forgery keys in a project-owned
+// directory. This avoids unreadable DPAPI keys when dotnet watch is restarted
+// under a different process identity, which otherwise makes every protected
+// form POST fail with HTTP 400.
+var dataProtectionPath = builder.Configuration["DataProtection:KeysPath"];
+if (string.IsNullOrWhiteSpace(dataProtectionPath) && builder.Environment.IsDevelopment())
+    dataProtectionPath = Path.Combine(builder.Environment.ContentRootPath, ".data-protection-keys");
+if (!string.IsNullOrWhiteSpace(dataProtectionPath))
+{
+    Directory.CreateDirectory(dataProtectionPath);
+    builder.Services.AddDataProtection()
+        .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionPath))
+        .SetApplicationName("Madison88tms");
+}
 
 // The Windows Event Log provider can throw when the local developer account cannot
 // write to the .NET Runtime source. Keep startup diagnostics on the console instead

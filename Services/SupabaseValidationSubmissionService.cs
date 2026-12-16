@@ -86,6 +86,9 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
     public Task<IReadOnlyList<EmployeeSubmission>> ListAllEmployeeSubmissionsAsync(CancellationToken cancellationToken = default) =>
         ListAllServiceRoleRowsAsync<EmployeeSubmission>("employee_submissions", null, cancellationToken);
 
+    public Task<IReadOnlyList<EmployeeDraftRecord>> ListAllEmployeeDraftsAsync(CancellationToken cancellationToken = default) =>
+        ListAllServiceRoleRowsAsync<EmployeeDraftRecord>("employee_drafts", null, cancellationToken, "created_at.desc,user_id.desc");
+
     public Task<IReadOnlyList<ValidationSubmission>> ListAllSupervisorSubmissionsAsync(CancellationToken cancellationToken = default) =>
         ListAllServiceRoleRowsAsync<ValidationSubmission>("validation_submissions", null, cancellationToken);
 
@@ -93,6 +96,11 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
         Guid submissionId,
         CancellationToken cancellationToken = default) =>
         GetByIdServiceRoleAsync<EmployeeSubmission>("employee_submissions", submissionId, cancellationToken);
+
+    public Task<EmployeeDraftRecord?> GetEmployeeDraftForAdminAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default) =>
+        GetByUserIdServiceRoleAsync<EmployeeDraftRecord>("employee_drafts", userId, cancellationToken);
 
     public Task<ValidationSubmission?> GetSupervisorSubmissionForAdminAsync(
         Guid submissionId,
@@ -200,6 +208,24 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
         using var request = CreateServiceRoleRequest(
             HttpMethod.Get,
             new Uri(projectUrl, $"/rest/v1/{table}?select=*&id=eq.{submissionId}&limit=1"));
+        using var response = await http.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var records = await response.Content.ReadFromJsonAsync<List<T>>(cancellationToken: cancellationToken);
+        return records?.FirstOrDefault();
+    }
+
+    private async Task<T?> GetByUserIdServiceRoleAsync<T>(
+        string table,
+        Guid userId,
+        CancellationToken cancellationToken) where T : class
+    {
+        if (string.IsNullOrWhiteSpace(_settings.ServiceRoleKey))
+            throw new InvalidOperationException("Administrator form access requires Supabase:ServiceRoleKey in server-side configuration.");
+
+        var projectUrl = GetProjectUrl();
+        using var request = CreateServiceRoleRequest(
+            HttpMethod.Get,
+            new Uri(projectUrl, $"/rest/v1/{table}?select=*&user_id=eq.{userId}&limit=1"));
         using var response = await http.SendAsync(request, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
         var records = await response.Content.ReadFromJsonAsync<List<T>>(cancellationToken: cancellationToken);
@@ -350,7 +376,11 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
-    private async Task<IReadOnlyList<T>> ListAllServiceRoleRowsAsync<T>(string table, string? department, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<T>> ListAllServiceRoleRowsAsync<T>(
+        string table,
+        string? department,
+        CancellationToken cancellationToken,
+        string orderBy = "created_at.desc,id.desc")
     {
         if (string.IsNullOrWhiteSpace(_settings.ServiceRoleKey))
             throw new InvalidOperationException("Administrator reporting requires Supabase:ServiceRoleKey in server-side configuration.");
@@ -365,7 +395,7 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
         {
             using var request = CreateServiceRoleRequest(
                 HttpMethod.Get,
-                new Uri(projectUrl, $"/rest/v1/{table}?select=*{departmentFilter}&order=created_at.desc,id.desc"),
+                new Uri(projectUrl, $"/rest/v1/{table}?select=*{departmentFilter}&order={orderBy}"),
                 offset,
                 offset + pageSize - 1);
             using var response = await http.SendAsync(request, cancellationToken);

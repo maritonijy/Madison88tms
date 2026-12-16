@@ -12,7 +12,7 @@
         .Distinct(StringComparer.OrdinalIgnoreCase)
         .OrderBy(department => department, StringComparer.OrdinalIgnoreCase)
         .ToArray();
-    ViewData["Title"] = isAdminContent ? "All Submissions" : "My Forms";
+    ViewData["Title"] = isAdminContent ? "Forms" : "My Forms";
 }
 <!doctype html>
 <html lang="en">
@@ -22,7 +22,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <script src="~/js/theme-bootstrap.js" asp-append-version="true"></script>
     <link rel="icon" type="image/png" href="~/images/tms_favicon.png" asp-append-version="true" />
-    <title>@(isAdminContent ? "All Submissions" : "My Forms") | Madison88</title>
+    <title>@(isAdminContent ? "Forms" : "My Forms") | Madison88</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/scroll-state.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/role-theme.css" asp-append-version="true" />
@@ -88,10 +88,10 @@
             }
 
             <section class="records-card" aria-labelledby="records-heading">
-                <h2 id="records-heading">@(isAdminContent ? "All Submissions" : "Completed Forms")</h2>
+                <h2 id="records-heading">@(isAdminContent ? "Forms" : "Completed Forms")</h2>
                 @if (Model.Count == 0)
                 {
-                    <p class="records-empty">@(isAdminContent ? "No submissions found." : "You have no completed forms saved yet.")</p>
+                    <p class="records-empty">@(isAdminContent ? "No forms found." : "You have no completed forms saved yet.")</p>
                 }
                 else
                 {
@@ -99,7 +99,7 @@
                         <div class="records-search">
                             @if (isAdminContent)
                             {
-                                <label for="formsSearch">Search submissions</label>
+                                <label for="formsSearch">Search forms</label>
                                 <input id="formsSearch" type="search" placeholder="Search by name, department, or position" autocomplete="off" />
                             }
                             else if (accountType == "Employee")
@@ -152,6 +152,10 @@
                                     {
                                         <th>Account type</th>
                                     }
+                                    @if (isAdminContent)
+                                    {
+                                        <th>Status</th>
+                                    }
                                     <th>Department / Team</th>
                                     <th>Position / Role</th>
                                     <th>Study Date</th>
@@ -165,11 +169,16 @@
                                     <tr data-saved-date="@record.CreatedAt.ToUniversalTime().ToString("O")"
                                         data-study-date="@(record.StudyDate?.ToString("yyyy-MM-dd") ?? "")"
                                         data-form-type="@record.Type"
+                                        data-form-status="@(record.IsDraft ? "Draft" : "Submitted")"
                                         data-department="@record.Department">
                                         <td>@record.Title</td>
                                         @if (isAdmin)
                                         {
                                             <td>@record.Type</td>
+                                        }
+                                        @if (isAdminContent)
+                                        {
+                                            <td>@(record.IsDraft ? "Draft" : "Submitted")</td>
                                         }
                                         <td>@record.Department</td>
                                         <td>@record.Position</td>
@@ -177,7 +186,7 @@
                                         <td>@record.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd h:mm tt")</td>
                                         <td>
                                     <div class="record-row-actions">
-                                        <a asp-route="FormDetailsPage" asp-route-id="@record.Id" asp-route-kind="@record.Type"
+                                        <a asp-route="FormDetailsPage" asp-route-id="@record.Id" asp-route-kind="@(record.IsDraft ? "employee-draft" : record.Type)"
                                            target="@(isAdminContent ? "_top" : null)"
                                            data-record-navigation="@(isAdminContent ? "true" : null)">View</a>
                                         @if (!isAdmin)

@@ -239,6 +239,25 @@ public class HomeController : Controller
                         CreatedAt = record.CreatedAt,
                         FormDataJson = record.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? "{}" : record.FormData.GetRawText()
                     }));
+                records.AddRange((await _submissions.ListAllEmployeeDraftsAsync(cancellationToken))
+                    .Where(record => !isolatedOwnerIds.Contains(record.UserId))
+                    .Select(record =>
+                    {
+                        var form = DeserializeEmployeeForm(record.FormData);
+                        var account = accounts.FirstOrDefault(account => account.Id == record.UserId);
+                        return new MyFormRecordViewModel
+                        {
+                            Id = record.UserId,
+                            Type = "Employee",
+                            Title = EmployeeDisplayName(form, account?.DisplayName ?? "Employee Draft"),
+                            Department = string.IsNullOrWhiteSpace(form.Fields.DepartmentTeam) ? account?.Department ?? "Unassigned" : form.Fields.DepartmentTeam,
+                            Position = string.IsNullOrWhiteSpace(form.Fields.PositionRole) ? account?.Position ?? "Unassigned" : form.Fields.PositionRole,
+                            StudyDate = ParseStudyDate(form.Fields.StudyDate),
+                            CreatedAt = record.CreatedAt,
+                            FormDataJson = record.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? "{}" : record.FormData.GetRawText(),
+                            IsDraft = true
+                        };
+                    }));
                 records.AddRange((await _submissions.ListAllSupervisorSubmissionsAsync(cancellationToken))
                     .Where(record => !isolatedOwnerIds.Contains(record.UserId))
                     .Select(record => new MyFormRecordViewModel
@@ -448,6 +467,31 @@ public class HomeController : Controller
             if (IsAdminAccount())
             {
                 var requestedKind = kind?.Trim().ToLowerInvariant();
+                if (requestedKind == "employee-draft")
+                {
+                    var accounts = await _auth.ListAccountsAsync(cancellationToken);
+                    var account = accounts.FirstOrDefault(candidate => candidate.Id == id);
+                    if (account is not null && await IsIsolatedTestOwnerAsync(account.Id, cancellationToken))
+                        return NotFound();
+
+                    var draft = await _submissions.GetEmployeeDraftForAdminAsync(id, cancellationToken);
+                    if (draft is null) return NotFound();
+                    var form = DeserializeEmployeeForm(draft.FormData);
+                    var employeeName = EmployeeDisplayName(form, account?.DisplayName ?? "Employee Draft");
+                    return View("FormDetails", new FormRecordDetailsViewModel
+                    {
+                        Id = draft.UserId,
+                        Type = "Employee",
+                        Title = $"Employee Draft - {employeeName}",
+                        OwnerName = employeeName,
+                        Department = string.IsNullOrWhiteSpace(form.Fields.DepartmentTeam) ? account?.Department ?? "Unassigned" : form.Fields.DepartmentTeam,
+                        Position = string.IsNullOrWhiteSpace(form.Fields.PositionRole) ? account?.Position ?? "Unassigned" : form.Fields.PositionRole,
+                        StudyDate = ParseStudyDate(form.Fields.StudyDate),
+                        CreatedAt = draft.CreatedAt,
+                        IsDraft = true,
+                        EmployeeForm = form
+                    });
+                }
                 if (requestedKind is null or "" or "employee")
                 {
                     var employeeRecord = await _submissions.GetEmployeeSubmissionForAdminAsync(id, cancellationToken);
@@ -1392,6 +1436,25 @@ public class HomeController : Controller
         assignedFormData = document.RootElement.Clone();
         return true;
     }
+
+    private static EmployeeFormDataViewModel DeserializeEmployeeForm(JsonElement formData) =>
+        formData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
+            ? new EmployeeFormDataViewModel()
+            : formData.Deserialize<EmployeeFormDataViewModel>(
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                ?? new EmployeeFormDataViewModel();
+
+    private static string EmployeeDisplayName(EmployeeFormDataViewModel form, string fallback)
+    {
+        var name = string.IsNullOrWhiteSpace(form.Fields.EmployeeName)
+            ? string.Join(' ', new[] { form.Fields.EmployeeFirstName, form.Fields.EmployeeLastName }
+                .Where(value => !string.IsNullOrWhiteSpace(value)))
+            : form.Fields.EmployeeName;
+        return string.IsNullOrWhiteSpace(name) ? fallback : name.Trim();
+    }
+
+    private static DateOnly? ParseStudyDate(string value) =>
+        DateOnly.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
 
     private static EmployeeDepartmentFormRecordViewModel ToDepartmentFormRecord(
         EmployeeSubmission record,

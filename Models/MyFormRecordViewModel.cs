@@ -13,6 +13,7 @@ public sealed class MyFormRecordViewModel
     public DateOnly? StudyDate { get; init; }
     public DateTime CreatedAt { get; init; }
     public string FormDataJson { get; init; } = "{}";
+    public bool IsDraft { get; init; }
 }
 
 public sealed class FormRecordDetailsViewModel
@@ -25,6 +26,7 @@ public sealed class FormRecordDetailsViewModel
     public string Position { get; init; } = string.Empty;
     public DateOnly? StudyDate { get; init; }
     public DateTime CreatedAt { get; init; }
+    public bool IsDraft { get; init; }
     public EmployeeFormDataViewModel? EmployeeForm { get; init; }
     public ValidationFormViewModel? SupervisorForm { get; init; }
 }

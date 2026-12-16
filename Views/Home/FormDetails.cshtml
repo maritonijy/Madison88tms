@@ -83,14 +83,14 @@
             <div>
                 <p class="eyebrow">@(Model.Type == "Employee" ? "EMPLOYEE" : "MANAGER/SUPERVISOR") FORM</p>
                 <h1>@Model.Title</h1>
-                <p>Saved @Model.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd h:mm tt")</p>
+                <p>@(Model.IsDraft ? "Draft saved" : "Saved") @Model.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd h:mm tt")</p>
             </div>
             <div class="records-header-actions">
                 <partial name="_M88Logo" />
                 <nav class="records-nav" aria-label="Record actions">
                     @if (isAdminAccount)
                     {
-                        <a class="button button-secondary" asp-route="AdminSubmissionsPage">All Submissions</a>
+                        <a class="button button-secondary" asp-route="AdminSubmissionsPage">Forms</a>
                     }
                     @if (!isAdminAccount && !(Model.Type == "Employee" && isSupervisorAccount))
                     {
