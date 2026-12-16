@@ -693,12 +693,18 @@ public class HomeController : Controller
         catch (SupabaseRestException exception)
         {
             _logger.LogError("Supabase rejected draft save with HTTP {StatusCode}: {ResponseBody}", (int)exception.SupabaseStatusCode, exception.ResponseBody);
-            return StatusCode(StatusCodes.Status503ServiceUnavailable);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+            {
+                message = "Draft storage is unavailable. Verify that validation_drafts.sql has been applied and that Supabase credentials are configured."
+            });
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
         {
             _logger.LogError(exception, "Could not save the signed-in user's draft to Supabase.");
-            return StatusCode(StatusCodes.Status503ServiceUnavailable);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+            {
+                message = "Draft storage is unavailable. Check the Supabase configuration and database setup."
+            });
         }
     }
 

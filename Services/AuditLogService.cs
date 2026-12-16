@@ -110,7 +110,7 @@ public sealed class AuditLogService : IAuditLogService
             if (builder.Timeout <= 0 || builder.Timeout > 5) builder.Timeout = 5;
             if (builder.CommandTimeout <= 0 || builder.CommandTimeout > 15) builder.CommandTimeout = 15;
             return builder.ConnectionString;
-        }
+        }    
         catch (ArgumentException)
         {
             // Keep the original value when the provider cannot parse it here so the

@@ -59,7 +59,11 @@
         }, duration);
     }
 
-    const taskCatalogRequest = fetch("/core-task-catalog.json")
+    const taskCatalogAbortController = new AbortController();
+    const taskCatalogTimeout = window.setTimeout(() => taskCatalogAbortController.abort(), 10000);
+    const taskCatalogRequest = fetch(new URL("core-task-catalog.json", document.baseURI), {
+        signal: taskCatalogAbortController.signal
+    })
         .then(response => {
             if (!response.ok) throw new Error("Task list could not be loaded.");
             return response.json();
@@ -72,6 +76,7 @@
             console.error("Could not load the employee task list.", error);
         })
         .finally(() => {
+            window.clearTimeout(taskCatalogTimeout);
             taskCatalogLoaded = true;
             if (position.value) updateTaskChoices();
         });

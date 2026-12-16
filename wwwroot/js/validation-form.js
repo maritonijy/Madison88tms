@@ -22,7 +22,9 @@
     let taskCatalog = [];
     let taskCatalogLoaded = false;
     let taskCatalogUnavailable = false;
-    fetch("/core-task-catalog.json")
+    const taskCatalogAbortController = new AbortController();
+    const taskCatalogTimeout = window.setTimeout(() => taskCatalogAbortController.abort(), 10000);
+    fetch(new URL("core-task-catalog.json", document.baseURI), { signal: taskCatalogAbortController.signal })
         .then(response => {
             if (!response.ok) throw new Error(`Task catalog request failed (${response.status}).`);
             return response.json();
@@ -36,6 +38,7 @@
             console.error("Could not load task catalog; enabling the fallback task option.", error);
         })
         .finally(() => {
+            window.clearTimeout(taskCatalogTimeout);
             taskCatalogLoaded = true;
             updateTaskChoices();
         });
@@ -447,7 +450,13 @@
         highlightInvalidFields = true;
         convertAllAverageFields();
         for (const row of rows.querySelectorAll(".task-row")) syncTimeRange(row);
-        if (form.querySelector(".core-task:disabled")) {
+        if (!position.value) {
+            event.preventDefault();
+            showSaveMessage("Please choose a position or role before saving.");
+            position.focus({ preventScroll: true });
+            return;
+        }
+        if (!taskCatalogLoaded) {
             event.preventDefault();
             showSaveMessage("Task choices are still loading. Please wait a moment, then save again.");
             return;
@@ -484,6 +493,7 @@
         savingDraft = true;
         activeDraftSave = (async () => {
             let succeeded = true;
+            let lastDraftErrorMessage = "";
             do {
                 draftDirty = false;
                 for (const row of rows.querySelectorAll(".task-row")) syncTimeRange(row);
@@ -505,7 +515,25 @@
                                 },
                                 body: new URLSearchParams(data)
                             });
-                            if (!response.ok) throw new Error(`Draft save failed (${response.status}).`);
+                            if (!response.ok) {
+                                let serverMessage = "";
+                                try {
+                                    const responseBody = await response.json();
+                                    serverMessage = responseBody?.message || "";
+                                } catch (_) {
+                                    // Some error responses are plain text or empty.
+                                }
+                                if (serverMessage) {
+                                    lastDraftErrorMessage = serverMessage;
+                                } else if (response.status === 400) {
+                                    lastDraftErrorMessage = "Draft could not be saved because the account has no valid assigned department.";
+                                } else if (response.status === 401 || response.status === 403) {
+                                    lastDraftErrorMessage = "Draft could not be saved because the session has expired. Sign in again and continue editing.";
+                                } else {
+                                    lastDraftErrorMessage = `Draft save failed (${response.status}).`;
+                                }
+                                throw new Error(lastDraftErrorMessage);
+                            }
                             succeeded = true;
                             draftStatus && (draftStatus.textContent = "Draft saved to your account. You can log out or close this window and continue editing it later.");
                             break;
@@ -516,12 +544,12 @@
                         }
                     }
                     if (!succeeded) {
-                        draftStatus && (draftStatus.textContent = "Draft could not be saved. It will retry when you continue editing.");
+                        draftStatus && (draftStatus.textContent = lastDraftErrorMessage || "Draft could not be saved. It will retry when you continue editing.");
                         console.warn("Draft autosave failed after three attempts.");
                     }
                 } catch (error) {
                     succeeded = false;
-                    draftStatus && (draftStatus.textContent = "Draft could not be saved. It will retry when you continue editing.");
+                    draftStatus && (draftStatus.textContent = lastDraftErrorMessage || "Draft could not be saved. It will retry when you continue editing.");
                     console.warn("Draft autosave failed.", error);
                 }
             } while (draftDirty && succeeded);
