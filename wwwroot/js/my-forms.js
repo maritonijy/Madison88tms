@@ -8,6 +8,7 @@
     const sort = document.getElementById("formsSort");
     const formType = document.getElementById("formsType");
     const department = document.getElementById("formsDepartment");
+    const status = document.getElementById("formsStatus");
     const get = (object, key) => {
         if (!object || typeof object !== "object") return undefined;
         const actualKey = Object.keys(object).find(candidate => candidate.toLowerCase() === key.toLowerCase());
@@ -31,10 +32,13 @@
                 const matchesDepartment = !department
                     || department.value === "All"
                     || row.dataset.department === department.value;
+                const matchesStatus = !status
+                    || status.value === "All"
+                    || row.dataset.formStatus === status.value;
                 const matchesSearch = search.type === "date"
                     ? !query || row.dataset.studyDate === query
                     : row.textContent.toLocaleLowerCase().includes(query.toLocaleLowerCase());
-                row.hidden = !matchesType || !matchesDepartment || !matchesSearch;
+                row.hidden = !matchesType || !matchesDepartment || !matchesStatus || !matchesSearch;
                 body.append(row);
             }
         };
@@ -42,6 +46,7 @@
         sort.addEventListener("change", filterAndSort);
         formType?.addEventListener("change", filterAndSort);
         department?.addEventListener("change", filterAndSort);
+        status?.addEventListener("change", filterAndSort);
         filterAndSort();
     }
 
