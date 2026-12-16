@@ -25,6 +25,20 @@
         _ => Display(value)
     };
     var employeeFields = employee?.Fields ?? new EmployeeFormFieldsViewModel();
+    var employeeFirstName = employeeFields.EmployeeFirstName;
+    var employeeLastName = employeeFields.EmployeeLastName;
+    if (string.IsNullOrWhiteSpace(employeeFirstName) && string.IsNullOrWhiteSpace(employeeLastName)
+        && !string.IsNullOrWhiteSpace(employeeFields.EmployeeName))
+    {
+        var legacyNameParts = employeeFields.EmployeeName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        employeeFirstName = legacyNameParts.FirstOrDefault() ?? string.Empty;
+        employeeLastName = legacyNameParts.Length > 1 ? string.Join(' ', legacyNameParts.Skip(1)) : string.Empty;
+    }
+    var employeeDepartment = string.IsNullOrWhiteSpace(employeeFields.DepartmentTeam) ? Model.Department : employeeFields.DepartmentTeam;
+    var employeePosition = string.IsNullOrWhiteSpace(employeeFields.PositionRole) ? Model.Position : employeeFields.PositionRole;
+    var employeeStudyDate = string.IsNullOrWhiteSpace(employeeFields.StudyDate)
+        ? Model.StudyDate?.ToString("yyyy-MM-dd")
+        : employeeFields.StudyDate;
     var employeeActivities = employee?.Activities ?? [];
     var employeeAnswers = employee?.Answers ?? [];
     var supervisorAnswers = supervisor?.Answers ?? [];
@@ -89,22 +103,16 @@
         <section class="records-card">
             @if (Model.Type == "Employee" && employee is not null)
             {
-                <h2>A. Employee Details</h2>
+                <h2>A. Employee Information</h2>
                 <dl class="record-metadata">
-                    <div><dt>Employee Name</dt><dd>@Display(employeeFields.EmployeeName)</dd></div>
+                    <div><dt>First Name</dt><dd>@Display(employeeFirstName)</dd></div>
+                    <div><dt>Last Name</dt><dd>@Display(employeeLastName)</dd></div>
+                    <div><dt>Department / Team</dt><dd>@Display(employeeDepartment)</dd></div>
+                    <div><dt>Position / Role</dt><dd>@Display(employeePosition)</dd></div>
                     <div><dt>Immediate Supervisor</dt><dd>@Display(employeeFields.ImmediateSupervisor)</dd></div>
+                    <div><dt>Study Date</dt><dd>@Display(employeeStudyDate)</dd></div>
                     <div><dt>Total Working Hours</dt><dd>@Display(employeeFields.TotalWorkingHours)</dd></div>
                 </dl>
-                @if (employee.CustomFields.Count > 0)
-                {
-                    <h3 class="record-subheading">Additional fields</h3>
-                    <dl class="record-metadata">
-                        @foreach (var customField in employee.CustomFields)
-                        {
-                            <div><dt>@customField.Key</dt><dd>@Display(customField.Value)</dd></div>
-                        }
-                    </dl>
-                }
             }
             else if (supervisor is not null)
             {

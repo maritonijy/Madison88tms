@@ -56,10 +56,18 @@ public static class EmployeeFormsPdfBuilder
         public void WriteRecord(EmployeeDepartmentFormRecordViewModel record, EmployeeFormDataViewModel form)
         {
             Header();
-            Section("A. Employee Details");
-            Field("Saved / Submitted", record.CreatedAt.ToLocalTime().ToString("yyyy/MM/dd - HH:mm:ss", CultureInfo.InvariantCulture));
-            Field("Registered Account", Display(record.Email));
-            Field("Employee Name", Display(record.EmployeeName));
+            var firstName = form.Fields.EmployeeFirstName;
+            var lastName = form.Fields.EmployeeLastName;
+            if (string.IsNullOrWhiteSpace(firstName) && string.IsNullOrWhiteSpace(lastName)
+                && !string.IsNullOrWhiteSpace(record.EmployeeName))
+            {
+                var legacyNameParts = record.EmployeeName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                firstName = legacyNameParts.FirstOrDefault() ?? string.Empty;
+                lastName = legacyNameParts.Length > 1 ? string.Join(' ', legacyNameParts.Skip(1)) : string.Empty;
+            }
+            Section("A. Employee Information");
+            Field("First Name", Display(firstName));
+            Field("Last Name", Display(lastName));
             Field("Department / Team", Display(record.Department));
             Field("Position / Role", Display(record.Position));
             Field("Immediate Supervisor", Display(form.Fields.ImmediateSupervisor));

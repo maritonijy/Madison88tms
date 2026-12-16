@@ -12,7 +12,6 @@
         : JsonSerializer.SerializeToElement<object?>(null);
     var questions = EmployeeFormDataViewModel.Questions;
     var employeeCustomFields = ViewData["EmployeeCustomFields"] as IReadOnlyList<AdminCustomFieldDefinition> ?? [];
-    var employeeCustomFieldsA = employeeCustomFields.Where(field => field.Section == "A").ToList();
     var employeeCustomFieldsB = employeeCustomFields.Where(field => field.Section == "B").ToList();
     var employeeCustomFieldsC = employeeCustomFields.Where(field => field.Section == "C").ToList();
     var formOptions = ViewData["TmsFormOptions"] ?? new
@@ -144,36 +143,6 @@
                                                 }
                                             </select></div>
                                         </div>
-                                        @if (employeeCustomFieldsA.Count > 0)
-                                        {
-                                            <div class="field-grid custom-field-grid">
-                                                @foreach (var customField in employeeCustomFieldsA)
-                                                {
-                                                    var customId = $"employee_custom_{customField.Key}";
-                                                    var customName = $"customFields[{customField.Key}]";
-                                                    var customRequired = customField.Required ? "required" : null;
-                                                    <div class="field">
-                                                        <label for="@customId">@customField.Label @if (customField.Required) { <b>*</b> }</label>
-                                                        @if (customField.FieldType == "dropdown")
-                                                        {
-                                                            <select id="@customId" name="@customName" data-custom-field="@customField.Key" required="@customRequired">
-                                                                <option value="" selected disabled hidden>Choose @customField.Label</option>
-                                                                @foreach (var option in customField.Options)
-                                                                {
-                                                                    <option value="@option">@option</option>
-                                                                }
-                                                            </select>
-                                                        }
-                                                        else
-                                                        {
-                                                            var inputType = customField.FieldType is "number" or "date" or "time" ? customField.FieldType : "text";
-                                                            <input id="@customId" name="@customName" type="@inputType" data-custom-field="@customField.Key"
-                                                                   required="@customRequired" placeholder="@customField.Label" />
-                                                        }
-                                                    </div>
-                                                }
-                                            </div>
-                                        }
                                          </div>
                                     </section>
 

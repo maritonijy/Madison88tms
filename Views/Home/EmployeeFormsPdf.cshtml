@@ -89,6 +89,15 @@
             {
                 var form = JsonSerializer.Deserialize<SupervisorValidation.Models.EmployeeFormDataViewModel>(record.FormDataJson,
                     new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new();
+                var firstName = form.Fields.EmployeeFirstName;
+                var lastName = form.Fields.EmployeeLastName;
+                if (string.IsNullOrWhiteSpace(firstName) && string.IsNullOrWhiteSpace(lastName)
+                    && !string.IsNullOrWhiteSpace(record.EmployeeName))
+                {
+                    var legacyNameParts = record.EmployeeName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    firstName = legacyNameParts.FirstOrDefault() ?? string.Empty;
+                    lastName = legacyNameParts.Length > 1 ? string.Join(' ', legacyNameParts.Skip(1)) : string.Empty;
+                }
                 var totalVolume = form.Activities.Sum(activity => activity.VolumeValue);
                 var totalDuration = form.Activities.Sum(activity => activity.DurationMinutes);
                 var totalWaiting = form.Activities.Sum(activity => activity.WaitingMinutes);
@@ -99,11 +108,10 @@
                          data-department="@record.Department"
                          data-position="@record.Position"
                          data-study-date="@(record.StudyDate?.ToString("yyyy-MM-dd") ?? "")">
-                    <h2>A. Employee Details</h2>
+                    <h2>A. Employee Information</h2>
                     <dl class="record-metadata">
-                        <div><dt>Saved / Submitted</dt><dd>@record.CreatedAt.ToLocalTime().ToString("yyyy/MM/dd - HH:mm:ss")</dd></div>
-                        <div><dt>Registered Account</dt><dd>@Display(record.Email)</dd></div>
-                        <div><dt>Employee Name</dt><dd>@Display(record.EmployeeName)</dd></div>
+                        <div><dt>First Name</dt><dd>@Display(firstName)</dd></div>
+                        <div><dt>Last Name</dt><dd>@Display(lastName)</dd></div>
                         <div><dt>Department / Team</dt><dd>@Display(record.Department)</dd></div>
                         <div><dt>Position / Role</dt><dd>@Display(record.Position)</dd></div>
                         <div><dt>Immediate Supervisor</dt><dd>@Display(form.Fields.ImmediateSupervisor)</dd></div>
