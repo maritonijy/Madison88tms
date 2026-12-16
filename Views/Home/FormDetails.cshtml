@@ -87,28 +87,6 @@
         </header>
 
         <section class="records-card">
-            <h2>Form Information</h2>
-            <dl class="record-metadata">
-                <div>
-                    <dt>@(Model.Type == "Employee" ? "Employee" : "Manager/Supervisor")</dt>
-                    <dd>@Model.OwnerName</dd>
-                </div>
-                <div>
-                    <dt>Department / Team</dt>
-                    <dd>@Model.Department</dd>
-                </div>
-                <div>
-                    <dt>Position / Role</dt>
-                    <dd>@Model.Position</dd>
-                </div>
-                <div>
-                    <dt>Study Date</dt>
-                    <dd>@(Model.StudyDate?.ToString("yyyy-MM-dd") ?? "—")</dd>
-                </div>
-            </dl>
-        </section>
-
-        <section class="records-card">
             @if (Model.Type == "Employee" && employee is not null)
             {
                 <h2>A. Employee Details</h2>
