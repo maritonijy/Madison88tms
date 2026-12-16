@@ -6,6 +6,8 @@
     const table = document.getElementById("formsTable");
     const search = document.getElementById("formsSearch");
     const sort = document.getElementById("formsSort");
+    const formType = document.getElementById("formsType");
+    const department = document.getElementById("formsDepartment");
     const get = (object, key) => {
         if (!object || typeof object !== "object") return undefined;
         const actualKey = Object.keys(object).find(candidate => candidate.toLowerCase() === key.toLowerCase());
@@ -23,14 +25,23 @@
                 return sort.value === "asc" ? difference : -difference;
             });
             for (const row of rows) {
-                row.hidden = search.type === "date"
-                    ? Boolean(query) && row.dataset.studyDate !== query
-                    : !row.textContent.toLocaleLowerCase().includes(query.toLocaleLowerCase());
+                const matchesType = !formType
+                    || formType.value === "All"
+                    || row.dataset.formType === formType.value;
+                const matchesDepartment = !department
+                    || department.value === "All"
+                    || row.dataset.department === department.value;
+                const matchesSearch = search.type === "date"
+                    ? !query || row.dataset.studyDate === query
+                    : row.textContent.toLocaleLowerCase().includes(query.toLocaleLowerCase());
+                row.hidden = !matchesType || !matchesDepartment || !matchesSearch;
                 body.append(row);
             }
         };
         search.addEventListener("input", filterAndSort);
         sort.addEventListener("change", filterAndSort);
+        formType?.addEventListener("change", filterAndSort);
+        department?.addEventListener("change", filterAndSort);
         filterAndSort();
     }
 

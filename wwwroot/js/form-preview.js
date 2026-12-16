@@ -24,7 +24,7 @@
         }
     }
 
-    for (const link of document.querySelectorAll(".form-preview-mode a:not([data-preview-navigation='true'])")) {
+    for (const link of document.querySelectorAll(".form-preview-mode a:not([data-preview-navigation='true']):not([data-record-navigation='true'])")) {
         link.addEventListener("click", event => event.preventDefault());
     }
 })();

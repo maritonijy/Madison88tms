@@ -3,8 +3,16 @@
     Layout = null;
     var accountType = ViewData["AccountType"] as string ?? "Account";
     var accountLabel = accountType;
+    var isAdmin = string.Equals(accountType, "Admin", StringComparison.OrdinalIgnoreCase);
     var isPreview = ViewData["PreviewMode"] is true;
-    ViewData["Title"] = "My Forms";
+    var isAdminContent = isAdmin && isPreview;
+    var submissionDepartments = Model
+        .Select(record => record.Department?.Trim())
+        .Where(department => !string.IsNullOrWhiteSpace(department))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(department => department, StringComparer.OrdinalIgnoreCase)
+        .ToArray();
+    ViewData["Title"] = isAdminContent ? "All Submissions" : "My Forms";
 }
 <!doctype html>
 <html lang="en">
@@ -14,7 +22,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <script src="~/js/theme-bootstrap.js" asp-append-version="true"></script>
     <link rel="icon" type="image/png" href="~/images/tms_favicon.png" asp-append-version="true" />
-    <title>My Forms | Madison88</title>
+    <title>@(isAdminContent ? "All Submissions" : "My Forms") | Madison88</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/scroll-state.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/role-theme.css" asp-append-version="true" />
@@ -29,35 +37,42 @@
         <partial name="_RoleAccountMenu" />
     }
     <main class="records-page">
-        <header class="records-header">
-            <div>
-                <p class="eyebrow">@accountLabel Account</p>
-                <h1>My Forms</h1>
-                <p>View your saved forms and check their submission details.</p>
-            </div>
-            <div class="records-header-actions">
-                <partial name="_M88Logo" />
-                <nav class="records-nav" aria-label="Form actions">
-                    @if (accountType == "Employee")
-                    {
-                        <a class="button button-primary" asp-route="EmployeeFormPage" asp-route-newForm="true">Add Another Response</a>
-                    }
-                    else
-                    {
-                        <a class="button button-primary" asp-route="@(accountType == "Manager" ? "ManagerFormPage" : "SupervisorFormPage")" asp-route-newForm="true">Add Another Response</a>
-                        @if (isPreview)
+        @if (!isAdminContent)
+        {
+            <header class="records-header">
+                <div>
+                    <p class="eyebrow">@accountLabel Account</p>
+                    <h1>My Forms</h1>
+                    <p>View your saved forms and check their submission details.</p>
+                </div>
+                <div class="records-header-actions">
+                    <partial name="_M88Logo" />
+                    <nav class="records-nav" aria-label="Form actions">
+                        @if (accountType == "Employee")
                         {
-                            <a class="button button-secondary" data-preview-navigation="true"
-                               href="@Url.RouteUrl("AdminFormPreviewContentPage", new { module = "employeeforms", previewRole = accountType.ToLowerInvariant() })">Employee Forms</a>
+                            <a class="button button-primary" asp-route="EmployeeFormPage" asp-route-newForm="true">Add Another Response</a>
+                        }
+                        else if (isAdmin && !isPreview)
+                        {
+                            <a class="button button-secondary" asp-route="AdminDashboardPage">Dashboard</a>
                         }
                         else
                         {
-                            <a class="button button-secondary" asp-route="EmployeeFormsPage">Employee Forms</a>
+                            <a class="button button-primary" asp-route="@(accountType == "Manager" ? "ManagerFormPage" : "SupervisorFormPage")" asp-route-newForm="true">Add Another Response</a>
+                            @if (isPreview)
+                            {
+                                <a class="button button-secondary" data-preview-navigation="true"
+                                   href="@Url.RouteUrl("AdminFormPreviewContentPage", new { module = "employeeforms", previewRole = accountType.ToLowerInvariant() })">Employee Forms</a>
+                            }
+                            else
+                            {
+                                <a class="button button-secondary" asp-route="EmployeeFormsPage">Employee Forms</a>
+                            }
                         }
-                    }
-                </nav>
-            </div>
+                    </nav>
+                </div>
             </header>
+        }
 
             @if (ViewData["LoadError"] is string loadError)
             {
@@ -73,16 +88,21 @@
             }
 
             <section class="records-card" aria-labelledby="records-heading">
-                <h2 id="records-heading">Completed Forms</h2>
+                <h2 id="records-heading">@(isAdminContent ? "All Submissions" : "Completed Forms")</h2>
                 @if (Model.Count == 0)
                 {
-                    <p class="records-empty">You have no completed forms saved yet.</p>
+                    <p class="records-empty">@(isAdminContent ? "No submissions found." : "You have no completed forms saved yet.")</p>
                 }
                 else
                 {
                     <div class="records-table-controls records-table-controls-wide">
                         <div class="records-search">
-                            @if (accountType == "Employee")
+                            @if (isAdminContent)
+                            {
+                                <label for="formsSearch">Search submissions</label>
+                                <input id="formsSearch" type="search" placeholder="Search by name, department, or position" autocomplete="off" />
+                            }
+                            else if (accountType == "Employee")
                             {
                                 <label for="formsSearch">Search by study date</label>
                                 <input id="formsSearch" type="date" aria-label="Search forms by study date" />
@@ -93,6 +113,28 @@
                                 <input id="formsSearch" type="search" placeholder="Search by form, department, or position" autocomplete="off" />
                             }
                         </div>
+                        @if (isAdminContent)
+                        {
+                            <div class="records-sort">
+                                <label for="formsType">Form type</label>
+                                <select id="formsType">
+                                    <option value="All" selected>All Forms</option>
+                                    <option value="Employee">Employee</option>
+                                    <option value="Supervisor">Supervisor</option>
+                                    <option value="Manager">Manager</option>
+                                </select>
+                            </div>
+                            <div class="records-sort">
+                                <label for="formsDepartment">Department</label>
+                                <select id="formsDepartment">
+                                    <option value="All" selected>All Departments</option>
+                                    @foreach (var department in submissionDepartments)
+                                    {
+                                        <option value="@department">@department</option>
+                                    }
+                                </select>
+                            </div>
+                        }
                         <div class="records-sort">
                             <label for="formsSort">Sort by</label>
                             <select id="formsSort">
@@ -106,6 +148,10 @@
                             <thead>
                                 <tr>
                                     <th>Form</th>
+                                    @if (isAdmin)
+                                    {
+                                        <th>Account type</th>
+                                    }
                                     <th>Department / Team</th>
                                     <th>Position / Role</th>
                                     <th>Study Date</th>
@@ -117,23 +163,35 @@
                                 @foreach (var record in Model)
                                 {
                                     <tr data-saved-date="@record.CreatedAt.ToUniversalTime().ToString("O")"
-                                        data-study-date="@(record.StudyDate?.ToString("yyyy-MM-dd") ?? "")">
+                                        data-study-date="@(record.StudyDate?.ToString("yyyy-MM-dd") ?? "")"
+                                        data-form-type="@record.Type"
+                                        data-department="@record.Department">
                                         <td>@record.Title</td>
+                                        @if (isAdmin)
+                                        {
+                                            <td>@record.Type</td>
+                                        }
                                         <td>@record.Department</td>
                                         <td>@record.Position</td>
                                         <td>@(record.StudyDate?.ToString("yyyy-MM-dd") ?? "—")</td>
                                         <td>@record.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd h:mm tt")</td>
                                         <td>
-                                            <div class="record-row-actions">
-                                                <a asp-route="FormDetailsPage" asp-route-id="@record.Id">View</a>
-                                                <form asp-route="DeleteFormPage" asp-route-id="@record.Id"
-                                                      method="post"
-                                                      data-confirm-title="Confirm deletion"
-                                                      data-confirm-message="Are you sure you want to delete this saved form? This action cannot be undone.">
-                                                    @Html.AntiForgeryToken()
-                                                    <button type="submit" class="record-delete">Delete</button>
-                                                </form>
-                                            </div>
+                                    <div class="record-row-actions">
+                                        <a asp-route="FormDetailsPage" asp-route-id="@record.Id" asp-route-kind="@record.Type"
+                                           target="@(isAdminContent ? "_top" : null)"
+                                           data-record-navigation="@(isAdminContent ? "true" : null)">View</a>
+                                        @if (!isAdmin)
+                                        {
+                                            <a asp-route="EditFormPage" asp-route-id="@record.Id" asp-route-kind="@record.Type">Edit</a>
+                                            <form asp-route="DeleteFormPage" asp-route-id="@record.Id"
+                                                  method="post"
+                                                  data-confirm-title="Confirm deletion"
+                                                  data-confirm-message="Are you sure you want to delete this saved form? This action cannot be undone.">
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="record-delete">Delete</button>
+                                            </form>
+                                        }
+                                    </div>
                                         </td>
                                     </tr>
                                 }
@@ -153,6 +211,10 @@
                     @if (accountType == "Employee")
                     {
                         <a class="button button-secondary" asp-route="EmployeeFormPage">Back</a>
+                    }
+                    else if (isAdmin && !isPreview)
+                    {
+                        <a class="button button-secondary" asp-route="AdminDashboardPage">Back</a>
                     }
                     else
                     {

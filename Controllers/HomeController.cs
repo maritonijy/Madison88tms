@@ -64,7 +64,9 @@ public class HomeController : Controller
                     assignedDepartment,
                     selectedEmployeeSubmissionId,
                     cancellationToken);
-                if (employeeRecord is null)
+                if (employeeRecord is null
+                    || (!IsCurrentIsolatedTestAccount()
+                        && await IsIsolatedTestOwnerAsync(employeeRecord.UserId, cancellationToken)))
                     return NotFound();
 
                 model = await BuildValidationModelFromEmployeeAsync(employeeRecord, assignedDepartment, cancellationToken);
@@ -172,11 +174,15 @@ public class HomeController : Controller
 
     [Authorize]
     [HttpGet("/myforms", Name = "MyFormsPage")]
-    public async Task<IActionResult> MyForms(CancellationToken cancellationToken)
+    public async Task<IActionResult> MyForms(
+        [FromQuery] bool adminContent = false,
+        CancellationToken cancellationToken = default)
     {
         if (!GetIdentity(out var userId, out var accessToken)) return Challenge();
+        if (adminContent && !IsAdminAccount()) return Forbid();
         ViewData["AccountType"] = User.FindFirstValue("account_type") ?? "Account";
         ViewData["AccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
+        ViewData["PreviewMode"] = adminContent;
         var records = new List<MyFormRecordViewModel>();
         try
         {
@@ -207,6 +213,48 @@ public class HomeController : Controller
                     CreatedAt = record.CreatedAt,
                     FormDataJson = record.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? "{}" : record.FormData.GetRawText()
                 }));
+            }
+            else if (IsAdminAccount())
+            {
+                var accounts = await _auth.ListAccountsAsync(cancellationToken);
+                var isolatedOwnerIds = accounts
+                    .Where(account => AccountPrivacyPolicy.IsIsolatedTestEmail(account.Email))
+                    .Select(account => account.Id)
+                    .ToHashSet();
+                var accountTypes = accounts.ToDictionary(
+                    account => account.Id,
+                    account => account.AccountType,
+                    EqualityComparer<Guid>.Default);
+
+                records.AddRange((await _submissions.ListAllEmployeeSubmissionsAsync(cancellationToken))
+                    .Where(record => !isolatedOwnerIds.Contains(record.UserId))
+                    .Select(record => new MyFormRecordViewModel
+                    {
+                        Id = record.Id,
+                        Type = "Employee",
+                        Title = record.EmployeeName,
+                        Department = record.Department,
+                        Position = record.Position,
+                        StudyDate = record.StudyDate,
+                        CreatedAt = record.CreatedAt,
+                        FormDataJson = record.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? "{}" : record.FormData.GetRawText()
+                    }));
+                records.AddRange((await _submissions.ListAllSupervisorSubmissionsAsync(cancellationToken))
+                    .Where(record => !isolatedOwnerIds.Contains(record.UserId))
+                    .Select(record => new MyFormRecordViewModel
+                    {
+                        Id = record.Id,
+                        Type = accountTypes.TryGetValue(record.UserId, out var accountType)
+                            && string.Equals(accountType, "Manager", StringComparison.OrdinalIgnoreCase)
+                                ? "Manager"
+                                : "Supervisor",
+                        Title = record.SupervisorName,
+                        Department = record.Department,
+                        Position = record.Position,
+                        StudyDate = record.StudyDate,
+                        CreatedAt = record.CreatedAt,
+                        FormDataJson = record.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? "{}" : record.FormData.GetRawText()
+                    }));
             }
             else
             {
@@ -373,7 +421,7 @@ public class HomeController : Controller
     [RequestSizeLimit(10_000_000)]
     public async Task<IActionResult> ExportFormsExcel([FromBody] FormExcelExportRequest? request)
     {
-        if (!IsEmployeeAccount() && !IsSupervisorAccount()) return Forbid();
+        if (!IsEmployeeAccount() && !IsSupervisorAccount() && !IsAdminAccount()) return Forbid();
         if (request?.Rows is not { Count: >= 1 and <= 10_000 } rows
             || rows.Any(row => row is null || row.Count is < 1 or > 250 || row.Any(cell => cell is { Length: > 32_767 }))
             || rows.Sum(row => (long)row.Count) > 500_000
@@ -388,12 +436,77 @@ public class HomeController : Controller
 
     [Authorize]
     [HttpGet("/formdetails/{id:guid}", Name = "FormDetailsPage")]
-    public async Task<IActionResult> FormDetails(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> FormDetails(
+        Guid id,
+        [FromQuery] string? kind,
+        CancellationToken cancellationToken)
     {
         if (!GetIdentity(out var userId, out var accessToken)) return Challenge();
         await AuditAsync("Forms", "Opened form details", "Form", id.ToString(), "Requested a completed form.");
         try
         {
+            if (IsAdminAccount())
+            {
+                var requestedKind = kind?.Trim().ToLowerInvariant();
+                if (requestedKind is null or "" or "employee")
+                {
+                    var employeeRecord = await _submissions.GetEmployeeSubmissionForAdminAsync(id, cancellationToken);
+                    if (employeeRecord is not null
+                        && !await IsIsolatedTestOwnerAsync(employeeRecord.UserId, cancellationToken))
+                    {
+                        return View("FormDetails", new FormRecordDetailsViewModel
+                        {
+                            Id = employeeRecord.Id,
+                            Type = "Employee",
+                            Title = "Time and Motion Study - Employee Forms",
+                            OwnerName = employeeRecord.EmployeeName,
+                            Department = employeeRecord.Department,
+                            Position = employeeRecord.Position,
+                            StudyDate = employeeRecord.StudyDate,
+                            CreatedAt = employeeRecord.CreatedAt,
+                            EmployeeForm = employeeRecord.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
+                                ? new EmployeeFormDataViewModel()
+                                : employeeRecord.FormData.Deserialize<EmployeeFormDataViewModel>(
+                                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                                    ?? new EmployeeFormDataViewModel()
+                        });
+                    }
+                }
+
+                if (requestedKind is null or "" or "supervisor" or "manager" or "validation")
+                {
+                    var validationRecord = await _submissions.GetSupervisorSubmissionForAdminAsync(id, cancellationToken);
+                    if (validationRecord is not null
+                        && !await IsIsolatedTestOwnerAsync(validationRecord.UserId, cancellationToken))
+                    {
+                        var validationType = string.Equals(requestedKind, "manager", StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(validationRecord.ReviewerRole, "Manager", StringComparison.OrdinalIgnoreCase)
+                                ? "Manager"
+                                : "Supervisor";
+                        return View("FormDetails", new FormRecordDetailsViewModel
+                        {
+                            Id = validationRecord.Id,
+                            Type = validationType,
+                            Title = validationType == "Manager"
+                                ? "Time and Motion Study - Manager Validation Form"
+                                : "Time and Motion Study - Supervisor Validation Form",
+                            OwnerName = validationRecord.SupervisorName,
+                            Department = validationRecord.Department,
+                            Position = validationRecord.Position,
+                            StudyDate = validationRecord.StudyDate,
+                            CreatedAt = validationRecord.CreatedAt,
+                            SupervisorForm = validationRecord.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
+                                ? new ValidationFormViewModel()
+                                : validationRecord.FormData.Deserialize<ValidationFormViewModel>(
+                                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                                    ?? new ValidationFormViewModel()
+                        });
+                    }
+                }
+
+                return NotFound();
+            }
+
             if (IsEmployeeAccount())
             {
                 var record = await _submissions.GetEmployeeSubmissionAsync(userId, id, accessToken, cancellationToken);
@@ -433,6 +546,8 @@ public class HomeController : Controller
                 {
                     var employeeRecord = await _submissions.GetEmployeeSubmissionByDepartmentAsync(department, id, cancellationToken);
                     if (employeeRecord is not null
+                        && (IsCurrentIsolatedTestAccount()
+                            || !await IsIsolatedTestOwnerAsync(employeeRecord.UserId, cancellationToken))
                         && string.Equals(employeeRecord.Department, department, StringComparison.Ordinal))
                     {
                         return View("FormDetails", new FormRecordDetailsViewModel
@@ -946,19 +1061,9 @@ public class HomeController : Controller
     private static ValidationTaskRow MapEmployeeActivityToValidationRow(EmployeeActivityViewModel activity)
     {
         var task = string.IsNullOrWhiteSpace(activity.Task) ? "Other task" : activity.Task.Trim();
-        var activeMinutes = activity.AverageActiveMinutes > 0
-            ? activity.AverageActiveMinutes
-            : activity.DurationMinutes;
-        if (activeMinutes <= 0)
-            activeMinutes = 0.01m;
-
         var volume = activity.VolumeValue > 0
             ? Math.Max(1, decimal.ToInt32(Math.Round(activity.VolumeValue, MidpointRounding.AwayFromZero)))
             : 1;
-        var startTime = ParseEmployeeTime(activity.StartTime, new TimeOnly(8, 0));
-        var endTime = ParseEmployeeTime(activity.EndTime, startTime.AddMinutes(Math.Max(1, (double)activeMinutes)));
-        if (endTime <= startTime)
-            endTime = startTime.AddMinutes(Math.Max(1, (double)activeMinutes));
 
         return new ValidationTaskRow
         {
@@ -968,10 +1073,13 @@ public class HomeController : Controller
                 : null,
             Frequency = FindConfiguredOption(activity.Frequency, ValidationFormViewModel.Frequencies),
             VolumePerDay = volume,
-            AverageMinutes = Math.Round(activeMinutes, 2, MidpointRounding.AwayFromZero),
-            AverageHours = Math.Round(activeMinutes / 60m, 2, MidpointRounding.AwayFromZero),
-            StartTime = startTime,
-            EndTime = endTime,
+            // Time values must be entered by the reviewer. Do not copy or
+            // synthesize duration, average, start, or end times from the
+            // employee activity log.
+            AverageMinutes = 0,
+            AverageHours = 0,
+            StartTime = null,
+            EndTime = null,
             // These fields are deliberately left blank/zero for the reviewer to validate.
             TaskPercentage = 0,
             TeamPercentage = 0,
@@ -985,16 +1093,6 @@ public class HomeController : Controller
             WorkMode = FindConfiguredOption(activity.WorkMode, ValidationFormViewModel.WorkModes),
             Basis = string.Empty
         };
-    }
-
-    private static TimeOnly ParseEmployeeTime(string value, TimeOnly fallback)
-    {
-        var formats = new[] { "h:mm tt", "hh:mm tt", "H:mm", "HH:mm", "H:mm:ss", "HH:mm:ss" };
-        return TimeOnly.TryParseExact(value?.Trim(), formats, CultureInfo.InvariantCulture,
-            DateTimeStyles.AllowWhiteSpaces, out var parsed)
-            || TimeOnly.TryParse(value?.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out parsed)
-            ? parsed
-            : fallback;
     }
 
     private static string FindConfiguredOption(string value, IReadOnlyList<string> options)
@@ -1230,7 +1328,17 @@ public class HomeController : Controller
     private bool IsEmployeeAccount() => User.FindFirstValue("account_type") == "Employee";
 
     private bool IsSupervisorAccount() => User.FindFirstValue("account_type") is "Supervisor" or "Manager";
+    private bool IsAdminAccount() => User.FindFirstValue("account_type") == "Admin";
     private string ReportAccountRole() => User.FindFirstValue("account_type") is "Manager" ? "Manager" : "Supervisor";
+    private bool IsCurrentIsolatedTestAccount() =>
+        AccountPrivacyPolicy.IsIsolatedTestEmail(User.FindFirstValue(ClaimTypes.Email));
+
+    private async Task<bool> IsIsolatedTestOwnerAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var emails = await _auth.GetEmailsByUserIdsAsync([userId], cancellationToken);
+        return emails.TryGetValue(userId, out var email)
+            && AccountPrivacyPolicy.IsIsolatedTestEmail(email);
+    }
 
     private string GetAssignedFormDepartment()
     {
@@ -1254,6 +1362,19 @@ public class HomeController : Controller
             throw new InvalidOperationException("An assigned department is required to read employee responses.");
 
         var submissions = await _submissions.ListEmployeeSubmissionsByDepartmentAsync(department, cancellationToken);
+        if (!IsCurrentIsolatedTestAccount())
+        {
+            var emails = await _auth.GetEmailsByUserIdsAsync(
+                submissions.Select(record => record.UserId).Distinct().ToArray(),
+                cancellationToken);
+            var isolatedOwnerIds = emails
+                .Where(entry => AccountPrivacyPolicy.IsIsolatedTestEmail(entry.Value))
+                .Select(entry => entry.Key)
+                .ToHashSet();
+            submissions = submissions
+                .Where(record => !isolatedOwnerIds.Contains(record.UserId))
+                .ToArray();
+        }
         return submissions
             .Where(record => string.Equals(record.Department, department, StringComparison.Ordinal))
             .ToArray();

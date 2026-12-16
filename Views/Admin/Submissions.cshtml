@@ -1,0 +1,13 @@
+@model SupervisorValidation.Models.AdminSubmissionsViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "All Submissions";
+    ViewData["Subtitle"] = "Review employee, supervisor, and manager submissions.";
+}
+
+<section class="records-card admin-form-preview-shell">
+    <iframe class="admin-form-preview-frame"
+            src="@Model.ContentUrl"
+            title="All submissions"
+            loading="eager"></iframe>
+</section>

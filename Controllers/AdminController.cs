@@ -20,15 +20,6 @@ public sealed class AdminController(
 {
     private const string ExcelContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-    // These accounts are reserved for workflow and form-functionality checks.
-    // Their records remain available for testing but are excluded from dashboard analytics.
-    private static readonly IReadOnlySet<string> DashboardExcludedAccountEmails =
-        new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "toni.madison88@outlook.com",
-            "mhark@madison88.com"
-        };
-
     /// <summary>Module checks verified against this build, shown on the acceptance page.</summary>
     private static readonly IReadOnlyList<string> AcceptanceChecks =
     [
@@ -85,7 +76,7 @@ public sealed class AdminController(
             : dashboardMode;
 
         var excludedTestAccountIds = data.Accounts
-            .Where(account => DashboardExcludedAccountEmails.Contains(account.Email.Trim()))
+            .Where(account => AccountPrivacyPolicy.IsIsolatedTestEmail(account.Email))
             .Select(account => account.Id)
             .ToHashSet();
         var dashboardEmployeeSubmissions = data.EmployeeSubmissions
@@ -95,7 +86,7 @@ public sealed class AdminController(
             .Where(submission => !excludedTestAccountIds.Contains(submission.UserId))
             .ToArray();
         var allRecords = BuildRecords(dashboardEmployeeSubmissions, data.Accounts)
-            .Where(record => !DashboardExcludedAccountEmails.Contains(record.Email.Trim()))
+            .Where(record => !AccountPrivacyPolicy.IsIsolatedTestEmail(record.Email))
             .ToArray();
         var departmentOptions = ValidationFormViewModel.DepartmentRoles.Keys
             .Concat(allRecords.Select(record => record.Department))
@@ -196,7 +187,7 @@ public sealed class AdminController(
             : data.Accounts.Where(account => DepartmentMatches(account.Department)).ToArray();
         dashboardAccounts = dashboardAccounts
             .Where(account => account.AccountType is "Employee" or "Supervisor" or "Manager")
-            .Where(account => !DashboardExcludedAccountEmails.Contains(account.Email.Trim()))
+            .Where(account => !AccountPrivacyPolicy.IsIsolatedTestEmail(account.Email))
             .ToArray();
 
         var accountById = data.Accounts
@@ -542,7 +533,7 @@ public sealed class AdminController(
                     PageSize: pageSize,
                     AccountType: auditAccountType,
                     Department: selectedDepartment,
-                    ExcludedEmails: DashboardExcludedAccountEmails.ToArray()),
+                    ExcludedEmails: AccountPrivacyPolicy.IsolatedTestEmails.ToArray()),
                 cancellationToken);
             recentAudit = auditResult.Entries;
             recentAuditTotal = auditResult.Total;
@@ -664,6 +655,7 @@ public sealed class AdminController(
             TempData["AdminReportWarning"] = "The employee directory report is empty. There are no employee records to display.";
 
         var createdAccounts = (await adminAccounts.ListCreatedAccountsAsync(200, cancellationToken))
+            .Where(account => !AccountPrivacyPolicy.IsIsolatedTestEmail(account.Email))
             .Select(account => new AdminCreatedAccountRowViewModel
             {
                 Id = account.Id,
@@ -856,7 +848,8 @@ public sealed class AdminController(
             pageSize,
             userType?.Trim() ?? string.Empty,
             department?.Trim() ?? string.Empty,
-            q?.Trim() ?? string.Empty);
+            q?.Trim() ?? string.Empty,
+            AccountPrivacyPolicy.IsolatedTestEmails.ToArray());
 
         var (entries, total) = await audit.SearchAsync(query, cancellationToken);
         if (auditView && entries.Count == 0)
@@ -906,6 +899,17 @@ public sealed class AdminController(
         {
             Module = selectedModule,
             PreviewUrl = previewUrl
+        });
+    }
+
+    [HttpGet("/admin/submissions", Name = "AdminSubmissionsPage")]
+    public IActionResult Submissions()
+    {
+        var contentUrl = Url.RouteUrl("MyFormsPage", new { adminContent = true })
+            ?? "/myforms?adminContent=true";
+        return View(new AdminSubmissionsViewModel
+        {
+            ContentUrl = contentUrl
         });
     }
 
@@ -1301,7 +1305,8 @@ public sealed class AdminController(
             5000,
             userType?.Trim() ?? string.Empty,
             department?.Trim() ?? string.Empty,
-            q?.Trim() ?? string.Empty);
+            q?.Trim() ?? string.Empty,
+            AccountPrivacyPolicy.IsolatedTestEmails.ToArray());
 
         var (entries, total) = await audit.SearchAsync(query, cancellationToken);
         var title = normalizedCategory.Length == 0 ? "Audit Log Report" : $"{normalizedCategory} Report";
@@ -1990,7 +1995,8 @@ public sealed class AdminController(
             to?.Date.AddDays(1),
             1,
             5000,
-            userType?.Trim() ?? string.Empty), cancellationToken);
+            userType?.Trim() ?? string.Empty,
+            ExcludedEmails: AccountPrivacyPolicy.IsolatedTestEmails.ToArray()), cancellationToken);
 
         var rows = new List<List<string?>>
         {
@@ -2267,11 +2273,19 @@ public sealed class AdminController(
         IReadOnlyList<SupabaseAccountRecord> accounts = [];
         IReadOnlyList<EmployeeSubmission> employeeSubmissions = [];
         IReadOnlyList<ValidationSubmission> supervisorSubmissions = [];
+        var excludedTestAccountIds = new HashSet<Guid>();
         string? warning = null;
 
         try
         {
             accounts = await auth.ListAccountsAsync(cancellationToken);
+            excludedTestAccountIds = accounts
+                .Where(account => AccountPrivacyPolicy.IsIsolatedTestEmail(account.Email))
+                .Select(account => account.Id)
+                .ToHashSet();
+            accounts = accounts
+                .Where(account => !AccountPrivacyPolicy.IsIsolatedTestEmail(account.Email))
+                .ToArray();
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException or TaskCanceledException)
         {
@@ -2281,7 +2295,9 @@ public sealed class AdminController(
 
         try
         {
-            employeeSubmissions = await submissions.ListAllEmployeeSubmissionsAsync(cancellationToken);
+            employeeSubmissions = (await submissions.ListAllEmployeeSubmissionsAsync(cancellationToken))
+                .Where(submission => !excludedTestAccountIds.Contains(submission.UserId))
+                .ToArray();
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException or TaskCanceledException)
         {
@@ -2291,7 +2307,9 @@ public sealed class AdminController(
 
         try
         {
-            supervisorSubmissions = await submissions.ListAllSupervisorSubmissionsAsync(cancellationToken);
+            supervisorSubmissions = (await submissions.ListAllSupervisorSubmissionsAsync(cancellationToken))
+                .Where(submission => !excludedTestAccountIds.Contains(submission.UserId))
+                .ToArray();
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException or TaskCanceledException)
         {

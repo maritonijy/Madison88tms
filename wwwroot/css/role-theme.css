@@ -545,3 +545,30 @@ html[data-theme] a:focus-visible {
 }
 
 .employee-header-actions .role-account-menu { order: -1; }
+/* Browser print and Save as PDF output always use a light paper palette. */
+@media print {
+    html[data-theme="dark"] {
+        color-scheme: light;
+        --navy: #1d4f70;
+        --navy-deep: #163d57;
+        --blue: #2f7898;
+        --ink: #233b4a;
+        --muted: #567080;
+        --line: #c8d9e3;
+        --surface: #f9fbfc;
+        --role-surface: #ffffff;
+        --role-background: #ffffff;
+        --role-table-head: #e2edf2;
+        --role-table-foot: #eaf2f5;
+        --role-table-row: #ffffff;
+        --role-control: #ffffff;
+        --role-control-border: #b9ceda;
+        --role-control-muted: #eaf2f5;
+        --shadow: none;
+    }
+
+    html[data-theme="dark"] body {
+        background: #ffffff !important;
+        color: #233b4a !important;
+    }
+}

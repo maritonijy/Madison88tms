@@ -143,6 +143,11 @@ public sealed class AdminFormPreviewViewModel
     public string PreviewUrl { get; init; } = string.Empty;
 }
 
+public sealed class AdminSubmissionsViewModel
+{
+    public string ContentUrl { get; init; } = string.Empty;
+}
+
 public sealed class AdminDashboardDetailViewModel
 {
     public string Name { get; init; } = string.Empty;

@@ -89,6 +89,16 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
     public Task<IReadOnlyList<ValidationSubmission>> ListAllSupervisorSubmissionsAsync(CancellationToken cancellationToken = default) =>
         ListAllServiceRoleRowsAsync<ValidationSubmission>("validation_submissions", null, cancellationToken);
 
+    public Task<EmployeeSubmission?> GetEmployeeSubmissionForAdminAsync(
+        Guid submissionId,
+        CancellationToken cancellationToken = default) =>
+        GetByIdServiceRoleAsync<EmployeeSubmission>("employee_submissions", submissionId, cancellationToken);
+
+    public Task<ValidationSubmission?> GetSupervisorSubmissionForAdminAsync(
+        Guid submissionId,
+        CancellationToken cancellationToken = default) =>
+        GetByIdServiceRoleAsync<ValidationSubmission>("validation_submissions", submissionId, cancellationToken);
+
     public async Task<int> NormalizeExistingTimeValuesAsync(CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(_settings.ServiceRoleKey)) return 0;
@@ -172,6 +182,24 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
         var projectUrl = GetProjectUrl();
         using var request = CreateRequest(HttpMethod.Get,
             new Uri(projectUrl, $"/rest/v1/{table}?select=*&id=eq.{submissionId}&user_id=eq.{userId}&limit=1"), accessToken);
+        using var response = await http.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var records = await response.Content.ReadFromJsonAsync<List<T>>(cancellationToken: cancellationToken);
+        return records?.FirstOrDefault();
+    }
+
+    private async Task<T?> GetByIdServiceRoleAsync<T>(
+        string table,
+        Guid submissionId,
+        CancellationToken cancellationToken) where T : class
+    {
+        if (string.IsNullOrWhiteSpace(_settings.ServiceRoleKey))
+            throw new InvalidOperationException("Administrator form access requires Supabase:ServiceRoleKey in server-side configuration.");
+
+        var projectUrl = GetProjectUrl();
+        using var request = CreateServiceRoleRequest(
+            HttpMethod.Get,
+            new Uri(projectUrl, $"/rest/v1/{table}?select=*&id=eq.{submissionId}&limit=1"));
         using var response = await http.SendAsync(request, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
         var records = await response.Content.ReadFromJsonAsync<List<T>>(cancellationToken: cancellationToken);

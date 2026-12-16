@@ -13,4 +13,15 @@
     }
 
     root.dataset.theme = theme;
+
+    // Printed pages and browser "Save as PDF" output must use white paper,
+    // regardless of the screen theme selected by the user.
+    let screenTheme = theme;
+    window.addEventListener("beforeprint", () => {
+        screenTheme = root.dataset.theme || theme;
+        root.dataset.theme = "light";
+    });
+    window.addEventListener("afterprint", () => {
+        root.dataset.theme = screenTheme;
+    });
 })();

@@ -1,6 +1,7 @@
 create table if not exists public.validation_drafts (
     user_id uuid primary key references auth.users (id) on delete cascade,
     form_data jsonb not null,
+    created_at timestamptz not null default now(),
     updated_at timestamptz not null default now(),
     employee_submission_id uuid null
 );
@@ -8,7 +9,19 @@ create table if not exists public.validation_drafts (
 -- Keep older projects compatible with the current draft payload. This is
 -- additive and does not change existing draft data.
 alter table public.validation_drafts
+    add column if not exists created_at timestamptz,
     add column if not exists employee_submission_id uuid null;
+
+-- Existing rows have no original creation timestamp in older deployments.
+-- Use updated_at only as a fallback; the recovery migration can use the
+-- earliest matching audit event when one exists.
+update public.validation_drafts
+set created_at = coalesce(created_at, updated_at, now())
+where created_at is null;
+
+alter table public.validation_drafts
+    alter column created_at set default now(),
+    alter column created_at set not null;
 
 alter table public.validation_drafts enable row level security;
 

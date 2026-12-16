@@ -6,6 +6,7 @@
     var employee = Model.EmployeeForm;
     var supervisor = Model.SupervisorForm;
     var isSupervisorAccount = User.HasClaim("account_type", "Supervisor") || User.HasClaim("account_type", "Manager");
+    var isAdminAccount = User.HasClaim("account_type", "Admin");
     var employeeQuestions = EmployeeFormDataViewModel.Questions;
     string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
     string DecimalHours(decimal minutes) => $"{(minutes / 60m):0.00} hours";
@@ -59,7 +60,10 @@
 </head>
 
 <body>
-    <partial name="_RoleAccountMenu" />
+    @if (!isAdminAccount)
+    {
+        <partial name="_RoleAccountMenu" />
+    }
     <main class="records-page">
         <header class="records-header">
             <div>
@@ -70,9 +74,13 @@
             <div class="records-header-actions">
                 <partial name="_M88Logo" />
                 <nav class="records-nav" aria-label="Record actions">
-                    @if (!(Model.Type == "Employee" && isSupervisorAccount))
+                    @if (isAdminAccount)
                     {
-                        <a class="button button-primary" asp-route="EditFormPage" asp-route-id="@Model.Id">Edit Form</a>
+                        <a class="button button-secondary" asp-route="AdminSubmissionsPage">All Submissions</a>
+                    }
+                    @if (!isAdminAccount && !(Model.Type == "Employee" && isSupervisorAccount))
+                    {
+                        <a class="button button-primary" asp-route="EditFormPage" asp-route-id="@Model.Id" asp-route-kind="@Model.Type">Edit Form</a>
                     }
                 </nav>
             </div>

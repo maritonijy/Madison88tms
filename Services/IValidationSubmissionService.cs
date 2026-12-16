@@ -14,6 +14,8 @@ public interface IValidationSubmissionService
     Task<IReadOnlyList<EmployeeSubmission>> ListEmployeeSubmissionsByDepartmentAsync(string department, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<EmployeeSubmission>> ListAllEmployeeSubmissionsAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ValidationSubmission>> ListAllSupervisorSubmissionsAsync(CancellationToken cancellationToken = default);
+    Task<EmployeeSubmission?> GetEmployeeSubmissionForAdminAsync(Guid submissionId, CancellationToken cancellationToken = default);
+    Task<ValidationSubmission?> GetSupervisorSubmissionForAdminAsync(Guid submissionId, CancellationToken cancellationToken = default);
     Task<EmployeeSubmission?> GetEmployeeSubmissionAsync(Guid userId, Guid submissionId, string accessToken, CancellationToken cancellationToken = default);
     Task<EmployeeSubmission?> GetEmployeeSubmissionByDepartmentAsync(string department, Guid submissionId, CancellationToken cancellationToken = default);
     Task SaveEmployeeSubmissionAsync(EmployeeSubmission submission, string accessToken, CancellationToken cancellationToken = default);

@@ -7,8 +7,20 @@ begin;
 create table if not exists public.employee_drafts (
     user_id uuid primary key references auth.users (id) on delete cascade,
     form_data jsonb not null check (jsonb_typeof(form_data) = 'object'),
+    created_at timestamptz not null default now(),
     updated_at timestamptz not null default now()
 );
+
+alter table public.employee_drafts
+    add column if not exists created_at timestamptz;
+
+update public.employee_drafts
+set created_at = coalesce(created_at, updated_at, now())
+where created_at is null;
+
+alter table public.employee_drafts
+    alter column created_at set default now(),
+    alter column created_at set not null;
 
 alter table public.employee_drafts enable row level security;
 
@@ -46,8 +58,11 @@ with employee_accounts as (
     from public.user_signups
     where lower(coalesce(role, '')) = 'employee'
 )
-insert into public.employee_drafts (user_id, form_data, updated_at)
-select draft.user_id, draft.form_data, draft.updated_at
+insert into public.employee_drafts (user_id, form_data, created_at, updated_at)
+select draft.user_id,
+       draft.form_data,
+       coalesce(draft.created_at, draft.updated_at, now()),
+       coalesce(draft.updated_at, now())
 from public.validation_drafts draft
 join employee_accounts employee on employee.user_id = draft.user_id
 on conflict (user_id) do update
@@ -55,25 +70,7 @@ set form_data = excluded.form_data,
     updated_at = excluded.updated_at
 where excluded.updated_at > public.employee_drafts.updated_at;
 
--- Remove only rows successfully copied for known Employee accounts. Rows with
--- no reliable role information stay in validation_drafts and remain readable
--- through the application's legacy fallback.
-with employee_accounts as (
-    select id as user_id
-    from auth.users
-    where lower(coalesce(raw_app_meta_data->>'account_type', '')) = 'employee'
-    union
-    select user_id
-    from public.user_signups
-    where lower(coalesce(role, '')) = 'employee'
-)
-delete from public.validation_drafts draft
-using employee_accounts employee
-where draft.user_id = employee.user_id
-  and exists (
-      select 1
-      from public.employee_drafts migrated
-      where migrated.user_id = draft.user_id
-  );
+-- Legacy rows are intentionally retained. This keeps the migration reversible
+-- and allows the application fallback to continue serving any unclassified row.
 
 commit;

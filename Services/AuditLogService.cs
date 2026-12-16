@@ -208,7 +208,9 @@ public sealed class AuditLogService : IAuditLogService
 
     public async Task RecordAsync(AuditLogEvent auditEvent, HttpContext? context, CancellationToken cancellationToken = default)
     {
-        if (!IsConfigured) return;
+        if (!IsConfigured
+            || AccountPrivacyPolicy.IsIsolatedTestEmail(auditEvent.Email)
+            || IsDisplayOnlyAction(auditEvent.Action)) return;
 
         try
         {
@@ -326,6 +328,7 @@ public sealed class AuditLogService : IAuditLogService
             filters.Add("(email ilike @search or category ilike @search or action ilike @search or entity_type ilike @search or details ilike @search)");
             parameters.Add(new NpgsqlParameter("@search", $"%{query.Search.Trim()}%"));
         }
+        AddDisplayOnlyActionFilters(filters);
         AddExcludedEmailFilters(filters, parameters, query.ExcludedEmails);
         if (query.FromUtc.HasValue)
         {
@@ -421,6 +424,8 @@ public sealed class AuditLogService : IAuditLogService
                 var escaped = Uri.EscapeDataString($"*{query.Search.Trim()}*");
                 parts.Add($"or=(email.ilike.{escaped},category.ilike.{escaped},action.ilike.{escaped},entity_type.ilike.{escaped},details.ilike.{escaped})");
             }
+            parts.Add($"action=not.ilike.{Uri.EscapeDataString("Viewed *")}");
+            parts.Add($"action=not.ilike.{Uri.EscapeDataString("Opened *")}");
             foreach (var excludedEmail in query.ExcludedEmails ?? [])
             {
                 if (!string.IsNullOrWhiteSpace(excludedEmail))
@@ -493,6 +498,16 @@ public sealed class AuditLogService : IAuditLogService
         }
     }
 
+    private static void AddDisplayOnlyActionFilters(ICollection<string> filters)
+    {
+        filters.Add("action not ilike 'Viewed %'");
+        filters.Add("action not ilike 'Opened %'");
+    }
+
+    private static bool IsDisplayOnlyAction(string? action) =>
+        action?.StartsWith("Viewed ", StringComparison.OrdinalIgnoreCase) == true
+        || action?.StartsWith("Opened ", StringComparison.OrdinalIgnoreCase) == true;
+
     private static void AddCategoryFilter(
         ICollection<string> filters,
         ICollection<NpgsqlParameter> parameters,
@@ -540,7 +555,8 @@ public sealed class AuditLogService : IAuditLogService
         {
             await using var connection = new NpgsqlConnection(_connectionString);
             await connection.OpenAsync(cancellationToken);
-            await using var command = new NpgsqlCommand($"select distinct {column} from {TableName} where {column} <> '' order by {column};", connection);
+            var actionFilter = column == "action" ? " and action not ilike 'Viewed %' and action not ilike 'Opened %'" : string.Empty;
+            await using var command = new NpgsqlCommand($"select distinct {column} from {TableName} where {column} <> ''{actionFilter} order by {column};", connection);
             var values = new List<string>();
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             while (await reader.ReadAsync(cancellationToken))
@@ -560,7 +576,7 @@ public sealed class AuditLogService : IAuditLogService
         {
             using var response = await _rest.SendAsync(
                 HttpMethod.Get,
-                $"audit_logs?select={column}&{column}=neq.&order={column}.asc&limit=1000",
+                $"audit_logs?select={column}&{column}=neq.{(column == "action" ? "&action=not.ilike." + Uri.EscapeDataString("Viewed *") + "&action=not.ilike." + Uri.EscapeDataString("Opened *") : string.Empty)}&order={column}.asc&limit=1000",
                 null,
                 cancellationToken);
             if (!response.IsSuccessStatusCode) return [];
