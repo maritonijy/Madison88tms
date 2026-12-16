@@ -40,6 +40,8 @@
     }
     @{
         var currentAction = ViewContext.RouteData.Values["action"] as string ?? string.Empty;
+        var userMaintenanceActive = currentAction is "UserMaintenance" or "Employees" or "Departments";
+        var reportsActive = currentAction is "Reports" or "ReportEntry";
     }
     <div class="admin-shell">
         <aside class="admin-sidebar" id="adminSidebar">
@@ -62,7 +64,7 @@
                 </a>
 
                 <a class="admin-sidebar-link" asp-route="AdminUserMaintenancePage" title="User Maintenance"
-                   aria-current="@(currentAction == "UserMaintenance" ? "page" : null)">
+                   aria-current="@(userMaintenanceActive ? "page" : null)">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                         <circle cx="9" cy="8" r="3.4" />
                         <path d="M3.5 20c0-3.2 2.5-5.4 5.5-5.4s5.5 2.2 5.5 5.4" />
@@ -73,7 +75,7 @@
                 </a>
 
                 <a class="admin-sidebar-link" asp-route="AdminReportsPage" title="Reports"
-                   aria-current="@(currentAction == "Reports" ? "page" : null)">
+                   aria-current="@(reportsActive ? "page" : null)">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M4 19.5h16M6.5 17V10M11 17V6.5M15.5 17v-4M20 17V4.5" />
                         <path d="M5.5 8.5 10 5l4.5 3 4-4" />
@@ -90,13 +92,13 @@
                     <span>Audit Logs</span>
                 </a>
 
-                <a class="admin-sidebar-link" asp-route="AdminSubmissionsPage" title="Forms"
-                   aria-current="@(currentAction == "MyForms" ? "page" : null)">
+                <a class="admin-sidebar-link" asp-route="AdminSubmissionsPage" title="User Forms"
+                   aria-current="@(currentAction == "Submissions" ? "page" : null)">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                         <rect x="4" y="3" width="16" height="18" rx="2" />
                         <path d="M8 8h8M8 12h8M8 16h5" />
                     </svg>
-                    <span>Forms</span>
+                    <span>User Forms</span>
                 </a>
 
                 <a class="admin-sidebar-link" asp-route="AdminFormPreviewPage" title="Form Preview"

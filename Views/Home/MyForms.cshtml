@@ -12,6 +12,8 @@
         .Distinct(StringComparer.OrdinalIgnoreCase)
         .OrderBy(department => department, StringComparer.OrdinalIgnoreCase)
         .ToArray();
+    var submittedRecordCount = Model.Count(record => !record.IsDraft);
+    var draftRecordCount = Model.Count(record => record.IsDraft);
     ViewData["Title"] = isAdminContent ? "Forms" : "My Forms";
 }
 <!doctype html>
@@ -88,7 +90,21 @@
             }
 
             <section class="records-card" aria-labelledby="records-heading">
-                <h2 id="records-heading">@(isAdminContent ? "Forms" : "Completed Forms")</h2>
+                @if (!isAdminContent)
+                {
+                    <h2 id="records-heading">Completed Forms</h2>
+                }
+                @if (isAdminContent)
+                {
+                    <div class="admin-record-count-panel" aria-label="Form record totals">
+                        <span class="admin-record-count-item"><strong>Total records</strong> @Model.Count</span>
+                        <span class="admin-record-count-item"><strong>Submitted</strong> @submittedRecordCount</span>
+                        <span class="admin-record-count-item"><strong>Drafts</strong> @draftRecordCount</span>
+                        <span id="formsFilterCount" class="admin-record-count-filter" role="status" aria-live="polite">
+                            Showing <strong>@Model.Count</strong> of <strong>@Model.Count</strong> records
+                        </span>
+                    </div>
+                }
                 @if (Model.Count == 0)
                 {
                     <p class="records-empty">@(isAdminContent ? "No forms found." : "You have no completed forms saved yet.")</p>
@@ -215,6 +231,15 @@
                             </tbody>
                         </table>
                     </div>
+                    @if (isAdminContent)
+                    {
+                        <div class="records-pagination" id="formsPagination" aria-label="Forms pagination">
+                            <p id="formsPaginationSummary" class="records-pagination-summary" role="status" aria-live="polite">
+                                Showing 1–@Math.Min(10, Model.Count) of @Model.Count records
+                            </p>
+                            <nav id="formsPaginationControls" aria-label="Forms pages"></nav>
+                        </div>
+                    }
                 }
                 <div class="records-export-actions">
                     @if (Model.Count > 0)

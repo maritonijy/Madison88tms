@@ -9,6 +9,12 @@
     const formType = document.getElementById("formsType");
     const department = document.getElementById("formsDepartment");
     const status = document.getElementById("formsStatus");
+    const filterCount = document.getElementById("formsFilterCount");
+    const pagination = document.getElementById("formsPagination");
+    const paginationSummary = document.getElementById("formsPaginationSummary");
+    const paginationControls = document.getElementById("formsPaginationControls");
+    const pageSize = 10;
+    let currentPage = 1;
     const get = (object, key) => {
         if (!object || typeof object !== "object") return undefined;
         const actualKey = Object.keys(object).find(candidate => candidate.toLowerCase() === key.toLowerCase());
@@ -19,12 +25,85 @@
     if (table && search && sort) {
         const body = table.tBodies[0];
         const rows = [...body.rows];
-        const filterAndSort = () => {
+        const createPageButton = (label, page, options = {}) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = `records-pagination-button${options.current ? " is-current" : ""}`;
+            button.textContent = label;
+            if (options.label) button.setAttribute("aria-label", options.label);
+            if (options.current) button.setAttribute("aria-current", "page");
+            if (options.disabled) button.disabled = true;
+            button.addEventListener("click", () => {
+                currentPage = page;
+                renderPagination(rows.filter(row => row.dataset.filtered !== "true"));
+            });
+            return button;
+        };
+        const renderPagination = visibleRows => {
+            if (!pagination || !paginationSummary || !paginationControls) return;
+            const total = visibleRows.length;
+            const pageCount = Math.max(1, Math.ceil(total / pageSize));
+            currentPage = Math.min(Math.max(currentPage, 1), pageCount);
+            const first = total === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+            const last = Math.min(currentPage * pageSize, total);
+            paginationSummary.textContent = total === 0
+                ? "Showing 0 of 0 records"
+                : `Showing ${first}–${last} of ${total} records`;
+            paginationControls.replaceChildren();
+
+            const previous = createPageButton("Previous", Math.max(1, currentPage - 1), {
+                label: "Go to previous page",
+                disabled: currentPage === 1
+            });
+            previous.classList.add("records-pagination-previous");
+            paginationControls.append(previous);
+
+            const pages = [];
+            if (pageCount <= 7) {
+                for (let page = 1; page <= pageCount; page++) pages.push(page);
+            } else if (currentPage <= 4) {
+                pages.push(1, 2, 3, 4, "ellipsis", pageCount);
+            } else if (currentPage >= pageCount - 3) {
+                pages.push(1, "ellipsis", pageCount - 3, pageCount - 2, pageCount - 1, pageCount);
+            } else {
+                pages.push(1, "ellipsis", currentPage - 1, currentPage, currentPage + 1, "ellipsis", pageCount);
+            }
+
+            for (const page of pages) {
+                if (page === "ellipsis") {
+                    const ellipsis = document.createElement("span");
+                    ellipsis.className = "records-pagination-ellipsis";
+                    ellipsis.textContent = "…";
+                    paginationControls.append(ellipsis);
+                    continue;
+                }
+                paginationControls.append(createPageButton(String(page), page, {
+                    current: page === currentPage,
+                    label: `Go to page ${page}`
+                }));
+            }
+
+            const next = createPageButton("Next", Math.min(pageCount, currentPage + 1), {
+                label: "Go to next page",
+                disabled: currentPage === pageCount
+            });
+            next.classList.add("records-pagination-next");
+            paginationControls.append(next);
+
+            const firstVisibleIndex = (currentPage - 1) * pageSize;
+            const lastVisibleIndex = firstVisibleIndex + pageSize;
+            visibleRows.forEach((row, index) => {
+                row.hidden = index < firstVisibleIndex || index >= lastVisibleIndex;
+            });
+        };
+        const filterAndSort = (resetPage = false) => {
+            if (resetPage) currentPage = 1;
             const query = search.value.trim();
             rows.sort((left, right) => {
                 const difference = new Date(left.dataset.savedDate).getTime() - new Date(right.dataset.savedDate).getTime();
                 return sort.value === "asc" ? difference : -difference;
             });
+            const visibleRows = [];
             for (const row of rows) {
                 const matchesType = !formType
                     || formType.value === "All"
@@ -38,16 +117,23 @@
                 const matchesSearch = search.type === "date"
                     ? !query || row.dataset.studyDate === query
                     : row.textContent.toLocaleLowerCase().includes(query.toLocaleLowerCase());
-                row.hidden = !matchesType || !matchesDepartment || !matchesStatus || !matchesSearch;
+                const matches = matchesType && matchesDepartment && matchesStatus && matchesSearch;
+                row.dataset.filtered = matches ? "false" : "true";
+                row.hidden = !matches;
                 body.append(row);
+                if (matches) visibleRows.push(row);
             }
+            if (filterCount) {
+                filterCount.innerHTML = `Showing <strong>${visibleRows.length}</strong> of <strong>${rows.length}</strong> records`;
+            }
+            renderPagination(visibleRows);
         };
-        search.addEventListener("input", filterAndSort);
-        sort.addEventListener("change", filterAndSort);
-        formType?.addEventListener("change", filterAndSort);
-        department?.addEventListener("change", filterAndSort);
-        status?.addEventListener("change", filterAndSort);
-        filterAndSort();
+        search.addEventListener("input", () => filterAndSort(true));
+        sort.addEventListener("change", () => filterAndSort(true));
+        formType?.addEventListener("change", () => filterAndSort(true));
+        department?.addEventListener("change", () => filterAndSort(true));
+        status?.addEventListener("change", () => filterAndSort(true));
+        filterAndSort(true);
     }
 
     const exportButton = button || excelButton;

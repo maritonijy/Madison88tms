@@ -989,6 +989,24 @@ body.auth-landing {
 .records-nav form { margin: 0; }
 .records-card { margin-bottom: 18px; padding: 24px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); }
 .records-card h2 { margin: 0 0 16px; color: var(--navy); font: 600 21px/1.25 Georgia, "Times New Roman", serif; }
+.admin-record-count-panel { display: flex; flex-wrap: nowrap; align-items: center; gap: clamp(20px, 4vw, 48px); margin: -2px 0 16px; overflow-x: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.admin-record-count-item { flex: 0 0 auto; }
+.admin-record-count-item strong { margin-right: 5px; color: var(--navy); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+.admin-record-count-filter { flex: 0 0 auto; color: var(--muted); }
+.admin-record-count-filter strong { color: var(--ink); }
+.records-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; font-size: 13px; }
+.records-pagination nav { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+.records-pagination-summary { min-width: 0; margin: 0; color: var(--muted); }
+.records-pagination-button,
+.records-pagination-ellipsis { display: inline-flex; min-width: 32px; min-height: 32px; align-items: center; justify-content: center; padding: 0 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--navy); font: 600 13px/1 inherit; }
+.records-pagination-button { cursor: pointer; }
+.records-pagination-button:hover:not(:disabled),
+.records-pagination-button:focus-visible,
+.records-pagination-button.is-current { border-color: var(--blue); background: var(--blue); color: #fff; }
+.records-pagination-button:disabled { cursor: not-allowed; color: var(--muted); opacity: .6; }
+.records-pagination-previous,
+.records-pagination-next { padding-inline: 12px; }
+.records-pagination-ellipsis { min-width: 18px; padding-inline: 1px; border-color: transparent; background: transparent; color: var(--muted); }
 .records-export-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
 .records-export-message { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 12px; text-align: right; }
 .records-table-controls { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; margin: 0 0 14px; }
@@ -1073,6 +1091,8 @@ body.auth-landing {
     .records-header-actions { align-self: stretch; }
     .records-nav { flex-wrap: wrap; }
     .records-card { padding: 18px; }
+    .records-pagination { align-items: flex-start; flex-direction: column; }
+    .records-pagination nav { justify-content: flex-start; }
     .records-export-actions { flex-wrap: wrap; }
     .records-table-controls-wide { align-items: flex-end; flex-direction: column; }
     .records-pdf-toolbar { justify-items: start; }
