@@ -86,8 +86,23 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
     public Task<IReadOnlyList<EmployeeSubmission>> ListAllEmployeeSubmissionsAsync(CancellationToken cancellationToken = default) =>
         ListAllServiceRoleRowsAsync<EmployeeSubmission>("employee_submissions", null, cancellationToken);
 
-    public Task<IReadOnlyList<EmployeeDraftRecord>> ListAllEmployeeDraftsAsync(CancellationToken cancellationToken = default) =>
-        ListAllServiceRoleRowsAsync<EmployeeDraftRecord>("employee_drafts", null, cancellationToken, "created_at.desc,user_id.desc");
+    public async Task<IReadOnlyList<EmployeeDraftRecord>> ListAllEmployeeDraftsAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await ListAllServiceRoleRowsAsync<EmployeeDraftRecord>(
+                "employee_drafts", null, cancellationToken, "created_at.desc,user_id.desc");
+        }
+        catch (SupabaseRestException exception) when (IsMissingColumn(exception, "created_at"))
+        {
+            // Some existing deployments have employee_drafts but were created
+            // before the additive created_at migration. Keep the Forms page
+            // usable while ordering by the existing updated_at column. The
+            // model also uses updated_at when created_at is absent.
+            return await ListAllServiceRoleRowsAsync<EmployeeDraftRecord>(
+                "employee_drafts", null, cancellationToken, "updated_at.desc,user_id.desc");
+        }
+    }
 
     public Task<IReadOnlyList<ValidationSubmission>> ListAllSupervisorSubmissionsAsync(CancellationToken cancellationToken = default) =>
         ListAllServiceRoleRowsAsync<ValidationSubmission>("validation_submissions", null, cancellationToken);
@@ -551,6 +566,17 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
 
     private static bool IsDraftTable(string table) =>
         table is "validation_drafts" or "employee_drafts";
+
+    private static bool IsMissingColumn(SupabaseRestException exception, string column)
+    {
+        if (exception.SupabaseStatusCode != HttpStatusCode.BadRequest)
+            return false;
+
+        var body = exception.ResponseBody ?? string.Empty;
+        return body.Contains(column, StringComparison.OrdinalIgnoreCase)
+            && (body.Contains("column", StringComparison.OrdinalIgnoreCase)
+                || body.Contains("schema cache", StringComparison.OrdinalIgnoreCase));
+    }
 
     private Uri GetProjectUrl()
     {

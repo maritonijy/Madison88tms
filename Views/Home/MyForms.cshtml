@@ -183,7 +183,7 @@
                                         <td>@record.Department</td>
                                         <td>@record.Position</td>
                                         <td>@(record.StudyDate?.ToString("yyyy-MM-dd") ?? "—")</td>
-                                        <td>@record.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd h:mm tt")</td>
+                                        <td>@SupervisorValidation.Services.TimeZoneHelper.ToManila(record.CreatedAt).ToString("yyyy-MM-dd h:mm tt")</td>
                                         <td>
                                     <div class="record-row-actions">
                                         <a asp-route="FormDetailsPage" asp-route-id="@record.Id" asp-route-kind="@(record.IsDraft ? "employee-draft" : record.Type)"

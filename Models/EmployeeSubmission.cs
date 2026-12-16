@@ -35,6 +35,8 @@ public sealed class EmployeeSubmission
 
 public sealed class EmployeeDraftRecord
 {
+    private DateTime? _createdAt;
+
     [JsonPropertyName("user_id")]
     public Guid UserId { get; set; }
 
@@ -42,7 +44,11 @@ public sealed class EmployeeDraftRecord
     public JsonElement FormData { get; set; }
 
     [JsonPropertyName("created_at")]
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt
+    {
+        get => _createdAt ?? UpdatedAt;
+        set => _createdAt = value;
+    }
 
     [JsonPropertyName("updated_at")]
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

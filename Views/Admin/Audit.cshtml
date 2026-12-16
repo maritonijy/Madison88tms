@@ -98,14 +98,14 @@
                     @foreach (var entry in Model.Entries)
                     {
                         <tr>
-                            <td>@entry.OccurredAt.ToLocalTime().ToString("MMM d, yyyy, hh:mm tt")</td>
+                            <td>@SupervisorValidation.Services.TimeZoneHelper.ToManila(entry.OccurredAt).ToString("MMM d, yyyy, hh:mm tt")</td>
                             <td>@(string.IsNullOrWhiteSpace(entry.Email) ? "—" : entry.Email)</td>
                             <td>@entry.Category</td>
                             <td><strong>@entry.Action</strong></td>
                             <td class="admin-audit-description">@(string.IsNullOrWhiteSpace(entry.Details) ? "—" : entry.Details)</td>
                             <td>
                                 <button class="admin-badge" type="button" data-audit-details
-                                        data-timestamp="@entry.OccurredAt.ToLocalTime().ToString("MMM d, yyyy, hh:mm tt")"
+                                        data-timestamp="@SupervisorValidation.Services.TimeZoneHelper.ToManila(entry.OccurredAt).ToString("MMM d, yyyy, hh:mm tt")"
                                         data-user="@entry.Email"
                                         data-role="@entry.AccountType"
                                         data-department="@entry.Department"

@@ -83,7 +83,7 @@
             <div>
                 <p class="eyebrow">@(Model.Type == "Employee" ? "EMPLOYEE" : "MANAGER/SUPERVISOR") FORM</p>
                 <h1>@Model.Title</h1>
-                <p>@(Model.IsDraft ? "Draft saved" : "Saved") @Model.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd h:mm tt")</p>
+                <p>@(Model.IsDraft ? "Draft saved" : "Saved") @SupervisorValidation.Services.TimeZoneHelper.ToManila(Model.CreatedAt).ToString("yyyy-MM-dd h:mm tt")</p>
             </div>
             <div class="records-header-actions">
                 <partial name="_M88Logo" />
