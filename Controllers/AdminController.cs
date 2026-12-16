@@ -173,6 +173,9 @@ public sealed class AdminController(
         IReadOnlyList<SupabaseAccountRecord> dashboardAccounts = string.IsNullOrWhiteSpace(selectedDepartment)
             ? data.Accounts
             : data.Accounts.Where(account => DepartmentMatches(account.Department)).ToArray();
+        dashboardAccounts = dashboardAccounts
+            .Where(account => account.AccountType is "Employee" or "Supervisor" or "Manager")
+            .ToArray();
 
         var accountById = data.Accounts
             .GroupBy(account => account.Id)
@@ -246,8 +249,7 @@ public sealed class AdminController(
         {
                 new AdminChartBarViewModel { Label = "Employees", Value = dashboardAccounts.Count(account => string.Equals(account.AccountType, "Employee", StringComparison.OrdinalIgnoreCase)) },
                 new AdminChartBarViewModel { Label = "Supervisors", Value = dashboardAccounts.Count(account => string.Equals(account.AccountType, "Supervisor", StringComparison.OrdinalIgnoreCase)) },
-                new AdminChartBarViewModel { Label = "Managers", Value = dashboardAccounts.Count(account => string.Equals(account.AccountType, "Manager", StringComparison.OrdinalIgnoreCase)) },
-                new AdminChartBarViewModel { Label = "Administrators", Value = dashboardAccounts.Count(account => string.Equals(account.AccountType, "Admin", StringComparison.OrdinalIgnoreCase)) }
+                new AdminChartBarViewModel { Label = "Managers", Value = dashboardAccounts.Count(account => string.Equals(account.AccountType, "Manager", StringComparison.OrdinalIgnoreCase)) }
             }
             : roleDepartmentData;
 
@@ -320,7 +322,6 @@ public sealed class AdminController(
                     "Employees" => string.Equals(account.AccountType, "Employee", StringComparison.OrdinalIgnoreCase),
                     "Supervisors" => string.Equals(account.AccountType, "Supervisor", StringComparison.OrdinalIgnoreCase),
                     "Managers" => string.Equals(account.AccountType, "Manager", StringComparison.OrdinalIgnoreCase),
-                    "Administrators" => string.Equals(account.AccountType, "Admin", StringComparison.OrdinalIgnoreCase),
                     _ => false
                 })
                 : dashboardAccounts.Where(account => string.Equals(account.AccountType, roleAccountType, StringComparison.OrdinalIgnoreCase)
