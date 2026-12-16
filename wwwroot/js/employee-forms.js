@@ -175,30 +175,32 @@
             tr.dataset.timestamp = String(row.timestamp);
 
             const actionCell = tr.insertCell();
-            const actions = document.createElement("div");
-            actions.className = "record-row-actions";
+            if (row.taskIndex === 0) {
+                const actions = document.createElement("div");
+                actions.className = "record-row-actions";
 
-            const viewLink = document.createElement("a");
-            viewLink.href = `/formdetails/${encodeURIComponent(get(row.record, "Id"))}`;
-            viewLink.textContent = "View";
-            viewLink.setAttribute("aria-label", `View ${row.employeeName} employee submission`);
-            actions.append(viewLink);
+                const viewLink = document.createElement("a");
+                viewLink.href = `/formdetails/${encodeURIComponent(get(row.record, "Id"))}`;
+                viewLink.textContent = "View";
+                viewLink.setAttribute("aria-label", `View ${row.employeeName} employee submission`);
+                actions.append(viewLink);
 
-            const validationUrl = table.dataset.validationUrl;
-            if (validationUrl) {
-                const separator = document.createElement("span");
-                separator.setAttribute("aria-hidden", "true");
-                separator.textContent = "·";
-                actions.append(separator);
+                const validationUrl = table.dataset.validationUrl;
+                if (validationUrl) {
+                    const separator = document.createElement("span");
+                    separator.setAttribute("aria-hidden", "true");
+                    separator.textContent = "·";
+                    actions.append(separator);
 
-                const validateLink = document.createElement("a");
-                const querySeparator = validationUrl.includes("?") ? "&" : "?";
-                validateLink.href = `${validationUrl}${querySeparator}employeeSubmissionId=${encodeURIComponent(get(row.record, "Id"))}&newForm=true`;
-                validateLink.textContent = "Validate";
-                validateLink.setAttribute("aria-label", `Validate ${row.employeeName} employee submission`);
-                actions.append(validateLink);
+                    const validateLink = document.createElement("a");
+                    const querySeparator = validationUrl.includes("?") ? "&" : "?";
+                    validateLink.href = `${validationUrl}${querySeparator}employeeSubmissionId=${encodeURIComponent(get(row.record, "Id"))}&newForm=true`;
+                    validateLink.textContent = "Validate";
+                    validateLink.setAttribute("aria-label", `Validate ${row.employeeName} employee submission`);
+                    actions.append(validateLink);
+                }
+                actionCell.append(actions);
             }
-            actionCell.append(actions);
 
             for (const value of row.values) {
                 const cell = tr.insertCell();
