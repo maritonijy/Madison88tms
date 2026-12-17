@@ -9,7 +9,6 @@
   "defaultPageSize": 10,
   "revokeInactiveAccess": true,
   "requireTemporaryPasswordChange": true,
-  "sessionTimeoutMinutes": 60,
   "departmentPositions": {
     "Accounting": [
       "Accounting Associate",

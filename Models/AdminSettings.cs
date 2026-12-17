@@ -13,7 +13,6 @@ public sealed class AdminSettingsDocument
     public int DefaultPageSize { get; set; } = 5;
     public bool RevokeInactiveAccess { get; set; } = true;
     public bool RequireTemporaryPasswordChange { get; set; } = true;
-    public int SessionTimeoutMinutes { get; set; } = 60;
     public Dictionary<string, List<string>> DepartmentPositions { get; set; } = [];
     public List<string> Frequencies { get; set; } = [];
     public List<AdminChoiceOption> WaitingCauses { get; set; } = [];
@@ -87,7 +86,6 @@ public sealed class AdminSettingsViewModel
     public int DefaultPageSize { get; init; } = 5;
     public bool RevokeInactiveAccess { get; init; }
     public bool RequireTemporaryPasswordChange { get; init; }
-    public int SessionTimeoutMinutes { get; init; } = 60;
     public string DepartmentPositionsText { get; init; } = string.Empty;
     public string FrequenciesText { get; init; } = string.Empty;
     public string WaitingCausesText { get; init; } = string.Empty;
@@ -109,7 +107,6 @@ public sealed class AdminSettingsViewModel
         DefaultPageSize = settings.DefaultPageSize,
         RevokeInactiveAccess = settings.RevokeInactiveAccess,
         RequireTemporaryPasswordChange = settings.RequireTemporaryPasswordChange,
-        SessionTimeoutMinutes = settings.SessionTimeoutMinutes,
         DepartmentPositionsText = string.Join(Environment.NewLine,
             settings.DepartmentPositions.Select(entry => $"{entry.Key} | {string.Join(" | ", entry.Value)}")),
         FrequenciesText = string.Join(Environment.NewLine, settings.Frequencies),
@@ -146,9 +143,6 @@ public sealed class AdminSettingsPostModel
     public bool RevokeInactiveAccess { get; set; } = true;
     public bool RequireTemporaryPasswordChange { get; set; } = true;
 
-    [Range(5, 1440)]
-    public int SessionTimeoutMinutes { get; set; } = 60;
-
     [Required]
     public string DepartmentPositionsText { get; set; } = string.Empty;
 
@@ -177,7 +171,6 @@ public sealed class AdminSettingsPostModel
             DefaultPageSize = Math.Clamp(DefaultPageSize, 1, 100),
             RevokeInactiveAccess = RevokeInactiveAccess,
             RequireTemporaryPasswordChange = RequireTemporaryPasswordChange,
-            SessionTimeoutMinutes = Math.Clamp(SessionTimeoutMinutes, 5, 1440),
             DepartmentPositions = ParseDepartmentPositions(DepartmentPositionsText),
             Frequencies = ParseLines(FrequenciesText),
             WaitingCauses = ParseChoiceOptions(WaitingCausesText),
@@ -230,7 +223,6 @@ public sealed class AdminSettingsSectionPostModel
     public string TimeZone { get; set; } = string.Empty;
     public string DateTimeFormat { get; set; } = string.Empty;
     public int DefaultPageSize { get; set; }
-    public int SessionTimeoutMinutes { get; set; }
     public bool RevokeInactiveAccess { get; set; }
     public bool RequireTemporaryPasswordChange { get; set; }
     public string DepartmentPositionsText { get; set; } = string.Empty;
@@ -249,7 +241,6 @@ public sealed class AdminSettingsSectionPostModel
                 settings.TimeZone = TimeZone.Trim();
                 settings.DateTimeFormat = DateTimeFormat.Trim();
                 settings.DefaultPageSize = Math.Clamp(DefaultPageSize, 1, 100);
-                settings.SessionTimeoutMinutes = Math.Clamp(SessionTimeoutMinutes, 5, 1440);
                 break;
             case "access":
                 settings.RevokeInactiveAccess = RevokeInactiveAccess;

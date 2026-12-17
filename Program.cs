@@ -89,11 +89,18 @@ builder.Services.AddAuthentication("SupervisorCookie")
         options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
             ? CookieSecurePolicy.SameAsRequest
             : CookieSecurePolicy.Always;
-        options.ExpireTimeSpan = TimeSpan.FromHours(1);
+        // Keep the authentication ticket valid for the lifetime of the browser
+        // session. The cookie is intentionally non-persistent, so closing the
+        // browser still signs the user out without an idle/session timeout.
         // A deactivated account loses access immediately: the cookie is rejected
         // as soon as the account no longer reports as active in Supabase Auth.
         options.Events = new Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationEvents
         {
+            OnSigningIn = context =>
+            {
+                context.Properties.ExpiresUtc = DateTimeOffset.MaxValue;
+                return Task.CompletedTask;
+            },
             OnValidatePrincipal = async context =>
             {
                 var identifier = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;

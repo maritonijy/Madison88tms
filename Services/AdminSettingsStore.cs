@@ -117,7 +117,6 @@ public sealed class AdminSettingsStore(IHostEnvironment environment, ILogger<Adm
         settings.TimeZone = string.IsNullOrWhiteSpace(settings.TimeZone) ? defaults.TimeZone : settings.TimeZone.Trim();
         settings.DateTimeFormat = string.IsNullOrWhiteSpace(settings.DateTimeFormat) ? defaults.DateTimeFormat : settings.DateTimeFormat.Trim();
         settings.DefaultPageSize = Math.Clamp(settings.DefaultPageSize, 1, 100);
-        settings.SessionTimeoutMinutes = Math.Clamp(settings.SessionTimeoutMinutes, 5, 1440);
         settings.AcceptedEmailDomains = NormalizeList(settings.AcceptedEmailDomains, defaults.AcceptedEmailDomains);
         settings.DepartmentPositions = NormalizeMap(settings.DepartmentPositions, defaults.DepartmentPositions);
         settings.Frequencies = NormalizeList(settings.Frequencies, defaults.Frequencies);
