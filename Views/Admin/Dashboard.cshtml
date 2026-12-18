@@ -20,7 +20,7 @@
             ? "Latest validation submissions"
             : "Latest submissions";
     var dailyWindowDays = Math.Max(1, (Model.DailyWindowEnd.Date - Model.DailyWindowStart.Date).Days + 1);
-    var dailyTitle = Model.IsGeneralDashboard ? "Employee submissions by date" : "Submissions by date";
+    var dailyTitle = Model.IsGeneralDashboard ? "Responses by date" : "Submissions by date";
 }
 
 @section PageActions {
@@ -64,8 +64,17 @@
                 </article>
                 <article class="admin-stat">
                     <p class="admin-stat-label">Responses submitted</p>
-                    <p class="admin-stat-value">@Model.TotalEmployeeSubmissions</p>
-                    <p class="admin-stat-hint">@Model.DistinctEmployeesWithSubmissions employee(s) with at least one response</p>
+                    <p class="admin-stat-value">@Model.DashboardSubmissionCount</p>
+                    <p class="admin-stat-hint">
+                        @if (Model.DepartmentChartSource == "overall")
+                        {
+                            <text>@Model.TotalEmployeeSubmissions employee · @Model.TotalSupervisorSubmissions supervisor · @Model.TotalManagerSubmissions manager</text>
+                        }
+                        else
+                        {
+                            <text>@Model.DepartmentChartSource response source in the selected scope</text>
+                        }
+                    </p>
                 </article>
                 <article class="admin-stat">
                     <p class="admin-stat-label">Departments with data</p>
@@ -232,6 +241,7 @@
                             <label for="departmentSource">Form source</label>
                             <select id="departmentSource" name="departmentSource" aria-label="Choose form source"
                                     onchange="this.form.submit()">
+                                <option value="overall" selected="@(Model.DepartmentChartSource == "overall" ? "selected" : null)">Overall responses</option>
                                 <option value="employee" selected="@(Model.DepartmentChartSource == "employee" ? "selected" : null)">Employee</option>
                                 <option value="supervisor" selected="@(Model.DepartmentChartSource == "supervisor" ? "selected" : null)">Supervisor</option>
                                 <option value="manager" selected="@(Model.DepartmentChartSource == "manager" ? "selected" : null)">Manager</option>
@@ -360,7 +370,13 @@
                                                 <tr>
                                                     <th scope="row">@department.Department</th>
                                                     <td class="admin-score">@department.Employees</td>
-                                                    <td class="admin-score">@department.ResponseCount</td>
+                                                <td class="admin-score">@(Model.DepartmentChartSource switch
+                                                {
+                                                    "overall" => department.OverallResponseCount,
+                                                    "supervisor" => department.SupervisorResponseCount,
+                                                    "manager" => department.ManagerResponseCount,
+                                                    _ => department.ResponseCount
+                                                })</td>
                                                     <td>@department.AverageActiveMinutes.ToString("0.#") min</td>
                                                     <td>@department.DelayRate.ToString("0.#")%</td>
                                                 </tr>

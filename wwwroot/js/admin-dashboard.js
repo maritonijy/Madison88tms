@@ -110,6 +110,33 @@
         return actualKey === undefined ? undefined : entry[actualKey];
     };
 
+    function navigateDashboard(filters) {
+        const url = new URL(window.location.href);
+        for (const [key, value] of Object.entries(filters)) {
+            if (value === null || value === undefined || value === "") url.searchParams.delete(key);
+            else url.searchParams.set(key, value);
+        }
+        window.location.assign(url.toString());
+    }
+
+    function filterByDepartment(department) {
+        navigateDashboard({ department });
+    }
+
+    function filterByRole(label) {
+        if (data.mode !== "general") {
+            filterByDepartment(label);
+            return;
+        }
+        const dashboardByRole = {
+            Employees: "employee",
+            Supervisors: "supervisor",
+            Managers: "manager"
+        };
+        const dashboard = dashboardByRole[label];
+        if (dashboard) navigateDashboard({ dashboard, department: null });
+    }
+
     function openDashboardDetails(kind, label) {
         if (!dashboardDetailsDialog || !dashboardDetailsList) return;
         const source = kind === "role" ? data.roleDetails : data.departmentDetails;
@@ -411,11 +438,11 @@
                 path.addEventListener("focus", () => showTooltip(path));
                 path.addEventListener("blur", hideTooltip);
                 if (chartId === "roleChart") {
-                    path.addEventListener("click", () => openDashboardDetails("role", item.label));
+                    path.addEventListener("click", () => filterByRole(item.label));
                     path.addEventListener("keydown", event => {
                         if (event.key === "Enter" || event.key === " ") {
                             event.preventDefault();
-                            openDashboardDetails("role", item.label);
+                            filterByRole(item.label);
                         }
                     });
                 }
@@ -528,6 +555,13 @@
                     bar.addEventListener("pointerleave", hideTooltip);
                     bar.addEventListener("focus", () => showTooltip(bar));
                     bar.addEventListener("blur", hideTooltip);
+                    bar.addEventListener("click", () => filterByDepartment(item.label));
+                    bar.addEventListener("keydown", event => {
+                        if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            filterByDepartment(item.label);
+                        }
+                    });
                 });
 
                 const label = element("text", {
@@ -632,11 +666,11 @@
                 bar.addEventListener("pointerleave", hideTooltip);
                 bar.addEventListener("focus", () => showTooltip(bar));
                 bar.addEventListener("blur", hideTooltip);
-                bar.addEventListener("click", () => openDashboardDetails("department", item.label));
+                bar.addEventListener("click", () => filterByDepartment(item.label));
                 bar.addEventListener("keydown", event => {
                     if (event.key === "Enter" || event.key === " ") {
                         event.preventDefault();
-                        openDashboardDetails("department", item.label);
+                        filterByDepartment(item.label);
                     }
                 });
 
@@ -727,7 +761,9 @@
     const departmentTitle = data.departmentChartTitle
         || (useValidationDepartments ? "Validations by department" : "Responses by department");
     const departmentSource = data.departmentChartSource || (data.mode === "manager" ? "manager" : data.mode === "supervisor" ? "supervisor" : "employee");
-    const departmentSourceLabel = departmentSource === "manager"
+    const departmentSourceLabel = departmentSource === "overall"
+        ? "all responses"
+        : departmentSource === "manager"
         ? "manager submissions"
         : departmentSource === "supervisor"
             ? "supervisor submissions"

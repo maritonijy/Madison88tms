@@ -61,13 +61,14 @@ public sealed class AdminDashboardViewModel
     };
     public string SelectedDepartment { get; init; } = string.Empty;
     public IReadOnlyList<string> DepartmentOptions { get; init; } = [];
-    public string DepartmentChartSource { get; init; } = "employee";
+    public string DepartmentChartSource { get; init; } = "overall";
     public string DepartmentChartTitle => DashboardMode switch
     {
         "supervisor" => "Supervisor submissions by department",
         "manager" => "Manager submissions by department",
         _ => DepartmentChartSource switch
         {
+            "overall" => "All responses by department",
             "supervisor" => "Supervisor submissions by department",
             "manager" => "Manager submissions by department",
             _ => "Employee responses by department"
@@ -105,6 +106,8 @@ public sealed class AdminDashboardViewModel
     public int ManagerAccounts { get; init; }
     public int TotalEmployeeSubmissions { get; init; }
     public int TotalSupervisorSubmissions { get; init; }
+    public int TotalManagerSubmissions { get; init; }
+    public int TotalResponses => TotalEmployeeSubmissions + TotalSupervisorSubmissions + TotalManagerSubmissions;
     public int DistinctEmployeesWithSubmissions { get; init; }
     public int DepartmentsWithData { get; init; }
     public int SubmissionsLast7Days { get; init; }
@@ -132,9 +135,9 @@ public sealed class AdminDashboardViewModel
     public int DashboardAccountPercent => TotalAccounts <= 0
         ? 0
         : (int)Math.Round(DashboardAccountCount * 100.0 / TotalAccounts);
-    public int DashboardSubmissionPercent => TotalEmployeeSubmissions + TotalSupervisorSubmissions <= 0
+    public int DashboardSubmissionPercent => TotalResponses <= 0
         ? 0
-        : (int)Math.Round(DashboardSubmissionCount * 100.0 / (TotalEmployeeSubmissions + TotalSupervisorSubmissions));
+        : (int)Math.Round(DashboardSubmissionCount * 100.0 / TotalResponses);
 }
 
 public sealed class AdminFormPreviewViewModel
@@ -166,6 +169,9 @@ public sealed class AdminDepartmentStatViewModel
     public string Department { get; init; } = string.Empty;
     public int Employees { get; init; }
     public int ResponseCount { get; init; }
+    public int OverallResponseCount { get; init; }
+    public int SupervisorResponseCount { get; init; }
+    public int ManagerResponseCount { get; init; }
     public double AverageActiveMinutes { get; init; }
     public double AverageWaitingMinutes { get; init; }
     public double DelayRate { get; init; }
