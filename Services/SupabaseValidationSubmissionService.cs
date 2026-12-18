@@ -283,9 +283,13 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
             var employeeDraft = await GetDraftRecordFromTableAsync("employee_drafts", userId, accessToken, cancellationToken);
             if (employeeDraft is not null) return employeeDraft;
         }
-        catch (SupabaseRestException exception) when (exception.SupabaseStatusCode == HttpStatusCode.NotFound)
+        catch (SupabaseRestException exception) when (
+            exception.SupabaseStatusCode == HttpStatusCode.NotFound
+            || IsMissingColumn(exception, "created_at")
+            || IsMissingColumn(exception, "updated_at"))
         {
-            // Older deployments may not have run employee_drafts.sql yet.
+            // Older deployments may not have run employee_drafts.sql or its
+            // timestamp migration yet; fall back to the legacy draft table.
         }
 
         return await GetDraftRecordFromTableAsync("validation_drafts", userId, accessToken, cancellationToken);
