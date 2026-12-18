@@ -283,13 +283,9 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
             var employeeDraft = await GetDraftRecordFromTableAsync("employee_drafts", userId, accessToken, cancellationToken);
             if (employeeDraft is not null) return employeeDraft;
         }
-        catch (SupabaseRestException exception) when (
-            exception.SupabaseStatusCode == HttpStatusCode.NotFound
-            || IsMissingColumn(exception, "created_at")
-            || IsMissingColumn(exception, "updated_at"))
+        catch (SupabaseRestException exception) when (exception.SupabaseStatusCode == HttpStatusCode.NotFound)
         {
-            // Older deployments may not have run employee_drafts.sql or its
-            // timestamp migration yet; fall back to the legacy draft table.
+            // Older deployments may not have run employee_drafts.sql yet.
         }
 
         return await GetDraftRecordFromTableAsync("validation_drafts", userId, accessToken, cancellationToken);
@@ -405,10 +401,42 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
         CancellationToken cancellationToken)
     {
         var projectUrl = GetProjectUrl();
-        using var request = CreateRequest(HttpMethod.Get,
-            new Uri(projectUrl, $"/rest/v1/{table}?select=form_data,created_at,updated_at&user_id=eq.{userId}"), accessToken);
-        using var response = await http.SendAsync(request, cancellationToken);
-        await EnsureSuccessAsync(response, cancellationToken);
+        try
+        {
+            using var request = CreateRequest(HttpMethod.Get,
+                new Uri(projectUrl, $"/rest/v1/{table}?select=form_data,created_at,updated_at&user_id=eq.{userId}"), accessToken);
+            using var response = await http.SendAsync(request, cancellationToken);
+            await EnsureSuccessAsync(response, cancellationToken);
+            return await ReadDraftRecordAsync(response, cancellationToken);
+        }
+        catch (SupabaseRestException exception) when (
+            IsMissingColumn(exception, "created_at")
+            || IsMissingColumn(exception, "updated_at"))
+        {
+            // Preserve the actual draft data on older deployments even when
+            // timestamp columns have not been added yet.
+            using var request = CreateRequest(HttpMethod.Get,
+                new Uri(projectUrl, $"/rest/v1/{table}?select=form_data&user_id=eq.{userId}"), accessToken);
+            using var response = await http.SendAsync(request, cancellationToken);
+            await EnsureSuccessAsync(response, cancellationToken);
+            using var document = await JsonDocument.ParseAsync(
+                await response.Content.ReadAsStreamAsync(cancellationToken),
+                cancellationToken: cancellationToken);
+            if (document.RootElement.GetArrayLength() == 0) return null;
+            var now = DateTime.UtcNow;
+            return new EmployeeDraftRecord
+            {
+                FormData = document.RootElement[0].GetProperty("form_data").Clone(),
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+        }
+    }
+
+    private static async Task<EmployeeDraftRecord?> ReadDraftRecordAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
         using var document = await JsonDocument.ParseAsync(
             await response.Content.ReadAsStreamAsync(cancellationToken),
             cancellationToken: cancellationToken);
