@@ -200,6 +200,25 @@ public class HomeController : Controller
                     UpdatedAt = record.UpdatedAt,
                     FormDataJson = record.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? "{}" : record.FormData.GetRawText()
                 }));
+                var employeeDraft = await _submissions.GetEmployeeDraftRecordAsync(userId, accessToken, cancellationToken);
+                if (employeeDraft is not null)
+                {
+                    var form = DeserializeEmployeeForm(employeeDraft.FormData);
+                    var accountName = User.FindFirstValue(ClaimTypes.Email) ?? "Employee Draft";
+                    records.Add(new MyFormRecordViewModel
+                    {
+                        Id = userId,
+                        Type = "Employee",
+                        Title = EmployeeDisplayName(form, accountName),
+                        Department = string.IsNullOrWhiteSpace(form.Fields.DepartmentTeam) ? "Unassigned" : form.Fields.DepartmentTeam,
+                        Position = string.IsNullOrWhiteSpace(form.Fields.PositionRole) ? "Unassigned" : form.Fields.PositionRole,
+                        StudyDate = ParseStudyDate(form.Fields.StudyDate),
+                        CreatedAt = employeeDraft.CreatedAt,
+                        UpdatedAt = employeeDraft.UpdatedAt,
+                        FormDataJson = employeeDraft.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? "{}" : employeeDraft.FormData.GetRawText(),
+                        IsDraft = true
+                    });
+                }
             }
             else if (IsSupervisorAccount())
             {

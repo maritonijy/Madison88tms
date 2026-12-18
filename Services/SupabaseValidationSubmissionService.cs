@@ -273,6 +273,24 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
         return await GetDraftDataFromTableAsync("validation_drafts", userId, accessToken, cancellationToken);
     }
 
+    public async Task<EmployeeDraftRecord?> GetEmployeeDraftRecordAsync(
+        Guid userId,
+        string accessToken,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var employeeDraft = await GetDraftRecordFromTableAsync("employee_drafts", userId, accessToken, cancellationToken);
+            if (employeeDraft is not null) return employeeDraft;
+        }
+        catch (SupabaseRestException exception) when (exception.SupabaseStatusCode == HttpStatusCode.NotFound)
+        {
+            // Older deployments may not have run employee_drafts.sql yet.
+        }
+
+        return await GetDraftRecordFromTableAsync("validation_drafts", userId, accessToken, cancellationToken);
+    }
+
     public async Task<JsonElement?> GetEmployeeDraftDataAsync(Guid userId, string accessToken, CancellationToken cancellationToken = default)
     {
         try
@@ -374,6 +392,24 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
         using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
         if (document.RootElement.GetArrayLength() == 0) return null;
         return document.RootElement[0].GetProperty("form_data").Clone();
+    }
+
+    private async Task<EmployeeDraftRecord?> GetDraftRecordFromTableAsync(
+        string table,
+        Guid userId,
+        string accessToken,
+        CancellationToken cancellationToken)
+    {
+        var projectUrl = GetProjectUrl();
+        using var request = CreateRequest(HttpMethod.Get,
+            new Uri(projectUrl, $"/rest/v1/{table}?select=form_data,created_at,updated_at&user_id=eq.{userId}"), accessToken);
+        using var response = await http.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        using var document = await JsonDocument.ParseAsync(
+            await response.Content.ReadAsStreamAsync(cancellationToken),
+            cancellationToken: cancellationToken);
+        if (document.RootElement.GetArrayLength() == 0) return null;
+        return document.RootElement[0].Deserialize<EmployeeDraftRecord>();
     }
 
     private async Task DeleteDraftFromTableAsync(

@@ -224,10 +224,17 @@
                                         }
                                         <td>
                                     <div class="record-row-actions">
-                                        <a asp-route="FormDetailsPage" asp-route-id="@record.Id" asp-route-kind="@(record.IsDraft ? "employee-draft" : record.Type)"
-                                           target="@(isAdminContent ? "_top" : null)"
-                                           data-record-navigation="@(isAdminContent ? "true" : null)">View</a>
-                                        @if (!isAdmin)
+                                        @if (record.IsDraft && !isAdmin)
+                                        {
+                                            <a asp-route="EmployeeFormPage">Continue</a>
+                                        }
+                                        else
+                                        {
+                                            <a asp-route="FormDetailsPage" asp-route-id="@record.Id" asp-route-kind="@(record.IsDraft ? "employee-draft" : record.Type)"
+                                               target="@(isAdminContent ? "_top" : null)"
+                                               data-record-navigation="@(isAdminContent ? "true" : null)">View</a>
+                                        }
+                                        @if (!isAdmin && !record.IsDraft)
                                         {
                                             <a asp-route="EditFormPage" asp-route-id="@record.Id" asp-route-kind="@record.Type">Edit</a>
                                             <form asp-route="DeleteFormPage" asp-route-id="@record.Id"
