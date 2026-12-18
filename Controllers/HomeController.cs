@@ -197,6 +197,7 @@ public class HomeController : Controller
                     Position = record.Position,
                     StudyDate = record.StudyDate,
                     CreatedAt = record.CreatedAt,
+                    UpdatedAt = record.UpdatedAt,
                     FormDataJson = record.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? "{}" : record.FormData.GetRawText()
                 }));
             }
@@ -211,6 +212,7 @@ public class HomeController : Controller
                     Position = record.Position,
                     StudyDate = record.StudyDate,
                     CreatedAt = record.CreatedAt,
+                    UpdatedAt = record.UpdatedAt,
                     FormDataJson = record.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? "{}" : record.FormData.GetRawText()
                 }));
             }
@@ -237,6 +239,7 @@ public class HomeController : Controller
                         Position = record.Position,
                         StudyDate = record.StudyDate,
                         CreatedAt = record.CreatedAt,
+                        UpdatedAt = record.UpdatedAt,
                         FormDataJson = record.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? "{}" : record.FormData.GetRawText()
                     }));
                 records.AddRange((await _submissions.ListAllEmployeeDraftsAsync(cancellationToken))
@@ -253,7 +256,8 @@ public class HomeController : Controller
                             Department = string.IsNullOrWhiteSpace(form.Fields.DepartmentTeam) ? account?.Department ?? "Unassigned" : form.Fields.DepartmentTeam,
                             Position = string.IsNullOrWhiteSpace(form.Fields.PositionRole) ? account?.Position ?? "Unassigned" : form.Fields.PositionRole,
                             StudyDate = ParseStudyDate(form.Fields.StudyDate),
-                            CreatedAt = record.UpdatedAt,
+                            CreatedAt = record.CreatedAt,
+                            UpdatedAt = record.UpdatedAt,
                             FormDataJson = record.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? "{}" : record.FormData.GetRawText(),
                             IsDraft = true
                         };
@@ -272,6 +276,7 @@ public class HomeController : Controller
                         Position = record.Position,
                         StudyDate = record.StudyDate,
                         CreatedAt = record.CreatedAt,
+                        UpdatedAt = record.UpdatedAt,
                         FormDataJson = record.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? "{}" : record.FormData.GetRawText()
                     }));
             }

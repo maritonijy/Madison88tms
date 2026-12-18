@@ -183,14 +183,23 @@
                                     <th>Department / Team</th>
                                     <th>Position / Role</th>
                                     <th>Study Date</th>
-                                    <th>Saved</th>
+                                    @if (isAdminContent)
+                                    {
+                                        <th>Created</th>
+                                        <th>Updated</th>
+                                    }
+                                    else
+                                    {
+                                        <th>Saved</th>
+                                    }
                                     <th>Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach (var record in Model)
                                 {
-                                    <tr data-saved-date="@record.CreatedAt.ToUniversalTime().ToString("O")"
+                                    var updatedAt = record.UpdatedAt ?? record.CreatedAt;
+                                    <tr data-saved-date="@updatedAt.ToUniversalTime().ToString("O")"
                                         data-study-date="@(record.StudyDate?.ToString("yyyy-MM-dd") ?? "")"
                                         data-form-type="@record.Type"
                                         data-form-status="@(record.IsDraft ? "Draft" : "Submitted")"
@@ -207,7 +216,15 @@
                                         <td>@record.Department</td>
                                         <td>@record.Position</td>
                                         <td>@(record.StudyDate?.ToString("yyyy-MM-dd") ?? "—")</td>
-                                        <td>@SupervisorValidation.Services.TimeZoneHelper.ToManila(record.CreatedAt).ToString("yyyy-MM-dd h:mm tt")</td>
+                                        @if (isAdminContent)
+                                        {
+                                            <td>@SupervisorValidation.Services.TimeZoneHelper.ToManila(record.CreatedAt).ToString("yyyy-MM-dd h:mm tt")</td>
+                                            <td>@SupervisorValidation.Services.TimeZoneHelper.ToManila(updatedAt).ToString("yyyy-MM-dd h:mm tt")</td>
+                                        }
+                                        else
+                                        {
+                                            <td>@SupervisorValidation.Services.TimeZoneHelper.ToManila(updatedAt).ToString("yyyy-MM-dd h:mm tt")</td>
+                                        }
                                         <td>
                                     <div class="record-row-actions">
                                         <a asp-route="FormDetailsPage" asp-route-id="@record.Id" asp-route-kind="@(record.IsDraft ? "employee-draft" : record.Type)"
