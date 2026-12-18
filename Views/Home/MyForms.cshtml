@@ -150,14 +150,6 @@
                                     }
                                 </select>
                             </div>
-                            <div class="records-sort">
-                                <label for="formsStatus">Status</label>
-                                <select id="formsStatus">
-                                    <option value="All" selected>All Statuses</option>
-                                    <option value="Draft">Draft</option>
-                                    <option value="Submitted">Submitted</option>
-                                </select>
-                            </div>
                         }
                         <div class="records-sort">
                             <label for="formsSort">Sort by</label>
@@ -171,14 +163,10 @@
                         <table class="records-table" id="formsTable">
                             <thead>
                                 <tr>
-                                    <th>Form</th>
+                                    <th>Form / Owner</th>
                                     @if (isAdmin)
                                     {
                                         <th>Account type</th>
-                                    }
-                                    @if (isAdminContent)
-                                    {
-                                        <th>Status</th>
                                     }
                                     <th>Department / Team</th>
                                     <th>Position / Role</th>
@@ -208,10 +196,6 @@
                                         @if (isAdmin)
                                         {
                                             <td>@record.Type</td>
-                                        }
-                                        @if (isAdminContent)
-                                        {
-                                            <td>@(record.IsDraft ? "Draft" : "Submitted")</td>
                                         }
                                         <td>@record.Department</td>
                                         <td>@record.Position</td>
