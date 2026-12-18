@@ -253,7 +253,7 @@ public class HomeController : Controller
                             Department = string.IsNullOrWhiteSpace(form.Fields.DepartmentTeam) ? account?.Department ?? "Unassigned" : form.Fields.DepartmentTeam,
                             Position = string.IsNullOrWhiteSpace(form.Fields.PositionRole) ? account?.Position ?? "Unassigned" : form.Fields.PositionRole,
                             StudyDate = ParseStudyDate(form.Fields.StudyDate),
-                            CreatedAt = record.CreatedAt,
+                            CreatedAt = record.UpdatedAt,
                             FormDataJson = record.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? "{}" : record.FormData.GetRawText(),
                             IsDraft = true
                         };
@@ -487,7 +487,7 @@ public class HomeController : Controller
                         Department = string.IsNullOrWhiteSpace(form.Fields.DepartmentTeam) ? account?.Department ?? "Unassigned" : form.Fields.DepartmentTeam,
                         Position = string.IsNullOrWhiteSpace(form.Fields.PositionRole) ? account?.Position ?? "Unassigned" : form.Fields.PositionRole,
                         StudyDate = ParseStudyDate(form.Fields.StudyDate),
-                        CreatedAt = draft.CreatedAt,
+                        CreatedAt = draft.UpdatedAt,
                         IsDraft = true,
                         EmployeeForm = form
                     });

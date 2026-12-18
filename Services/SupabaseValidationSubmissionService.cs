@@ -91,16 +91,14 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
         try
         {
             return await ListAllServiceRoleRowsAsync<EmployeeDraftRecord>(
-                "employee_drafts", null, cancellationToken, "created_at.desc,user_id.desc");
-        }
-        catch (SupabaseRestException exception) when (IsMissingColumn(exception, "created_at"))
-        {
-            // Some existing deployments have employee_drafts but were created
-            // before the additive created_at migration. Keep the Forms page
-            // usable while ordering by the existing updated_at column. The
-            // model also uses updated_at when created_at is absent.
-            return await ListAllServiceRoleRowsAsync<EmployeeDraftRecord>(
                 "employee_drafts", null, cancellationToken, "updated_at.desc,user_id.desc");
+        }
+        catch (SupabaseRestException exception) when (IsMissingColumn(exception, "updated_at"))
+        {
+            // Keep older deployments usable if employee_drafts has only
+            // created_at. Current deployments sort by the latest autosave.
+            return await ListAllServiceRoleRowsAsync<EmployeeDraftRecord>(
+                "employee_drafts", null, cancellationToken, "created_at.desc,user_id.desc");
         }
     }
 
