@@ -481,6 +481,68 @@
     let savingDraft = false;
     let draftDirty = false;
     let activeDraftSave = Promise.resolve(false);
+
+    function localFieldKey(field) {
+        const row = field.closest(".task-row");
+        if (row) {
+            const rowIndex = [...rows.querySelectorAll(".task-row")].indexOf(row);
+            const property = field.name?.split(".").at(-1)
+                || (field.classList.contains("average-hours-input") ? "AverageHours" : field.id);
+            return property ? `row:${rowIndex}:${property}` : "";
+        }
+        return field.id || field.name ? `field:${field.id || field.name}` : "";
+    }
+
+    function captureLocalDraft() {
+        const values = {};
+        for (const field of form.querySelectorAll("input, select, textarea")) {
+            if (field.name === "__RequestVerificationToken") continue;
+            const key = localFieldKey(field);
+            if (!key) continue;
+            values[key] = {
+                value: field.value,
+                checked: field.type === "checkbox" || field.type === "radio" ? field.checked : undefined
+            };
+        }
+        return { rowCount: rows.querySelectorAll(".task-row").length, values };
+    }
+
+    function saveLocalDraft() {
+        window.MadisonDraftRecovery?.save(form, captureLocalDraft());
+    }
+
+    function restoreLocalDraft(saved) {
+        if (!saved?.values) return false;
+        const savedRowCount = Math.max(1, Number(saved.rowCount) || 1);
+        while (rows.querySelectorAll(".task-row").length < savedRowCount) {
+            const index = rows.querySelectorAll(".task-row").length;
+            rows.insertAdjacentHTML("beforeend", rowMarkup(index));
+            setRowPlaceholders(rows.lastElementChild);
+        }
+        while (rows.querySelectorAll(".task-row").length > savedRowCount) {
+            rows.lastElementChild.remove();
+        }
+        renumberRows();
+
+        position.dataset.selectedPosition = saved.values["field:Position"]?.value || "";
+        updateRoles();
+        for (const field of form.querySelectorAll("input, select, textarea")) {
+            const savedValue = saved.values[localFieldKey(field)];
+            if (!savedValue) continue;
+            if (field.type === "checkbox" || field.type === "radio") field.checked = Boolean(savedValue.checked);
+            else field.value = savedValue.value ?? "";
+        }
+        for (const row of rows.querySelectorAll(".task-row")) {
+            syncOtherTask(row.querySelector(".core-task"));
+            syncOtherCause(row);
+            syncAverageMinutes(row);
+            syncTimeRange(row);
+        }
+        updateTaskChoices();
+        updateTotals();
+        return true;
+    }
+
     const saveDraft = (auditAfterIdle = false) => {
         if (!form.dataset.draftUrl) return Promise.resolve(false);
         if (savingDraft) {
@@ -564,6 +626,7 @@
         draftDirty = true;
         clearTimeout(draftTimeout);
         clearTimeout(draftAuditTimer);
+        saveLocalDraft();
         draftTimeout = setTimeout(saveDraft, 700);
         draftAuditTimer = setTimeout(() => { void saveDraft(true); }, 60000);
     };
@@ -571,6 +634,7 @@
         if (submissionInProgress || !form.dataset.draftUrl || (!draftDirty && !savingDraft)) return;
         clearTimeout(draftTimeout);
         clearTimeout(draftAuditTimer);
+        saveLocalDraft();
         void saveDraft();
     });
     form.addEventListener("input", scheduleDraft);
@@ -585,7 +649,10 @@
         event.preventDefault();
         clearTimeout(draftTimeout);
         clearTimeout(draftAuditTimer);
-        if (form.dataset.draftUrl && (draftDirty || savingDraft)) await saveDraft();
+        if (form.dataset.draftUrl) {
+            saveLocalDraft();
+            if (draftDirty || savingDraft) await saveDraft();
+        }
         HTMLFormElement.prototype.submit.call(logoutForm);
     });
     form.addEventListener("submit", event => {
@@ -594,6 +661,13 @@
         clearTimeout(draftAuditTimer);
         convertAllAverageFields();
         for (const row of rows.querySelectorAll(".task-row")) syncTimeRange(row);
+    });
+
+    taskCatalogRequest.then(() => {
+        if (form.dataset.draftUrl && restoreLocalDraft(window.MadisonDraftRecovery?.load(form))) {
+            draftStatus.textContent = "Your latest local draft backup was restored and will be saved to your account.";
+            void saveDraft();
+        }
     });
 
     function timeToMinutes(value) {

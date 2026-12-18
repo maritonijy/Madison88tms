@@ -533,6 +533,7 @@
         <script id="tms-custom-fields"
                 type="application/json">@Html.Raw(JsonSerializer.Serialize(validationCustomFields.Select(field => new { key = field.Key, label = field.Label, fieldType = field.FieldType, required = field.Required, options = field.Options })))</script>
         <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
+        <script src="~/js/draft-recovery.js" asp-append-version="true"></script>
         <script src="~/js/validation-form.js" asp-append-version="true"></script>
         <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
         <script src="~/js/button-feedback.js" asp-append-version="true"></script>

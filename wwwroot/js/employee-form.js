@@ -346,6 +346,10 @@
         return { fields, activities, answers, customFields };
     }
 
+    function saveLocalDraft() {
+        window.MadisonDraftRecovery?.save(form, collectData());
+    }
+
     function restoreDraft(saved) {
         try {
             if (!saved) return null;
@@ -452,6 +456,7 @@
 
     function scheduleDraft() {
         if (!form.dataset.draftUrl) return;
+        saveLocalDraft();
         draftStatus.textContent = "Saving draft to your account…";
         clearTimeout(draftTimer);
         clearTimeout(draftAuditTimer);
@@ -639,6 +644,7 @@
         isSubmitting = true;
         try {
             await saveCompletedRecord(!isEdit);
+            if (!isEdit) window.MadisonDraftRecovery?.clear(form);
             showFormFeedback(
                 isEdit ? "Form updated" : "Form submitted",
                 isEdit ? "Your employee form was updated successfully." : "Your employee form was submitted successfully.",
@@ -654,6 +660,7 @@
         if (isSubmitting || !form.dataset.draftUrl) return;
         clearTimeout(draftTimer);
         clearTimeout(draftAuditTimer);
+        saveLocalDraft();
         void saveDraft();
     });
     const logoutForm = document.getElementById("logoutForm");
@@ -662,6 +669,7 @@
         clearTimeout(draftTimer);
         clearTimeout(draftAuditTimer);
         try {
+            saveLocalDraft();
             if (form.dataset.draftUrl) await saveDraft();
         } catch (error) {
             console.error("Could not save the employee draft before logout.", error);
@@ -683,11 +691,16 @@
         } catch (error) {
             console.warn("The previous employee Section A data could not be read.", error);
         }
-        const restoredDraft = restoreDraft(savedDraft);
+        const localDraft = window.MadisonDraftRecovery?.load(form);
+        const draftToRestore = localDraft || savedDraft;
+        const restoredDraft = restoreDraft(draftToRestore);
         department.value = form.dataset.defaultDepartment || "";
         if (restoredDraft) {
-            updatePositions(savedDraft?.fields?.positionRole || "");
-            draftStatus.textContent = "Your saved employee draft was restored.";
+            updatePositions(draftToRestore?.fields?.positionRole || "");
+            draftStatus.textContent = localDraft
+                ? "Your latest local draft backup was restored and will be saved to your account."
+                : "Your saved employee draft was restored.";
+            if (localDraft) void saveDraft();
         } else if (previousSectionA) {
             updatePositions(previousSectionA?.fields?.positionRole || "");
             restoreSectionA(previousSectionA);
